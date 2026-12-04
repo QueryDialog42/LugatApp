@@ -147,4 +147,117 @@ void main() {
       expect(a, b);
     });
   });
+
+  group('root repairs', () {
+    StripCandidate first(Set<String> roots, String word) =>
+        _stripper(roots).analyze(word).first;
+
+    test('kitabı -> kitap via softening reversal', () {
+      final c = first({'kitap'}, 'kitabı');
+      expect(c.root, 'kitap');
+      expect(c.suffixes, ['ı']);
+      expect(c.rules.first, 'softening-reversal');
+    });
+
+    test('kitabı -> kitab when the data spells it with b', () {
+      final c = first({'kitab'}, 'kitâbı');
+      expect(c.root, 'kitab');
+      expect(c.rules, isNot(contains('softening-reversal')));
+    });
+
+    test('both soft and hard roots are returned when both exist', () {
+      final roots = _stripper({'kitap', 'kitab'}).analyze('kitabı');
+      expect(roots.map((c) => c.root), containsAll(['kitap', 'kitab']));
+    });
+
+    test('rengi -> renk (ng -> nk)', () {
+      expect(first({'renk'}, 'rengi').root, 'renk');
+    });
+
+    test('çocuğu -> çocuk', () {
+      expect(first({'çocuk'}, 'çocuğu').root, 'çocuk');
+    });
+
+    test('ağacı -> ağaç', () {
+      expect(first({'ağaç'}, 'ağacı').root, 'ağaç');
+    });
+
+    test('ağzı -> ağız via vowel reinsertion', () {
+      final c = first({'ağız'}, 'ağzı');
+      expect(c.root, 'ağız');
+      expect(c.rules.first, 'vowel-drop-reinsert');
+    });
+
+    test('şehri -> şehir', () {
+      expect(first({'şehir'}, 'şehri').root, 'şehir');
+    });
+
+    test('kaydı -> kayıt via reinsertion and softening reversal', () {
+      final c = first({'kayıt'}, 'kaydı');
+      expect(c.root, 'kayıt');
+      expect(c.rules.take(2), ['vowel-drop-reinsert', 'softening-reversal']);
+    });
+
+    test('hakkı -> hak via geminate reduction', () {
+      final c = first({'hak'}, 'hakkı');
+      expect(c.root, 'hak');
+      expect(c.rules.first, 'geminate-reduction');
+    });
+
+    test('hakkı -> hakk when the data keeps the geminate', () {
+      expect(first({'hakk'}, 'hakkı').root, 'hakk');
+    });
+
+    test('reddi -> ret via geminate reduction and softening reversal', () {
+      expect(first({'ret'}, 'reddi').root, 'ret');
+    });
+
+    test('hâli -> hal with inverse harmony flagged', () {
+      final c = first({'hal'}, 'hâli');
+      expect(c.root, 'hal');
+      expect(c.harmonyViolation, isTrue);
+      expect(c.rules, contains('inverse-harmony'));
+    });
+
+    test('saati -> saat with inverse harmony flagged', () {
+      final c = first({'saat'}, 'saati');
+      expect(c.root, 'saat');
+      expect(c.harmonyViolation, isTrue);
+    });
+
+    test('repairs only apply before a vowel-initial suffix', () {
+      expect(_stripper({'kitap'}).analyze('kitabdan'), isEmpty);
+      expect(_stripper({'ağız'}).analyze('ağzdan'), isEmpty);
+      expect(_stripper({'kitab'}).analyze('kitabdan').single.root, 'kitab');
+    });
+
+    test('repairs never create roots from non-boundaries', () {
+      expect(_stripper({'ağ', 'ağı', 'ağzı'}).analyze('ağzı'), isEmpty);
+    });
+  });
+
+  group('apostrophe', () {
+    test("Kalem'den -> kalem with apostrophe", () {
+      final c = stripper.analyze("Kalem'den").single;
+      expect(c.root, 'kalem');
+      expect(c.suffixes, ['den']);
+      expect(c.apostrophe, isTrue);
+      expect(c.rules, ['apostrophe', 'abl']);
+    });
+
+    test('typographic apostrophe is recognized', () {
+      expect(stripper.analyze('Kalem’den').single.apostrophe, isTrue);
+    });
+
+    test('analyses not aligned with the apostrophe are dropped', () {
+      final result = _stripper({'kalem', 'kale'}).analyze("Kalem'den");
+      expect(result.map((c) => c.root), ['kalem']);
+    });
+
+    test('an apostrophe inside the root is not a boundary', () {
+      final c = _stripper({'talim'}).analyze("ta'limi").single;
+      expect(c.root, 'talim');
+      expect(c.apostrophe, isFalse);
+    });
+  });
 }

@@ -6,6 +6,7 @@ const Set<String> _vowels = {'a', 'e', 'ı', 'i', 'o', 'ö', 'u', 'ü'};
 const Set<String> _backVowels = {'a', 'ı', 'o', 'u'};
 const Set<String> _voiceless = {'f', 's', 't', 'k', 'ç', 'ş', 'h', 'p'};
 const List<String> _hints = ['a', 'e', 'u', 'ü'];
+const Set<int> _apostrophes = {0x27, 0x60, 0xB4, 0x2BC, 0x2018, 0x2019};
 
 /// Rule-based suffix stripper for Latin transcriptions.
 ///
@@ -36,21 +37,22 @@ class LatinSuffixStripper {
   List<StripCandidate> analyze(String word) {
     final key = latinAccentKey(word);
     if (key.isEmpty) return const [];
-    final best = <String, StripCandidate>{};
-    _search(key, key, 0, const [],
-        needPoss3: false, outerVowel: false, best: best);
-    final out = best.values.toList()..sort(_compare);
-    return out;
+    final ctx = _Context(key, _apostropheBoundary(word, key));
+    _search(ctx, key, 0, const [], needPoss3: false, outerVowel: false);
+    var out = ctx.best.values.toList();
+    if (out.any((c) => c.apostrophe)) {
+      out = out.where((c) => c.apostrophe).toList();
+    }
+    return out..sort(_compare);
   }
 
   void _search(
-    String input,
+    _Context ctx,
     String form,
     int minSlot,
     List<_Step> outerSteps, {
     required bool needPoss3,
     required bool outerVowel,
-    required Map<String, StripCandidate> best,
   }) {
     if (outerSteps.length >= maxSuffixes) return;
     for (final suffix in latinNominalSuffixes) {
@@ -59,14 +61,13 @@ class LatinSuffixStripper {
       if (suffix.vowelFollows && !outerVowel) continue;
       for (final step in _match(form, suffix)) {
         final steps = [...outerSteps, step];
-        if (!suffix.needsPoss3) _emit(input, step.stem, steps, best);
+        if (!suffix.needsPoss3) _emit(ctx, step.stem, steps);
         final nextMin = suffix.slot == LatinSlot.derivational
             ? suffix.slot.index
             : suffix.slot.index + 1;
-        _search(input, step.stem, nextMin, steps,
+        _search(ctx, step.stem, nextMin, steps,
             needPoss3: suffix.needsPoss3,
-            outerVowel: _vowels.contains(step.surface[0]),
-            best: best);
+            outerVowel: _vowels.contains(step.surface[0]));
       }
     }
   }
@@ -94,18 +95,19 @@ class LatinSuffixStripper {
         yield _Step(stem, surface, rules, violation: false);
         continue;
       }
-      final harmonyOnly = _hints
-          .any((h) => _realize(template, h, voiceless, endsVowel) == surface);
+      final harmonyHint = _hints
+          .where((h) => _realize(template, h, voiceless, endsVowel) == surface);
       final voicingOnly =
           _realize(template, lastVowel, !voiceless, endsVowel) == surface;
-      final both = _hints
-          .any((h) => _realize(template, h, !voiceless, endsVowel) == surface);
-      if (harmonyOnly) {
-        rules.add('harmony-relaxed');
+      final bothHint = _hints.where(
+          (h) => _realize(template, h, !voiceless, endsVowel) == surface);
+      if (harmonyHint.isNotEmpty) {
+        rules.add(_harmonyRule(lastVowel, harmonyHint.first));
       } else if (voicingOnly) {
         rules.add('voicing-relaxed');
-      } else if (both) {
-        rules.addAll(['harmony-relaxed', 'voicing-relaxed']);
+      } else if (bothHint.isNotEmpty) {
+        rules.addAll(
+            [_harmonyRule(lastVowel, bothHint.first), 'voicing-relaxed']);
       } else {
         continue;
       }
@@ -113,22 +115,40 @@ class LatinSuffixStripper {
     }
   }
 
-  void _emit(String input, String stem, List<_Step> outerSteps,
-      Map<String, StripCandidate> best) {
-    if (stem.runes.length < minRootLength || _lastVowel(stem) == null) return;
-    if (stem == input || !exists(stem)) return;
+  void _emit(_Context ctx, String stem, List<_Step> outerSteps) {
     final inner = outerSteps.reversed.toList();
-    final candidate = StripCandidate(
-      root: stem,
-      suffixes: [for (final s in inner) s.surface],
-      rules: [for (final s in inner) ...s.rules],
-      harmonyViolation: inner.any((s) => s.violation),
-    );
-    final previous = best[stem];
-    if (previous == null || _compare(candidate, previous) < 0) {
-      best[stem] = candidate;
+    final aligned = ctx.boundary == stem.length;
+    final vowelSuffix = _vowels.contains(inner.first.surface[0]);
+    for (final (root, repairs) in _rootVariants(stem, vowelSuffix)) {
+      if (root.runes.length < minRootLength || _lastVowel(root) == null) {
+        continue;
+      }
+      if (root == ctx.input || !exists(root)) continue;
+      final candidate = StripCandidate(
+        root: root,
+        suffixes: [for (final s in inner) s.surface],
+        rules: [
+          if (aligned) 'apostrophe',
+          ...repairs,
+          for (final s in inner) ...s.rules,
+        ],
+        harmonyViolation: inner.any((s) => s.violation),
+        apostrophe: aligned,
+      );
+      final previous = ctx.best[root];
+      if (previous == null || _compare(candidate, previous) < 0) {
+        ctx.best[root] = candidate;
+      }
     }
   }
+}
+
+class _Context {
+  final String input;
+  final int? boundary;
+  final Map<String, StripCandidate> best = {};
+
+  _Context(this.input, this.boundary);
 }
 
 class _Step {
@@ -140,7 +160,75 @@ class _Step {
   _Step(this.stem, this.surface, this.rules, {required this.violation});
 }
 
+int? _apostropheBoundary(String word, String key) {
+  final runes = word.runes.toList();
+  final positions = [
+    for (var i = 0; i < runes.length; i++)
+      if (_apostrophes.contains(runes[i])) i,
+  ];
+  if (positions.length != 1) return null;
+  final left = latinAccentKey(String.fromCharCodes(runes, 0, positions.single));
+  if (left.isEmpty || left.length >= key.length || !key.startsWith(left)) {
+    return null;
+  }
+  return left.length;
+}
+
+List<(String, List<String>)> _rootVariants(String stem, bool vowelSuffix) {
+  final out = <(String, List<String>)>[(stem, const [])];
+  if (!vowelSuffix) return out;
+  void addWithHardening(String base, List<String> rules) {
+    out.add((base, rules));
+    for (final hard in _harden(base)) {
+      out.add((hard, [...rules, 'softening-reversal']));
+    }
+  }
+
+  for (final hard in _harden(stem)) {
+    out.add((hard, const ['softening-reversal']));
+  }
+  final reinserted = _reinsertVowel(stem);
+  if (reinserted != null) {
+    addWithHardening(reinserted, const ['vowel-drop-reinsert']);
+  }
+  final n = stem.length;
+  if (n >= 3 && stem[n - 1] == stem[n - 2] && !_vowels.contains(stem[n - 1])) {
+    addWithHardening(stem.substring(0, n - 1), const ['geminate-reduction']);
+  }
+  return out;
+}
+
+List<String> _harden(String s) {
+  final n = s.length;
+  final head = s.substring(0, n - 1);
+  return switch (s[n - 1]) {
+    'b' => ['${head}p'],
+    'c' => ['${head}ç'],
+    'd' => ['${head}t'],
+    'ğ' => ['${head}k', '${head}g'],
+    'g' when n >= 2 && s[n - 2] == 'n' => ['${head}k'],
+    _ => const [],
+  };
+}
+
+String? _reinsertVowel(String s) {
+  final n = s.length;
+  if (n < 3) return null;
+  final c1 = s[n - 2];
+  final c2 = s[n - 1];
+  if (_vowels.contains(c1) || _vowels.contains(c2) || c1 == c2) return null;
+  final vowel = _lastVowel(s);
+  if (vowel == null) return null;
+  return '${s.substring(0, n - 1)}${_closeVowel(vowel)}$c2';
+}
+
+String _harmonyRule(String stemVowel, String usedHint) =>
+    _backVowels.contains(stemVowel) && !_backVowels.contains(usedHint)
+        ? 'inverse-harmony'
+        : 'harmony-relaxed';
+
 int _compare(StripCandidate a, StripCandidate b) {
+  if (a.apostrophe != b.apostrophe) return a.apostrophe ? -1 : 1;
   if (a.harmonyViolation != b.harmonyViolation) {
     return a.harmonyViolation ? 1 : -1;
   }
