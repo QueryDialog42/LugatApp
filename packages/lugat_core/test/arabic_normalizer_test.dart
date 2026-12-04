@@ -41,7 +41,8 @@ void main() {
 
   test('hamza handling', () {
     expect(normalizeArabicLoose('مسئله'), normalizeArabicLoose('مسله'));
-    expect(normalizeArabicStrict('مسئله'), isNot(normalizeArabicStrict('مسله')));
+    expect(
+        normalizeArabicStrict('مسئله'), isNot(normalizeArabicStrict('مسله')));
   });
 
   test('whitespace collapse and trim', () {

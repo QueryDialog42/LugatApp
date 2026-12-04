@@ -4,7 +4,14 @@ import 'package:test/test.dart';
 void main() {
   group('latin skeleton', () {
     test('kalem family collapses to klm', () {
-      for (final word in ['kalem', 'kelam', 'kelâm', 'kilim', 'kelime', 'kâlem']) {
+      for (final word in [
+        'kalem',
+        'kelam',
+        'kelâm',
+        'kilim',
+        'kelime',
+        'kâlem'
+      ]) {
         expect(latinSkeleton(word), const Skeleton('klm', 'klm'), reason: word);
       }
     });
@@ -88,6 +95,7 @@ void main() {
     expect(const Skeleton('klm', 'klm'), const Skeleton('klm', 'klm'));
     expect(const Skeleton('klm', 'klm').hashCode,
         const Skeleton('klm', 'klm').hashCode);
-    expect(const Skeleton('klm', 'klm').toString(), 'Skeleton(full: klm, lean: klm)');
+    expect(const Skeleton('klm', 'klm').toString(),
+        'Skeleton(full: klm, lean: klm)');
   });
 }

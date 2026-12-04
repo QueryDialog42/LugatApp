@@ -3,4 +3,6 @@ library;
 
 export 'src/arabic_normalizer.dart';
 export 'src/latin_normalizer.dart';
+export 'src/latin_suffix_stripper.dart';
 export 'src/skeleton.dart';
+export 'src/suffix_types.dart';
