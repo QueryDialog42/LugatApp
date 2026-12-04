@@ -1,0 +1,8 @@
+data/raw/
+tools/.venv/
+**/.dart_tool/
+**/.fvm/flutter_sdk
+**/.fvm/versions/
+__pycache__/
+.idea/
+*.iml

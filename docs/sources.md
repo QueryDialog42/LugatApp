@@ -1,0 +1,150 @@
+# Lügat — Kaynak Araştırma Raporu (Faz 1, ara sürüm)
+
+Tarih: 2026-12-04. Ben avukat değilim; lisans yorumları hukuki görüş değildir.
+
+Etiketler:
+- **ÖLÇÜLDÜ**: dosyayı indirip kendi komutumla saydım (`data/raw/` altında).
+- **RAPORLANDI**: web sayfası/arama sonucundan okudum, kendim saymadım. Doğrulanmadı.
+- **DOĞRULANMADI**: hafızadan veya dolaylı çıkarım.
+
+## DURUM
+
+Faz 1 ölçümleri tamamlandı (2026-12-04). Ölçüm betikleri: `tools/research/analyze1.py`, `analyze2.py`. Hâlâ ÖLÇÜLMEDİ olanlar sayfa sonundaki listede.
+
+---
+
+## 1. Wiktionary (İngilizce) — kaikki.org Ottoman Turkish
+
+- URL: https://kaikki.org/dictionary/Ottoman%20Turkish/index.html
+- İndirilen dosya: `data/raw/kaikki/ota.jsonl` (34.356.167 bayt)
+- Alanlar: Arapça yazılı başlık (`word`), Latin transkripsiyon (`forms[].roman`, `tags: romanization`), sözcük türü, İngilizce `glosses`, etimoloji metni (İngilizce), çekim/alternatif formlar.
+- **ÖLÇÜLDÜ**:
+  - 10.016 JSONL satırı (satır = bir sözcük türü girdisi), 8.848 farklı başlık.
+  - 9.931 satırda Arapça yazılı başlık, 9.945 satırda romanization formu, 8.637 satırda etimoloji metni, 10.014 satırda en az bir gloss.
+  - Tür dağılımı (satır): noun 6.540, adj 1.169, name 855, verb 790, adv 214, character 120, suffix 76, pron 62, intj 54, num 35, postp 30, phrase 20.
+  - Yaklaşık 8.709 satır "form-of olmayan" (kabaca lemma). Bu sayı benim kabaca filtremden çıktı, kesin lemma sayısı değil.
+- RAPORLANDI (sayfa): en.wiktionary "Ottoman Turkish lemmas" kategorisi 8.663, lemma olmayan formlar 379. Kaikki sayfası 8.848 farklı sözcük diyor (benim ölçümümle uyuşuyor).
+- Lisans: CC BY-SA ve GFDL (kaikki.org sayfası, RAPORLANDI). Atıf zorunlu, share-alike geçerli.
+- Kritik sorun: **Anlamlar İngilizce.** Türkçe anlam gerekiyor, bu kaynak tek başına yetmez. Etimoloji metinleri de İngilizce.
+  Örnek (ölçüldü): `آیا` girdisinde `tr: aya`, çekimler `ayayı`, `ayalar`, alternatif `آیه`.
+- Kalite: aksan işaretleri (â, î, û) romanization alanında tutarlı mı bilmiyorum, ÖLÇÜLMEDİ. Yalnızca "kalem", "kitap", "klm" aramasında 2 eşleşme çıktı (grep sayımı, 1 satırlık sonuç değil, tam kontrol edilmedi).
+- Karar: **KULLAN** (Arapça yazı + Latin için omurga). Anlamlar için Bölüm 2 ile birleştirilecek.
+
+## 2. Türkçe Vikisözlük — kaikki.org trwiktionary "Osmanlı Türkçesi"
+
+- URL: https://kaikki.org/trwiktionary/Osmanl%C4%B1%20T%C3%BCrk%C3%A7esi/index.html
+- İndirilen: `data/raw/kaikki_tr/ota_tr.jsonl` (4.870.758 bayt).
+- **ÖLÇÜLDÜ**:
+  - 8.464 satır, 8.238 farklı başlık. 8.235 satırda Arapça yazılı başlık, geri kalan ~229 satırda başlık Latin (ör. `nihan`), yani Arapça yazı yok.
+  - 8.424 satırda gloss. Toplam 12.521 gloss, 8.432'sinde Türkçe harf var, anlamlar **Türkçe**.
+  - Latin karşılık: `forms[].tags = ["transliteration"]` altında (örn. şirk, cüzdan). `romanization` etiketi ve `roman` alanı 0 satırda yok, yani İngilizce kaynaktan farklı yapı. Kaç satırda transliteration olduğunu ayrıca saymadım.
+  - Etimoloji: `etymology_texts` 1.467 satırda, `etymology_links` 1.177.
+  - Tür: noun 6.653, adj 1.286, adv 186, name 110, verb 110, character 36.
+  - Örnek: `جزئدان` → cüzdan → "para çantası", "evrak çantası".
+- Kalite: "Alfabesi düzeltilmesi gereken sözcükler" kategorisinde işaretli girdiler var (örn. `nihan`), Vikisözlük kendi içinde bunları sorunlu sayıyor. Filtrelenmeli veya işaretlenmeli.
+- **Kesişim (ÖLÇÜLDÜ)**: Arapça yazılı başlıklar: İngilizce 8.763, Türkçe 8.011, ortak 1.536, birleşim 15.238. Yani iki kaynak büyük ölçüde farklı sözcükleri kapsıyor, birleşince yaklaşık 15 bin Arapça yazılı başlık.
+- Lisans: CC BY-SA / GFDL (kaikki sayfası, RAPORLANDI). Atıf ve share-alike zorunlu.
+- Karar: **KULLAN** (Türkçe anlam + Arapça yazı + Latin için ana kaynak).
+
+## 3. Hugging Face — TurkOpenDataOrg/Ottoman2Turkish_dictionary
+
+- URL: https://huggingface.co/datasets/TurkOpenDataOrg/Ottoman2Turkish_dictionary
+- İndirilen: `data/raw/hf/data.jsonl` (5.326.294 bayt), `README.md`, `api.json`.
+- Lisans etiketi: apache-2.0 (README ve API'de görüldü, ÖLÇÜLDÜ). Tartışmada MIT'ten Apache'ye geçildiği RAPORLANDI. Kaynak, yazar, atıf bilgisi README'de **yok**.
+- Organizasyon "defunct" olarak RAPORLANDI. Son değişiklik 2026-02-08, oluşturma 2025-06-13 (api.json).
+- **ÖLÇÜLDÜ**:
+  - 15.761 satır (`wc -l`).
+  - 10.057 satır "'X' kelimesinin anlamı nedir?" kalıbında, 9.964 farklı başlık (86 başlık birden fazla satırda, en çok 3).
+  - Kalan 5.704 satır **ters yönde**: "Osmanlıca'da '<Türkçe anlam>' anlamına gelen kelime nedir?" → Osmanlıca sözcük. Bunlar aynı sözlük maddelerinin tersten dizilmiş hali görünüyor (ör. 'Ağustos.' → âb). Yeni içerik değil, ek sayım şişirmesi olur.
+  - Arapça yazı yalnızca 10 satırda var, Latin başlıkta â î û işaretleri var.
+  - İngilizce Vikisözlük Latin transkripsiyonlarıyla büyük harf farkı yok sayılarak ortak: 1.012 (9.343 romanization, 9.964 HF başlığı). Yani HF'nin büyük kısmı Vikisözlük'te olmayan sözcükler, bu yüzden değerli ama hak durumu kanıtlanamıyor.
+  - Biçim: sohbet (system/user/assistant). Sistem istemi sabit. Sözcük Latin, anlam serbest metin ("1.su. 2.deniz. ...").
+- **Köken kanıtı (çıkarım, kesin değil)**: Anlam metinlerinde Türkçe harfli OCR kırılmaları var: "yak ıcı", "Tanr ı", "yang ı", "yeti şmesine". Bu, basılı bir sözlüğün taranıp OCR edildiğini gösteriyor. Alfabetik sıra, â/û kullanımı ve "âb - ı âbistenî" gibi izafet maddeleri modern bir Osmanlıca-Türkçe sözlüğe benziyor. Hangi sözlük olduğunu **bilmiyorum** ve tahmin yürütmeyeceğim. Modern baskıların telif koruması sürebilir.
+- Risk: Apache-2.0 etiketi, altta yatan sözlüğün hakkını devredemez. Kaynak belirsiz olduğu sürece hak zinciri kanıtlanamaz.
+- Karar: **YALNIZCA PROTOTİP.** Son DB'ye, kaynağı kanıtlanmadan girmesin. Origin için araştırılacak: README'deki görsel (OTTOlm.png), repo commit geçmişi, HF tartışmaları.
+
+## 4. Kâmûs-ı Türkî (Şemseddin Sâmî, 1899–1900)
+
+- archive.org: https://archive.org/details/kamusitrki00emse (Toronto kütüphanesi nüshası)
+- RAPORLANDI: 1899 yayın tarihi, Der Sa'adet İkdam Matbaası, 1.594 sayfa (archive.org), HathiTrust kaydı 1.574 sayfa diyor (RAPORLANDI, tutarsız). Formatlar: PDF, EPUB, hOCR, cOCR, düz metin. "No copyright page found" notu var.
+- Telif: Yazar 1904'te öldü, 1899-1900 baskısı. Türkiye'de ölümden 70 yıl kuralıyla eser serbest (DOĞRULANMADI, genel kural). Bu tarama eski baskının kendisi. **Modern baskılar, çeviri yazılar ve sonradan Latinize edilmiş metinler yeni telif taşıyabilir**, onları kullanmayacağız.
+- OCR: archive.org'un makine çıktısı Osmanlıca Arapça yazıyı iyi okumaz, kalite ÖLÇÜLMEDİ. Latin harfli çevriyazı yok. Tam OCR bu fazın kapsamı dışı, ayrı bir proje.
+- **ÖLÇÜLDÜ (2026-12-04)**: archive.org'un hazır OCR metni (`data/raw/kamus/djvu.txt`, 365.312 satır, 3.189.305 bayt) kullanılamaz. Dosyada Arapça yazı karakteri **0 adet**; motor Arapça yazıyı Latin harf gürültüsü olarak okumuş (ör. "o NS da bi", "gah sal | e s)"). Sayfa 20000. satır civarı örnek alındı, tüm dosyada Arapça aralığı (U+0600–06FF) için eşleşme yok. Yani archive.org OCR'ı veri kaynağı değil.
+- **OCR denemesi (ÖLÇÜLDÜ, 2026-12-04)**: EasyOCR 1.7.2 (`ar`+`fa` modelleri, CPU), archive.org sayfa n0300'den 1200x880 kesit. 30 kutu, ortalama güven 0,49, süre ~7,8 sn (model yükleme 1,7 sn). Okunabilen parçalar var ("بقال دکانی", "بقاللق", "بقال صنمت"), ama çoğu bozuk: "!4اژت", "دتا٠ ( ٠5 قج", "نق_ا لرا". Harekeler, noktalar, dipnot işaretleri ve satır içi Latin/sayı karışıyor. Tek kesit, tek sayfa; genelleme sınırlı.
+  - Sonuç: genel amaçlı Arapça OCR ile sözlük kalitesinde veri çıkmaz. Her satır insan doğrulaması ister. Kâmûs-ı Türkî başlıkları ayrıca Latin çevriyazı taşımadığı için çıktı Latin transkripsiyon da vermez. Bu yol 100K hedefine ancak ayrı, uzun bir el emeği projesi olarak ulaşır.
+  - İlk denemede 3007x4387'lik tam sayfa belleği tüketip çöktü (benim hatam); sonraki çalıştırma `systemd-run --user --scope -p MemoryMax=3G` ile sınırlandı.
+- Gerçek OCR için Arapça yazıyı tanıyan bir motor gerekir. Bu makinede `tesseract` kurulu değil; `pdftoppm` ve ImageMagick var. Denemeden başarı oranı bilinmiyor (DOĞRULANMADI).
+- Dolaylı kaynak: ottomanlexicons.com Kâmûs-ı Türkî'yi 29.881 sözcük olarak sunuyor (RAPORLANDI). Telif ve toplu indirme durumu belirsiz, aşağıda.
+- Karar: **Aday (uzun vadeli)**. Tarama kamu malı olabilir ama ham halde kullanılamaz. Önce OCR fizibilitesi test edilmeli.
+
+## 5. Redhouse "A Turkish and English Lexicon" (1890)
+
+- URL: https://archive.org/details/redhouse-a-turkish-and-english-lexicon-1890
+- RAPORLANDI: 1890, American Mission, İstanbul, 2.224 sayfa. Kamu malı olarak işaretli (archive.org, Wikimedia Commons, RAPORLANDI). Formatlar: PDF, hOCR, düz metin.
+- Anlamlar İngilizce. Türkçe sözlük hedefi için doğrudan yararsız. Arapça yazı ve İngilizce karşılık içerir, yani Arapça yazılı başlık için yardımcı olabilir ama anlam çevirisi AI ile yapılamaz.
+- LexiQamus 2015-2018 arası bunu yeniden dijitalleştirmiş (RAPORLANDI). O emek ayrıca telif doğurabilir, kullanılmayacak.
+- Karar: **Reddet (anlam kaynağı olarak)**, başlık doğrulama için referans olarak not edildi.
+
+## 6. ottomanlexicons.com / LexiQamus
+
+- URL: https://www.ottomanlexicons.com/ , https://lexiqamus.com/lexiqamus
+- RAPORLANDI: 1729-1928 arası sözlükler (Kamus-ı Türki, Lugat-ı Naci, Lehçe-i Osmani, Kamus-ı Fransevi, Yeni Türkçe Lugat, Kamus-ı Osmani, Redhouse İngilizce), 430.000'den fazla başlık, 158.000'den fazla sözcük. "Verilere ücretsiz ve sınırsız erişilebilir" ifadesi var.
+- Sorun: Bu **kullanım izni** yazısı, **yeniden dağıtım lisansı** değil. Toplu indirme yok görünüyor. Siteyi kazımak (scrape) lisanssız veri çekmek olur.
+- Karar: **Kullanma.** Telife bağlı bilgi için site sahibinden yazılı izin gerekir. İstersen e-posta taslağı hazırlayabilirim.
+
+## 7. LATOC — Latin-transliterated Ottoman Turkish Corpus
+
+- URL: https://zenodo.org/records/19445113 (v5, 2026-04-07). Yazar Enes Yılandiloğlu (Helsinki).
+- RAPORLANDI: CC BY 4.0, 13.252.350 sözcük, 143 eser. Zenodo yalnızca betik, metadata ve yardımcı dosyaları veriyor, kaynak PDF'ler telifli olduğu için metinleri **dağıtmıyor**. Kullanıcı PDF'leri kendisi indirip kendi bilgisayarında dönüştürüyor.
+- Anlamı: Frekans listesini üretmek için PDF'leri indirip betiği çalıştırmak gerekir. Çıkan sayımların (kelime → sıklık) türev veri olarak dağıtılıp dağıtılamayacağı belirsiz. Kaynak PDF'lerin telif durumu eserden esere değişir. Bu bir hukuki risk, ben karar veremem.
+- Karar: **Yalnızca iç ranking için denenebilir**, çıktı dağıtımı için ayrıca netleştirme gerekir.
+
+## 8. UD Ottoman Turkish DUDU
+
+- URL: https://github.com/UniversalDependencies/UD_Ottoman_Turkish-DUDU
+- RAPORLANDI: CC BY-SA 4.0, 2.246 cümle, v2.14'ten beri UD içinde.
+- Kullanım: Yalnızca test (lemma/morfoloji). DB'ye girmeyecek, bu yüzden share-alike DB'ye bulaşmaz.
+- Karar: **Test için kullan.**
+
+## 9. TDK Güncel Türkçe Sözlük ve diğer TDK eserleri
+
+- RAPORLANDI (tdk.gov.tr SSS, 2019): TDK, Güncel Türkçe Sözlük ve diğer eserlerinin veri tabanlarını paylaşmıyor. Açık veri lisansı yok. Resmî, belgelenmiş API yok. sozluk.gov.tr uç noktaları sitenin kendi arayüzü içindir.
+- Derleme/Tarama Sözlüğü: TDK yayını, açık lisans bulamadım. Tarama Sözlüğü'nün archive.org'da metni var (RAPORLANDI), ama kamu malı olduğu doğrulanmadı.
+- Karar: **Reddet** (kazıma, dağıtım yok). Köklerin doğrulanması için açık alternatif aşağıda.
+
+## 10. Modern Türkçe açık alternatifler (kök doğrulama için)
+
+- Zemberek-NLP `master-dictionary.dict` (https://github.com/ahmetaa/zemberek-nlp): indirildi (`data/raw/zemberek/`), **ÖLÇÜLDÜ**: 29.245 yorum dışı satır. LICENSE dosyası indirildi: Apache License 2.0, "Copyright 2018 Ahmet A. Akın, Mehmet D. Akın". Atıf ve lisans metni gerekir.
+  - Kök işaretleri suffix stripper için çok değerli: `ağız [A:LastVowelDrop]`, `hâl [A:InverseHarmony]`, `saat [A:InverseHarmony, NoVoicing]`. Yani ünlü düşmesi, ters uyum ve yumuşama istisnaları listede etiketli.
+  - Örnek denemeler: kalem, kitap, kelime, kilim, kelâm var. `kelam` aksansız yok (aksan katlaması gerektiğinin kanıtı).
+  - Bu, modern Türkçe kökleri içerir, Osmanlıca değil. Yalnızca Faz 3'te kök doğrulama/test için, DB'ye başlık olarak girmez.
+  - Not: Zemberek sözlüğünün altındaki kelime listesinin kendi kaynağı (TDK'dan türemiş olabilir) bu fazda araştırılmadı, DOĞRULANMADI. DB'ye girmediği için risk düşük, ama gömülü kök listesi olarak uygulamayla dağıtılacaksa ayrıca bakılmalı.
+- hunspell-tr (tdd-ai): README indirildi, içinde lisans satırı bulamadım. Lisansı (arama sonucu: MPL 2.0) DOĞRULANMADI. Kullanılmadı.
+- trnlp: GPL-3.0 (RAPORLANDI), kullanmayacağız.
+- Derleme/Tarama Sözlüğü ve TDK: Bölüm 9 (reddet).
+
+## 11. Diğer bulunanlar
+
+- OpenITI OCR_GS_Data: CC BY-NC-SA 4.0. **Ticari olmayan** koşulu var, DB'ye girmez. Yalnızca OCR eğitimi/test için olabilir.
+- Kaggle `agmmnn/lugatim-dump`: Kubbealtı Lugatı dökümü. Kubbealtı telifli bir sözlük (DOĞRULANMADI ama çok olası). **Reddet.**
+- OTA-BOUN treebank (514 cümle) ve Ottoman Text Corpus: test için aday, lisansları ölçülmedi.
+- Lehçet'ül-Lügat (1801), Wikimedia Commons PDF: kamu malı olabilir, OCR gerekir.
+- Kâmûs-ı Fransevî, Lehçe-i Osmânî archive.org nüshaları: bulundu, sayfa ve telif durumu ölçülmedi.
+
+---
+
+## Ön değerlendirme
+
+1. **Gerçekçi omurga**: İngilizce + Türkçe Vikisözlük (CC BY-SA). İkisi birleşince Arapça yazı + Latin + (Türkçe vikisözlükten) Türkçe anlam gelir. Ham sayı: yaklaşık 8-9 bin başlık. Bu 100.000'e uzak.
+2. **Büyüme yolu**: Kamu malı taramaların OCR'ı. Zor, emek ister, kalitesi bilinmiyor. AI'ın içerik üretmesi yasak olduğu için yalnızca OCR sonrası düzeltmede yardımcı olabilir.
+3. **Hızlı kazanım gibi görünen kaynaklar** (HF veri seti, ottomanlexicons.com, Kubbealtı, TDK) hak zinciri belirsiz veya yasak. Prototipte HF veri setini kullanabiliriz, yayında hayır.
+4. Lisans etkisi: CC BY-SA kaynak kullanırsak DB (türev veri) CC BY-SA olur. Uygulama kodu ayrı lisansta kalabilir, ama DB'yi uygulamayla paketlemek "toplu çalışma" mı "uyarlama" mı sorusu hukuki yorum gerektirir. Önerim DB'yi ayrı lisanslı veri olarak sunmak ve atıf ekranı koymak.
+5. Noto Naskh Arabic: SIL OFL 1.1, yazı tipini gömmek serbest, adını koruyup lisans metnini eklemek gerekir.
+
+## Hâlâ ÖLÇÜLMEDİ
+
+- Kâmûs-ı Türkî sayfa OCR kalite denemesi (Arapça yazı OCR'ı için araç da gerekir, ayrı karar).
+- Zemberek sözlüğünün altta yatan kaynağı, hunspell-tr lisansı.
+- LATOC frekans listesi çıkarmanın hukuki sınırı.
+- Kâmûs-ı Fransevî, Lehçe-i Osmânî nüshalarının sayfa sayısı ve telif durumu.
+- Türkçe Vikisözlük'te kaç satırda `transliteration` var, "alfabesi düzeltilmesi gereken" kategorisinde kaç satır var.

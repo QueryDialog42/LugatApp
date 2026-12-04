@@ -1,0 +1,9 @@
+name: lugat_core
+description: Text normalization and consonant skeleton keys for an Ottoman Turkish dictionary.
+publish_to: none
+
+environment:
+  sdk: ^3.0.0
+
+dev_dependencies:
+  test: ^1.24.0

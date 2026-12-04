@@ -1,0 +1,560 @@
+{
+ "script": "02_merge.py",
+ "run_at": "2026-12-04T20:08:40.910470+00:00",
+ "counts": {
+  "duplicate_groups_merged": 49,
+  "duplicate_rows_absorbed": 50,
+  "en_rows_read": 10016,
+  "tr_no_en_candidate": 6546,
+  "arabic_filled_folded": 11,
+  "en_attached_folded_latin": 552,
+  "en_attached_exact_latin": 764,
+  "arabic_filled_exact": 26,
+  "en_join_latin_mismatch_not_attached": 326,
+  "arabic_fill_none": 184,
+  "arabic_fill_ambiguous": 2,
+  "en_arabic_groups_not_imported": 8503,
+  "entries_out": 8374,
+  "entries_with_en_index": 1316
+ },
+ "merged_duplicate_groups": [
+  {
+   "headword": "مشق",
+   "pos": "noun",
+   "latin": [
+    "meşk"
+   ],
+   "merged_source_lines": [
+    8,
+    9
+   ]
+  },
+  {
+   "headword": "کاخ",
+   "pos": "noun",
+   "latin": [
+    "kâh"
+   ],
+   "merged_source_lines": [
+    20,
+    21
+   ]
+  },
+  {
+   "headword": "ثمن",
+   "pos": "noun",
+   "latin": [
+    "semen"
+   ],
+   "merged_source_lines": [
+    56,
+    57
+   ]
+  },
+  {
+   "headword": "حلق",
+   "pos": "noun",
+   "latin": [
+    "halk"
+   ],
+   "merged_source_lines": [
+    149,
+    150
+   ]
+  },
+  {
+   "headword": "چای",
+   "pos": "noun",
+   "latin": [
+    "çay"
+   ],
+   "merged_source_lines": [
+    255,
+    256
+   ]
+  },
+  {
+   "headword": "بز",
+   "pos": "noun",
+   "latin": [
+    "bez"
+   ],
+   "merged_source_lines": [
+    286,
+    287
+   ]
+  },
+  {
+   "headword": "دم",
+   "pos": "noun",
+   "latin": [
+    "dem"
+   ],
+   "merged_source_lines": [
+    390,
+    391
+   ]
+  },
+  {
+   "headword": "سهم",
+   "pos": "noun",
+   "latin": [
+    "sehm"
+   ],
+   "merged_source_lines": [
+    401,
+    402,
+    403
+   ]
+  },
+  {
+   "headword": "عين",
+   "pos": "noun",
+   "latin": [
+    "ayn"
+   ],
+   "merged_source_lines": [
+    419,
+    420
+   ]
+  },
+  {
+   "headword": "تحت",
+   "pos": "noun",
+   "latin": [
+    "taht"
+   ],
+   "merged_source_lines": [
+    470,
+    471
+   ]
+  },
+  {
+   "headword": "داد",
+   "pos": "noun",
+   "latin": [
+    "dâd"
+   ],
+   "merged_source_lines": [
+    507,
+    508
+   ]
+  },
+  {
+   "headword": "ثرا",
+   "pos": "noun",
+   "latin": [
+    "serâ"
+   ],
+   "merged_source_lines": [
+    582,
+    583
+   ]
+  },
+  {
+   "headword": "مستور",
+   "pos": "adj",
+   "latin": [
+    "mestûr"
+   ],
+   "merged_source_lines": [
+    615,
+    616
+   ]
+  },
+  {
+   "headword": "خار",
+   "pos": "noun",
+   "latin": [
+    "hâr"
+   ],
+   "merged_source_lines": [
+    625,
+    626
+   ]
+  },
+  {
+   "headword": "خاله",
+   "pos": "noun",
+   "latin": [
+    "hâle"
+   ],
+   "merged_source_lines": [
+    707,
+    708
+   ]
+  },
+  {
+   "headword": "قاف",
+   "pos": "noun",
+   "latin": [
+    "kâf"
+   ],
+   "merged_source_lines": [
+    779,
+    780
+   ]
+  },
+  {
+   "headword": "آلت",
+   "pos": "noun",
+   "latin": [
+    "âlet"
+   ],
+   "merged_source_lines": [
+    805,
+    806
+   ]
+  },
+  {
+   "headword": "kerd",
+   "pos": "verb",
+   "latin": [],
+   "merged_source_lines": [
+    813,
+    814
+   ]
+  },
+  {
+   "headword": "شاخ",
+   "pos": "noun",
+   "latin": [
+    "şâh"
+   ],
+   "merged_source_lines": [
+    820,
+    821
+   ]
+  },
+  {
+   "headword": "طا",
+   "pos": "noun",
+   "latin": [
+    "tâ"
+   ],
+   "merged_source_lines": [
+    900,
+    901
+   ]
+  },
+  {
+   "headword": "عطری",
+   "pos": "adj",
+   "latin": [
+    "ıtrî"
+   ],
+   "merged_source_lines": [
+    1337,
+    1338
+   ]
+  },
+  {
+   "headword": "اضلال",
+   "pos": "noun",
+   "latin": [
+    "ızlâl"
+   ],
+   "merged_source_lines": [
+    6521,
+    6522
+   ]
+  },
+  {
+   "headword": "حارث",
+   "pos": "noun",
+   "latin": [
+    "hâris"
+   ],
+   "merged_source_lines": [
+    6529,
+    6530
+   ]
+  },
+  {
+   "headword": "خاسته",
+   "pos": "noun",
+   "latin": [
+    "hâste"
+   ],
+   "merged_source_lines": [
+    6531,
+    6532
+   ]
+  },
+  {
+   "headword": "ازار",
+   "pos": "noun",
+   "latin": [
+    "izâr"
+   ],
+   "merged_source_lines": [
+    6535,
+    6536
+   ]
+  },
+  {
+   "headword": "مفروز",
+   "pos": "noun",
+   "latin": [
+    "mefrûz"
+   ],
+   "merged_source_lines": [
+    6537,
+    6538
+   ]
+  },
+  {
+   "headword": "طاق",
+   "pos": "noun",
+   "latin": [
+    "tâk"
+   ],
+   "merged_source_lines": [
+    6540,
+    6541
+   ]
+  },
+  {
+   "headword": "تعویذ",
+   "pos": "noun",
+   "latin": [
+    "ta’vîz"
+   ],
+   "merged_source_lines": [
+    6542,
+    6543
+   ]
+  },
+  {
+   "headword": "تقریظ",
+   "pos": "noun",
+   "latin": [
+    "takrîz"
+   ],
+   "merged_source_lines": [
+    6544,
+    6545
+   ]
+  },
+  {
+   "headword": "تدخين",
+   "pos": "noun",
+   "latin": [
+    "tedhîn"
+   ],
+   "merged_source_lines": [
+    6546,
+    6547
+   ]
+  },
+  {
+   "headword": "تفخيم",
+   "pos": "noun",
+   "latin": [
+    "tefhîm"
+   ],
+   "merged_source_lines": [
+    6548,
+    6549
+   ]
+  },
+  {
+   "headword": "غين",
+   "pos": "noun",
+   "latin": [
+    "gayn"
+   ],
+   "merged_source_lines": [
+    6554,
+    6555
+   ]
+  },
+  {
+   "headword": "دار",
+   "pos": "noun",
+   "latin": [
+    "dâr"
+   ],
+   "merged_source_lines": [
+    6583,
+    6584
+   ]
+  },
+  {
+   "headword": "نون",
+   "pos": "noun",
+   "latin": [
+    "nûn"
+   ],
+   "merged_source_lines": [
+    6726,
+    6727
+   ]
+  },
+  {
+   "headword": "صبر",
+   "pos": "noun",
+   "latin": [
+    "sabır"
+   ],
+   "merged_source_lines": [
+    6851,
+    6852
+   ]
+  },
+  {
+   "headword": "عزم",
+   "pos": "noun",
+   "latin": [
+    "azm"
+   ],
+   "merged_source_lines": [
+    6866,
+    6867
+   ]
+  },
+  {
+   "headword": "عرض",
+   "pos": "noun",
+   "latin": [
+    "arz"
+   ],
+   "merged_source_lines": [
+    7101,
+    7102
+   ]
+  },
+  {
+   "headword": "ال",
+   "pos": "noun",
+   "latin": [
+    "el"
+   ],
+   "merged_source_lines": [
+    7173,
+    7174
+   ]
+  },
+  {
+   "headword": "انتحار",
+   "pos": "noun",
+   "latin": [
+    "intihâr"
+   ],
+   "merged_source_lines": [
+    7216,
+    7217
+   ]
+  },
+  {
+   "headword": "یوزمك",
+   "pos": "verb",
+   "latin": [
+    "yüzmek"
+   ],
+   "merged_source_lines": [
+    7280,
+    7281
+   ]
+  },
+  {
+   "headword": "اك",
+   "pos": "noun",
+   "latin": [
+    "ek"
+   ],
+   "merged_source_lines": [
+    7637,
+    7640
+   ]
+  },
+  {
+   "headword": "ضلالت",
+   "pos": "noun",
+   "latin": [
+    "dalâlet"
+   ],
+   "merged_source_lines": [
+    7651,
+    7652
+   ]
+  },
+  {
+   "headword": "حبر",
+   "pos": "noun",
+   "latin": [
+    "hibr"
+   ],
+   "merged_source_lines": [
+    7675,
+    7676
+   ]
+  },
+  {
+   "headword": "حلم",
+   "pos": "noun",
+   "latin": [
+    "hilm"
+   ],
+   "merged_source_lines": [
+    7706,
+    7708
+   ]
+  },
+  {
+   "headword": "خلط",
+   "pos": "noun",
+   "latin": [
+    "halt"
+   ],
+   "merged_source_lines": [
+    7710,
+    7712
+   ]
+  },
+  {
+   "headword": "آخرت",
+   "pos": "noun",
+   "latin": [
+    "âhiret"
+   ],
+   "merged_source_lines": [
+    7723,
+    7724
+   ]
+  },
+  {
+   "headword": "سراب",
+   "pos": "noun",
+   "latin": [
+    "serâb"
+   ],
+   "merged_source_lines": [
+    7730,
+    7731
+   ]
+  },
+  {
+   "headword": "تجاوز",
+   "pos": "noun",
+   "latin": [
+    "tecâvüz"
+   ],
+   "merged_source_lines": [
+    7809,
+    7810
+   ]
+  },
+  {
+   "headword": "زار",
+   "pos": "noun",
+   "latin": [
+    "alfabe çevirisi gerekiyor"
+   ],
+   "merged_source_lines": [
+    8334,
+    8335
+   ]
+  }
+ ]
+}

@@ -1,0 +1,93 @@
+import 'package:lugat_core/lugat_core.dart';
+import 'package:test/test.dart';
+
+void main() {
+  group('latin skeleton', () {
+    test('kalem family collapses to klm', () {
+      for (final word in ['kalem', 'kelam', 'kelâm', 'kilim', 'kelime', 'kâlem']) {
+        expect(latinSkeleton(word), const Skeleton('klm', 'klm'), reason: word);
+      }
+    });
+
+    test('central requirement: typed klm matches the kalem family', () {
+      const typed = Skeleton('klm', 'klm');
+      expect(latinSkeleton('klm'), typed);
+      for (final word in ['kalem', 'kelam', 'kilim', 'kelime']) {
+        expect(latinSkeleton(word), typed, reason: word);
+      }
+    });
+
+    test('voicing pairs', () {
+      expect(latinSkeleton('kitap'), const Skeleton('ktp', 'ktp'));
+      expect(latinSkeleton('kitab'), const Skeleton('ktb', 'ktb'));
+      expect(latinSkeleton('kâtib'), const Skeleton('ktb', 'ktb'));
+    });
+
+    test('ğ, v, y, h handling', () {
+      expect(latinSkeleton('ağız'), const Skeleton('gz', 'z'));
+      expect(latinSkeleton('sabah'), const Skeleton('sbh', 'sb'));
+      expect(latinSkeleton('şeyh'), const Skeleton('syh', 's'));
+      expect(latinSkeleton('hâl'), const Skeleton('hl', 'l'));
+    });
+
+    test('q, w, x, ç, ş mapping', () {
+      expect(latinSkeleton('qalem'), const Skeleton('klm', 'klm'));
+      expect(latinSkeleton('watan'), const Skeleton('vtn', 'tn'));
+      expect(latinSkeleton('x'), const Skeleton('ks', 'ks'));
+      expect(latinSkeleton('çiçek'), const Skeleton('ck', 'ck'));
+    });
+
+    test('doubled consonants collapse', () {
+      expect(latinSkeleton('millet'), const Skeleton('mlt', 'mlt'));
+    });
+
+    test('digits are dropped', () {
+      expect(latinSkeleton('cilt2'), const Skeleton('clt', 'clt'));
+    });
+  });
+
+  group('arabic skeleton', () {
+    test('قلم', () {
+      expect(arabicSkeleton('قلم'), const Skeleton('قلم', 'قلم'));
+    });
+
+    test('كتاب and كتب', () {
+      expect(arabicSkeleton('كتاب'), const Skeleton('کتب', 'کتب'));
+      expect(arabicSkeleton('كتب'), const Skeleton('کتب', 'کتب'));
+    });
+
+    test('كلمه and كلمة', () {
+      expect(arabicSkeleton('كلمه'), const Skeleton('کلمه', 'کلم'));
+      expect(arabicSkeleton('كلمة'), const Skeleton('کلمه', 'کلم'));
+    });
+
+    test('كوتاه', () {
+      expect(arabicSkeleton('كوتاه'), const Skeleton('کوته', 'کت'));
+    });
+
+    test('shadda is ignored', () {
+      expect(arabicSkeleton('قلّم'), const Skeleton('قلم', 'قلم'));
+    });
+
+    test('doubled letters collapse', () {
+      expect(arabicSkeleton('ملل'), const Skeleton('مل', 'مل'));
+    });
+
+    test('script variants share one skeleton', () {
+      final expected = arabicSkeleton('كتاب');
+      expect(arabicSkeleton('کتاب'), expected);
+      expect(arabicSkeleton('كِتَاب'), expected);
+    });
+
+    test('non-letters are dropped', () {
+      expect(arabicSkeleton('كتاب 2'), const Skeleton('کتب', 'کتب'));
+    });
+  });
+
+  test('Skeleton equality and toString', () {
+    expect(const Skeleton('klm', 'klm'), const Skeleton('klm', 'klm'));
+    expect(const Skeleton('klm', 'klm').hashCode,
+        const Skeleton('klm', 'klm').hashCode);
+    expect(const Skeleton('klm', 'klm').toString(), 'Skeleton(full: klm, lean: klm)');
+  });
+}

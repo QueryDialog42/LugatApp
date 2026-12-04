@@ -1,0 +1,20 @@
+{
+ "script": "01_extract_trwikt.py",
+ "run_at": "2026-12-04T20:06:10.992924+00:00",
+ "input": "data/raw/kaikki_tr/ota_tr.jsonl",
+ "output": "data/staging/trwikt.jsonl",
+ "counts": {
+  "read": 8464,
+  "written": 8424,
+  "senses": 11071,
+  "flag:latin_headword_no_arabic_script": 224,
+  "flag:source_marks_alphabet_needs_fix": 208,
+  "duplicate_key": 50,
+  "flag:duplicate_key": 50,
+  "flag:source_marks_transliteration_missing": 410,
+  "flag:multiple_transliterations": 11,
+  "skipped_no_gloss": 40,
+  "flag:form_or_alt_of": 68,
+  "flag:no_latin_transliteration": 4
+ }
+}
