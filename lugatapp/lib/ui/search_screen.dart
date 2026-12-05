@@ -13,8 +13,9 @@ import 'theme/tokens.dart';
 
 /// Unstyled search screen for testing the dictionary.
 class SearchScreen extends StatefulWidget {
-  /// The searched dictionary.
-  final Dictionary dictionary;
+  /// The searched dictionary, or a future of it. The screen shows at once;
+  /// a query made before the dictionary is ready runs when it arrives.
+  final FutureOr<Dictionary> dictionary;
 
   /// How long typing must pause before a live search runs; zero searches on
   /// every change. Submitting always searches at once.
@@ -33,6 +34,9 @@ class SearchScreen extends StatefulWidget {
   /// Shown in the middle of the screen while the search field is empty.
   static const String prompt = 'Kelime ara (kalem, klm, قلم)';
 
+  /// Shown in place of the page when the dictionary fails to open.
+  static const String openError = 'Sözlük açılamadı';
+
   @override
   State<SearchScreen> createState() => _SearchScreenState();
 }
@@ -44,9 +48,34 @@ class _SearchScreenState extends State<SearchScreen> {
   final _controller = TextEditingController();
   final _scroll = ScrollController();
   Timer? _liveSearch;
+  Dictionary? _dictionary;
+  String? _pending;
+  Object? _openError;
 
   /// Minimum trimmed length for searching while typing, as in the HTML.
   static const int _liveMinLength = 2;
+
+  @override
+  void initState() {
+    super.initState();
+    final dictionary = widget.dictionary;
+    if (dictionary is Dictionary) {
+      _dictionary = dictionary;
+      return;
+    }
+    dictionary.then(
+      (d) {
+        if (!mounted) return;
+        _dictionary = d;
+        final pending = _pending;
+        _pending = null;
+        if (pending != null) _search(pending);
+      },
+      onError: (Object e) {
+        if (mounted) setState(() => _openError = e);
+      },
+    );
+  }
 
   @override
   void dispose() {
@@ -73,14 +102,20 @@ class _SearchScreenState extends State<SearchScreen> {
     _liveSearch?.cancel();
     final query = text.trim();
     if (query.isEmpty) return;
+    final dictionary = _dictionary;
+    if (dictionary == null) {
+      _pending = query;
+      return;
+    }
     setState(() {
       _query = query;
-      _results = widget.dictionary.search(query);
+      _results = dictionary.search(query);
     });
   }
 
   void _onChanged(String text) {
     _liveSearch?.cancel();
+    _pending = null;
     final query = text.trim();
     if (query.isEmpty) {
       setState(() {
@@ -116,7 +151,9 @@ class _SearchScreenState extends State<SearchScreen> {
       LugatSpacing.gutterXl,
     );
     final Widget page;
-    if (_fieldEmpty) {
+    if (_openError != null) {
+      page = Center(child: Text('${SearchScreen.openError}: $_openError'));
+    } else if (_fieldEmpty) {
       page = Center(
         child: DebugTag(
           name: 'Prompt',

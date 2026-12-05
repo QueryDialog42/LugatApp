@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -534,5 +535,69 @@ void main() {
       find.descendant(of: entry, matching: find.text('src · CC BY-SA')),
       findsOneWidget,
     );
+  });
+
+  testWidgets('the screen shows before the dictionary opens; a query typed '
+      'meanwhile runs when it arrives', (t) async {
+    final dict = _FakeDictionary();
+    final opening = Completer<Dictionary>();
+    await t.pumpWidget(
+      MaterialApp(
+        theme: lugatTheme(Brightness.dark),
+        home: SearchScreen(dictionary: opening.future),
+      ),
+    );
+    expect(find.text(SearchScreen.prompt), findsOneWidget);
+    await t.enterText(find.byType(TextField), 'kl');
+    await t.pump();
+    await t.enterText(find.byType(TextField), 'klm');
+    await t.pump();
+    expect(find.byType(EntryHeader), findsNothing);
+
+    opening.complete(dict);
+    await t.pump();
+    expect(dict.queries, ['klm']);
+    expect(
+      find.descendant(
+        of: find.byType(EntryHeader),
+        matching: find.text('kalem'),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('clearing the field before the dictionary opens drops the '
+      'query', (t) async {
+    final dict = _FakeDictionary();
+    final opening = Completer<Dictionary>();
+    await t.pumpWidget(
+      MaterialApp(
+        theme: lugatTheme(Brightness.dark),
+        home: SearchScreen(dictionary: opening.future),
+      ),
+    );
+    await t.enterText(find.byType(TextField), 'klm');
+    await t.pump();
+    await t.enterText(find.byType(TextField), '');
+    await t.pump();
+    opening.complete(dict);
+    await t.pump();
+    expect(dict.queries, isEmpty);
+    expect(find.text(SearchScreen.prompt), findsOneWidget);
+  });
+
+  testWidgets('a dictionary that fails to open says so', (t) async {
+    final opening = Completer<Dictionary>();
+    await t.pumpWidget(
+      MaterialApp(
+        theme: lugatTheme(Brightness.dark),
+        home: SearchScreen(dictionary: opening.future),
+      ),
+    );
+    opening.completeError(StateError('bozuk'));
+    await t.pump();
+    expect(find.textContaining('${SearchScreen.openError}: '), findsOneWidget);
+    expect(find.textContaining('bozuk'), findsOneWidget);
+    expect(find.text(SearchScreen.prompt), findsNothing);
   });
 }

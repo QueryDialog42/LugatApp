@@ -7,6 +7,11 @@ On 2026-12-05/06 the app was prepared for Google Play (name, package id, icons, 
 
 Between steps 15 and the next UI step, two data/search changes landed: compound verbs (`yardım etmek`) are read as noun + auxiliary, and the DB grew from 16,763 to 73,082 entries with public-domain dictionary headwords. Both are described below and in progress.md.
 
+## Startup speed (2026-12-06, done, waiting for the phone test)
+- The `Sözlük hazırlanıyor…` screen is gone: the search screen is the first frame and the DB opens behind it (a query typed meanwhile runs when it is ready). Details in progress.md.
+- Phone test: `cd lugatapp && fvm flutter run --release` (debug builds start slowly). Optional numbers: `fvm flutter run --profile --trace-startup` → `build/start_up_info.json`.
+- Open: the Linux integration test `app_test` fails at `قلمدن` → `kalem` (pre-existing).
+
 ## Play preparation (2026-12-05, done, waiting for the phone test)
 - The user asked for: app name `Lügât`, a Play-compliant description, `lugatapp/assets/app_logo.jpeg` as the app icon. While planning, the user chose to change the package id to `com.gencoproducts.lugatapp` and store listings in Turkish + English.
 - Done: display name on every platform, package id, `tools/build_icons.py` (Android legacy + adaptive, iOS, 512 px Play icon), fastlane listings `lugatapp/android/fastlane/metadata/android/{tr-TR,en-US}/`. Details in progress.md.

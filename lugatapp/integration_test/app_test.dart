@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:lugatapp/data/dictionary.dart';
 import 'package:lugatapp/data/settings.dart';
 import 'package:lugatapp/main.dart';
 
@@ -8,10 +9,14 @@ void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets('the bundled DB opens and searches end to end', (t) async {
-    await t.pumpWidget(LugatApp(settings: await AppSettings.load()));
-    for (var i = 0; i < 100 && find.byType(TextField).evaluate().isEmpty; i++) {
-      await t.pump(const Duration(milliseconds: 100));
-    }
+    final dictionary = await SqliteDictionary.open();
+    await t.pumpWidget(
+      LugatApp(
+        settings: await AppSettings.load(),
+        dictionary: Future.value(dictionary),
+      ),
+    );
+    await t.pump();
     expect(find.textContaining('Sözlük açılamadı'), findsNothing);
     expect(find.byType(TextField), findsOneWidget);
 

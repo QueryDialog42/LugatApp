@@ -1,0 +1,17 @@
+{
+  "java.import.exclusions": [
+    "**/node_modules/**",
+    "**/.metadata/**",
+    "**/archetype-resources/**",
+    "**/META-INF/maven/**",
+    "**/.fvm/**",
+    "**/build/**"
+  ],
+  "gradle.nestedProjects": ["lugatapp/android"],
+  "files.watcherExclude": {
+    "**/.fvm/**": true
+  },
+  "search.exclude": {
+    "**/.fvm": true
+  }
+}

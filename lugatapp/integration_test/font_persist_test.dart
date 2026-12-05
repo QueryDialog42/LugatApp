@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:lugatapp/data/dictionary.dart';
 import 'package:lugatapp/data/settings.dart';
 import 'package:lugatapp/main.dart';
 import 'package:lugatapp/ui/components/ottoman_scripts_dialog.dart';
@@ -18,10 +19,11 @@ void main() {
     });
     settings.ottomanFont = null;
     await settings.save();
-    await t.pumpWidget(LugatApp(settings: settings));
-    for (var i = 0; i < 100 && find.byType(TextField).evaluate().isEmpty; i++) {
-      await t.pump(const Duration(milliseconds: 100));
-    }
+    final dictionary = await SqliteDictionary.open();
+    await t.pumpWidget(
+      LugatApp(settings: settings, dictionary: Future.value(dictionary)),
+    );
+    await t.pump();
     await t.enterText(find.byType(TextField), 'kalem');
     await t.pumpAndSettle();
     await t.tap(find.text('قلم').first);

@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:path_provider/path_provider.dart';
 
 import 'data/dictionary.dart';
 import 'data/settings.dart';
@@ -32,23 +33,32 @@ Future<void> main() async {
       yield LicenseEntryWithLineBreaks([name], log);
     }
   });
-  runApp(LugatApp(settings: await AppSettings.load()));
+  final dir = await getApplicationSupportDirectory();
+  final dictionary = SqliteDictionary.open(dir)..ignore();
+  runApp(
+    LugatApp(settings: await AppSettings.load(dir), dictionary: dictionary),
+  );
 }
 
-/// The app root: opens the dictionary, then shows the search screen.
+/// The app root: shows the search screen at once while the dictionary
+/// opens.
 class LugatApp extends StatefulWidget {
   /// The saved user settings.
   final AppSettings settings;
 
+  /// The dictionary being opened; null opens the bundled one.
+  final Future<SqliteDictionary>? dictionary;
+
   /// Creates the app with the saved [settings].
-  const LugatApp({super.key, required this.settings});
+  const LugatApp({super.key, required this.settings, this.dictionary});
 
   @override
   State<LugatApp> createState() => _LugatAppState();
 }
 
 class _LugatAppState extends State<LugatApp> {
-  final Future<SqliteDictionary> _dictionary = SqliteDictionary.open();
+  late final Future<SqliteDictionary> _dictionary =
+      widget.dictionary ?? SqliteDictionary.open();
   final ValueNotifier<bool> _debugMode = ValueNotifier(false);
 
   @override
@@ -78,20 +88,7 @@ class _LugatAppState extends State<LugatApp> {
       darkTheme: lugatTheme(Brightness.dark),
       themeMode: mode,
       debugShowCheckedModeBanner: false,
-      home: FutureBuilder<SqliteDictionary>(
-        future: _dictionary,
-        builder: (context, snapshot) {
-          if (snapshot.hasError) {
-            return Scaffold(body: Text('Sözlük açılamadı: ${snapshot.error}'));
-          }
-          if (!snapshot.hasData) {
-            return const Scaffold(
-              body: Center(child: Text('Sözlük hazırlanıyor…')),
-            );
-          }
-          return SearchScreen(dictionary: snapshot.data!);
-        },
-      ),
+      home: SearchScreen(dictionary: _dictionary),
     );
   }
 }

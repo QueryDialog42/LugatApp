@@ -60,9 +60,9 @@ class AppSettings extends ChangeNotifier {
     return AppSettings._(file, mode, font is String ? font : null);
   }
 
-  /// Reads the settings from the app support directory.
-  static Future<AppSettings> load() async {
-    final dir = await getApplicationSupportDirectory();
+  /// Reads the settings from [dir] (default: the app support directory).
+  static Future<AppSettings> load([Directory? dir]) async {
+    dir ??= await getApplicationSupportDirectory();
     return fromFile(File('${dir.path}/settings.json'));
   }
 

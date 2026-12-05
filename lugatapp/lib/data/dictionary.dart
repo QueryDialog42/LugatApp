@@ -151,10 +151,10 @@ class SqliteDictionary implements Dictionary {
         'WHERE p.entry_id = ? ORDER BY p.ord',
       );
 
-  /// Copies the bundled DB to app storage when missing or outdated, then
-  /// opens it read-only.
-  static Future<SqliteDictionary> open() async {
-    final dir = await getApplicationSupportDirectory();
+  /// Copies the bundled DB to [dir] (default: the app support directory)
+  /// when missing or outdated, then opens it read-only.
+  static Future<SqliteDictionary> open([Directory? dir]) async {
+    dir ??= await getApplicationSupportDirectory();
     final dbFile = File('${dir.path}/lugat.db');
     final versionFile = File('${dir.path}/lugat.db.version');
     final bundled = await rootBundle.loadString(_versionAsset);
