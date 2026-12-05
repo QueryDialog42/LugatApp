@@ -1,7 +1,22 @@
 # Active Context (2026-12-05)
 
 ## Current focus
-Phase 3b: suffix stripper in `packages/lugat_core`. Step 5 is nearly done. The last open sub-step is adding the UD treebanks to `docs/sources.md`.
+Phase 5: translating the user's HTML design ("Top-Anchored with Recent") into Flutter. The user tests every change on their phone (SM-N950F, Android 9) and asks for changes. Done so far: tokens/theme, search bar, EntryHeader, search rule "written like the query", and the step-4 changes (prompt, app bar, debug mode, dark mode, splash, back button, Ottoman scripts dialog with font choice). Details are in progress.md.
+
+## Latest user decisions (2026-12-05)
+- `klm` must not list kelime / kalemi / aklâm: skeleton hits must be written like the query.
+- The search bar placeholder is `Buradan aratın`. While the field is empty, `Kelime ara (kalem, klm, قلم)` shows alone in the middle of the screen and no results are shown.
+- App bar: `LÜGAT`, centered, bold, primary; scrolls away (`SliverAppBar(floating: true)`).
+- Debug mode switch on the license page; each part gets a reference name in debug mode. The user uses these names to point at parts of the screen.
+- Dark mode switch under it, persisted; it replaces the drawer theme toggle.
+- Back on the root screen must not close the app.
+- Splash: theme background with a centered bold LÜGAT, following the app's saved theme.
+- Ottoman scripts dialog: shows every font except the one in use (Noto Naskh, Amiri, Aref Ruqaa, Noto Nastaliq Urdu); long press chooses the header font; no close button; ⓘ notice. The current choice does not need a marker.
+
+## Open questions for the user
+- Is a hamburger drawer still wanted now that the theme switch lives on the license page?
+- The MatchCard ("öneriler") step is next in the plan.
+- Earlier, unanswered: the meta line shows the full etymology text (e.g. "Arapça كتاب (kitâb)…"), while the HTML shows only the language (`Arapça`).
 
 ## Done in step 5 (2026-12-05)
 - `bin/export_keys.dart`: `merged.jsonl` → `data/staging/keys/latin_voicing.txt` (7,636 keys) and `arabic_root.txt` (7,858 keys). Measured.
@@ -32,14 +47,12 @@ Phase 3b: suffix stripper in `packages/lugat_core`. Step 5 is nearly done. The l
   - `قلمدن` gives a wrong but grammatical parse: `قل` (gûl) + م + دن. Skeleton search must cover these cases.
 - Data error in the source: the entry `م` has transliteration `lam`, but it should be "mim" (unverified from memory). Put it on the human verification list. Do not fix it from memory.
 
-## Open questions for the user
-- Ranking order must be proposed and confirmed before Phase 4.
-
 ## Next steps
-1. Add the UD treebanks to `docs/sources.md` (CC BY-SA 4.0, test/eval only).
-2. Phase 2 `03_keys` + `04_build_db` (see `docs/handoff_prompt.md` §5).
+1. Wait for the user's feedback from the phone.
+2. Then the next Phase 5 component: MatchCard for the other results (still the scaffold `_ResultTile`), then layout polish and the license/sources screen.
 
 ## Working style
+- Do not run or install the app on the phone; give the user the commands. No PNG screenshots.
 - Reply in Turkish. Deliver one step, then stop for confirmation. Commit/push only when asked.
 - Label anything from memory as unverified.
 - Use `tools/.venv/bin/python` only, never the system `python3`; once slipped, even for output formatting.

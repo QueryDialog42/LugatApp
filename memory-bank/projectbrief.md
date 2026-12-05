@@ -10,7 +10,7 @@ Free, fully offline Ottoman Turkish → Turkish dictionary app for ordinary Turk
 
 ## Core requirements
 1. Search accepts Arabic-script Ottoman, Latin with vowels (`kalem`), and Latin consonants only (`klm`). Consonant-only search is the most important feature. Limit: 50 results.
-2. Each result shows: Arabic-script spelling, Latin transcription with diacritics, Turkish meanings, word class/etymology if available, and source attribution. Entries without a Latin form get a "çevrilemedi" warning.
+2. Each result shows: Arabic-script spelling, Latin transcription with diacritics, Turkish meanings, word class/etymology if available, and source attribution. (User decision 2026-12-05: source attribution is shown on the license screen reached from the drawer, not per result.) Entries without a Latin form get a "çevrilemedi" warning.
 3. Accent-insensitive (`lazım` finds `lâzım`); voicing-insensitive at syllable ends (`kitap` finds `kitâb`). Display always keeps the source spelling.
 4. Suffix-aware search: rule-based, validated against DB roots, never blind truncation.
 5. SQLite asset, copied to the documents directory on first run; `sqlite3` + `sqlite3_flutter_libs`.

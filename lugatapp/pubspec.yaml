@@ -1,5 +1,5 @@
 name: lugatapp
-description: "A new Flutter project."
+description: "Offline Ottoman Turkish dictionary."
 publish_to: 'none'
 version: 0.1.0+1
 
@@ -9,11 +9,45 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  lugat_core:
+    path: ../packages/lugat_core
+  path_provider: ^2.1.6
+  sqlite3: ^3.9.2
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
+  integration_test:
+    sdk: flutter
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/db/lugat.db
+    - assets/db/lugat.db.version
+    - assets/fonts/noto_naskh_arabic/OFL.txt
+    - assets/fonts/crimson_pro/OFL.txt
+    - assets/fonts/commissioner/OFL.txt
+    - assets/fonts/amiri/OFL.txt
+    - assets/fonts/aref_ruqaa/OFL.txt
+    - assets/fonts/noto_nastaliq_urdu/OFL.txt
+  fonts:
+    - family: NotoNaskhArabic
+      fonts:
+        - asset: assets/fonts/noto_naskh_arabic/NotoNaskhArabic-VariableFont_wght.ttf
+    - family: CrimsonPro
+      fonts:
+        - asset: assets/fonts/crimson_pro/CrimsonPro-VariableFont_wght.ttf
+    - family: Commissioner
+      fonts:
+        - asset: assets/fonts/commissioner/Commissioner-VariableFont.ttf
+    - family: Amiri
+      fonts:
+        - asset: assets/fonts/amiri/Amiri-Regular.ttf
+    - family: ArefRuqaa
+      fonts:
+        - asset: assets/fonts/aref_ruqaa/ArefRuqaa-Regular.ttf
+    - family: NotoNastaliqUrdu
+      fonts:
+        - asset: assets/fonts/noto_nastaliq_urdu/NotoNastaliqUrdu-VariableFont_wght.ttf

@@ -3,7 +3,7 @@
 ## Layout
 - `data/raw/` (gitignored) → `tools/pipeline/*.py` → `data/staging/*.jsonl` (committed) → SQLite (Phase 2, not built yet).
 - `packages/lugat_core/`: pure Dart; the single source of all normalization, keys and stemming.
-- `lugatapp/`: Flutter app (empty scaffold).
+- `lugatapp/`: Flutter app. `lib/data/` (dictionary, settings), `lib/ui/` (search screen, license screen, debug mode, settings scope), `lib/ui/components/` (search bar, entry header, Ottoman scripts dialog), `lib/ui/theme/` (tokens, theme).
 - `docs/`: `sources.md`, `normalization.md`, `normalization_inventory.md`, `project_brief.md`, `suffix_stripper.md` (full stripper reference), `handoff_prompt.md`.
 - `packages/lugat_core/bin/`:
   - `keys.dart`: per-word keys
@@ -11,7 +11,16 @@
   - `strip.dart`: stripper CLI over those sets
 
 ## Key rule: one implementation of keys
-DB keys and query keys must both come from `lugat_core`. The Python pipeline must call Dart via `fvm dart run`. `bin/export_keys.dart` exists for root sets; per-entry keys for the DB are still to come in `03_keys`. Never reimplement normalization in Python.
+DB keys and query keys must both come from `lugat_core`. The Python pipeline must call Dart via `fvm dart run`. Never reimplement normalization in Python.
+- `lib/src/search_keys.dart` is the single source of truth:
+  - `KeyKind` enum: the DB `match_keys.kind` ids.
+  - `indexKeys(text)`: the keys of one spelling.
+  - `containsArabicScript`.
+  - `QueryPlanner.plan(query)`: lookups ordered exact → stripped → skeleton, deduplicated; each carries a `MatchSource`.
+- `bin/entry_keys.dart` (via `tools/pipeline/03_keys.py`) indexes entries with `indexKeys`. The app and `bin/search.dart` query with `QueryPlanner`, with stripper root sets loaded from `match_keys` (`latin_voicing`, `arabic_root`).
+- `bin/export_keys.dart` still writes the root-set text files for `bin/strip.dart`.
+- Skeleton hits are filtered by `latinSameShape` / `arabicSameShape` (`skeleton.dart`): only spellings written like the query pass.
+- Search: `DictionarySearch` (pure, `lib/src/dictionary_search.dart`) over the `DictionaryIndex` interface. The SQLite implementation is `SqliteDictionaryIndex` in `lib/sqlite_index.dart`, a separate library so `lugat_core.dart` stays pure. Ranking rules are in the progress.md decision log.
 
 ## Keys (lugat_core)
 - `normalizeArabicLoose` / `normalizeArabicStrict`. Strict keeps گ ڭ and hamza/madda, so exact orthography ranks higher.

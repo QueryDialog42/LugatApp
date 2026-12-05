@@ -7,3 +7,5 @@ environment:
 
 dev_dependencies:
   test: ^1.24.0
+dependencies:
+  sqlite3: ^3.9.2

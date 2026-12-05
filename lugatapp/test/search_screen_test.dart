@@ -1,0 +1,271 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lugat_core/lugat_core.dart';
+import 'package:lugatapp/data/dictionary.dart';
+import 'package:lugatapp/ui/components/entry_header.dart';
+import 'package:lugatapp/ui/debug_mode.dart';
+import 'package:lugatapp/ui/search_screen.dart';
+import 'package:lugatapp/ui/theme/app_theme.dart';
+import 'package:lugatapp/ui/theme/tokens.dart';
+
+class _FakeDictionary implements Dictionary {
+  final queries = <String>[];
+
+  @override
+  List<ResultView> search(String query) {
+    queries.add(query);
+    if (query != 'klm') return const [];
+    return const [
+      ResultView(MatchGroup.skeletonCompatible, [
+        EntryView(
+          id: 1,
+          arabic: 'قلم',
+          arabicVocalized: [],
+          latin: 'kalem',
+          pos: 'noun',
+          etymology: [],
+          senses: [],
+          sources: [SourceView('src', 'CC BY-SA 4.0')],
+        ),
+      ]),
+      ResultView(MatchGroup.skeletonCompatible, [
+        EntryView(
+          id: 2,
+          arabic: null,
+          arabicVocalized: [],
+          latin: null,
+          pos: 'xyz',
+          etymology: ['Arapça'],
+          senses: [
+            SenseView(['söz', 'kelime'], []),
+            SenseView(['ikinci'], ['kelâm']),
+          ],
+          sources: [SourceView('src2', 'GFDL')],
+        ),
+      ]),
+    ];
+  }
+}
+
+void main() {
+  testWidgets('launch shows no entry; typing shows the best result on top', (
+    t,
+  ) async {
+    final dict = _FakeDictionary();
+    await t.pumpWidget(
+      MaterialApp(
+        theme: lugatTheme(Brightness.dark),
+        home: SearchScreen(dictionary: dict),
+      ),
+    );
+    expect(find.text('Kayıt bulunamadı'), findsNothing);
+    expect(find.byType(EntryHeader), findsNothing);
+    await t.enterText(find.byType(TextField), ' klm ');
+    await t.pump();
+
+    expect(dict.queries.last, 'klm');
+    final header = find.byType(EntryHeader);
+    expect(header, findsOneWidget);
+    Finder inHeader(String text) =>
+        find.descendant(of: header, matching: find.text(text));
+    expect(inHeader('kalem'), findsOneWidget);
+    expect(inHeader('قلم'), findsOneWidget);
+    expect(inHeader('— • İsim'), findsOneWidget);
+    expect(inHeader('Türkçe anlam yok'), findsOneWidget);
+    expect(find.text('—'), findsOneWidget);
+    expect(find.text('— (çevrilemedi)'), findsOneWidget);
+    expect(find.text('Arapça • xyz'), findsOneWidget);
+    expect(find.text('1. söz; kelime'), findsOneWidget);
+    expect(find.text('2. ikinci (bkz. kelâm)'), findsOneWidget);
+  });
+
+  testWidgets('an empty field shows only the prompt, in the middle', (t) async {
+    final dict = _FakeDictionary();
+    await t.pumpWidget(
+      MaterialApp(
+        theme: lugatTheme(Brightness.dark),
+        home: SearchScreen(dictionary: dict),
+      ),
+    );
+    final prompt = find.text(SearchScreen.prompt);
+    expect(prompt, findsOneWidget);
+    final scroll = t.getRect(find.byType(CustomScrollView));
+    final appBarBottom = t.getRect(find.byType(AppBar)).bottom;
+    final center = t.getCenter(prompt);
+    expect(center.dx, closeTo(scroll.center.dx, 0.5));
+    expect(center.dy, closeTo((appBarBottom + scroll.bottom) / 2, 0.5));
+
+    await t.enterText(find.byType(TextField), 'klm');
+    await t.pump();
+    expect(prompt, findsNothing);
+    expect(find.byType(EntryHeader), findsOneWidget);
+
+    await t.enterText(find.byType(TextField), '  ');
+    await t.pump();
+    expect(prompt, findsOneWidget);
+    expect(find.byType(EntryHeader), findsNothing);
+    expect(find.text('Arapça • xyz'), findsNothing);
+  });
+
+  testWidgets('sources stay closed until tapped', (t) async {
+    final dict = _FakeDictionary();
+    await t.pumpWidget(
+      MaterialApp(
+        theme: lugatTheme(Brightness.dark),
+        home: SearchScreen(dictionary: dict),
+      ),
+    );
+    await t.enterText(find.byType(TextField), 'klm');
+    await t.pump();
+    expect(find.text('Kaynaklar'), findsOneWidget);
+    expect(find.text('src2 · GFDL'), findsNothing);
+    await t.tap(find.text('Kaynaklar'));
+    await t.pumpAndSettle();
+    expect(find.text('src2 · GFDL'), findsOneWidget);
+    await t.tap(find.text('Kaynaklar'));
+    await t.pumpAndSettle();
+    expect(find.text('src2 · GFDL'), findsNothing);
+  });
+
+  testWidgets('reference names show only in debug mode', (t) async {
+    final debug = ValueNotifier(false);
+    addTearDown(debug.dispose);
+    await t.pumpWidget(
+      DebugMode(
+        notifier: debug,
+        child: MaterialApp(
+          theme: lugatTheme(Brightness.dark),
+          home: SearchScreen(dictionary: _FakeDictionary()),
+        ),
+      ),
+    );
+    await t.enterText(find.byType(TextField), 'klm');
+    await t.pump();
+    Finder tagPaint() => find.descendant(
+      of: find.byType(DebugTag),
+      matching: find.byWidgetPredicate(
+        (w) =>
+            w is CustomPaint &&
+            w.foregroundPainter.runtimeType.toString() == '_TagPainter',
+      ),
+    );
+    expect(find.textContaining('skeleton'), findsNothing);
+    expect(find.textContaining('#'), findsNothing);
+    expect(tagPaint(), findsNothing);
+    final names = {
+      for (final e in t.widgetList<DebugTag>(find.byType(DebugTag))) e.name,
+    };
+    expect(
+      names,
+      containsAll([
+        'AppBar.title',
+        'AppBar.licenses',
+        'EntryHeader · skeletonCompatible',
+        'EntryHeader.latin',
+        'EntryHeader.ottoman',
+        'EntryHeader.meta',
+        'EntryHeader.senses',
+        'ResultTile 2 · skeletonCompatible',
+        'Entry #2',
+        'SearchBar',
+        'SearchBar.input',
+        'SearchBar.button',
+      ]),
+    );
+    final size = t.getSize(find.byType(EntryHeader));
+
+    debug.value = true;
+    await t.pump();
+    expect(tagPaint(), findsWidgets);
+    expect(t.getSize(find.byType(EntryHeader)), size);
+  });
+
+  testWidgets('the app bar shows a centered bold LÜGAT and scrolls away', (
+    t,
+  ) async {
+    await t.pumpWidget(
+      MaterialApp(
+        theme: lugatTheme(Brightness.dark),
+        home: SearchScreen(dictionary: _FakeDictionary()),
+      ),
+    );
+    final bar = t.widget<SliverAppBar>(find.byType(SliverAppBar));
+    expect(bar.floating, isTrue);
+    expect(bar.pinned, isFalse);
+    expect(bar.centerTitle, isTrue);
+    final title = t.widget<Text>(find.text(SearchScreen.title));
+    expect(title.style!.color, LugatColors.dark.primary);
+    expect(title.style!.fontWeight, FontWeight.w700);
+    expect(find.text('Lügat'), findsNothing);
+  });
+
+  testWidgets('scrolling long results down hides the app bar, up shows it', (
+    t,
+  ) async {
+    t.view.physicalSize = const Size(400, 500);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(
+      MaterialApp(
+        theme: lugatTheme(Brightness.dark),
+        home: SearchScreen(dictionary: _FakeDictionary()),
+      ),
+    );
+    await t.enterText(find.byType(TextField), 'klm');
+    await t.pump();
+    final scroll = find.byType(CustomScrollView);
+    expect(t.getRect(find.byType(AppBar)).bottom, greaterThan(0));
+    await t.drag(scroll, const Offset(0, -300));
+    await t.pumpAndSettle();
+    expect(find.byType(AppBar).hitTestable(), findsNothing);
+    await t.drag(scroll, const Offset(0, 60));
+    await t.pumpAndSettle();
+    expect(find.byType(AppBar).hitTestable(), findsOneWidget);
+  });
+
+  testWidgets('a query with no results says so', (t) async {
+    await t.pumpWidget(
+      MaterialApp(
+        theme: lugatTheme(Brightness.dark),
+        home: SearchScreen(dictionary: _FakeDictionary()),
+      ),
+    );
+    await t.enterText(find.byType(TextField), 'abc');
+    await t.pump();
+    expect(find.text('Kayıt bulunamadı'), findsOneWidget);
+    expect(find.text('abc'), findsWidgets);
+    expect(find.text(EntryHeaderData.notFoundMessage), findsOneWidget);
+  });
+
+  testWidgets('searches live from 2 characters, and on submit', (t) async {
+    final dict = _FakeDictionary();
+    await t.pumpWidget(
+      MaterialApp(
+        theme: lugatTheme(Brightness.dark),
+        home: SearchScreen(dictionary: dict),
+      ),
+    );
+    await t.enterText(find.byType(TextField), 'k');
+    await t.pump();
+    expect(dict.queries, isEmpty);
+    await t.testTextInput.receiveAction(TextInputAction.search);
+    await t.pump();
+    expect(dict.queries, ['k']);
+    await t.enterText(find.byType(TextField), 'kl');
+    await t.pump();
+    expect(dict.queries, ['k', 'kl']);
+  });
+
+  testWidgets('Arabic input switches the field to right-to-left', (t) async {
+    await t.pumpWidget(
+      MaterialApp(
+        theme: lugatTheme(Brightness.dark),
+        home: SearchScreen(dictionary: _FakeDictionary()),
+      ),
+    );
+    await t.enterText(find.byType(TextField), 'قلم');
+    await t.pump();
+    final field = t.widget<TextField>(find.byType(TextField));
+    expect(field.textDirection, TextDirection.rtl);
+  });
+}

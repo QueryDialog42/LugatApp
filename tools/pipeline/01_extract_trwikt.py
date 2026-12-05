@@ -13,6 +13,7 @@ FIX_CATS = {
     'Osmanlı Türkçesi alfabesi düzeltilmesi gereken sözcükler',
 }
 MISSING_TR_CAT = 'Alfabe çevirisi eksik sözcükler'
+TRANSLIT_PLACEHOLDERS = {'alfabe çevirisi gerekiyor'}
 
 stats = collections.Counter()
 seen_ids = set()
@@ -24,8 +25,18 @@ with open(SRC, encoding='utf-8') as fin, open(OUT, 'w', encoding='utf-8') as fou
         word = r['word']
         forms = r.get('forms', [])
         latin = []
+        vocalized = []
         for f in forms:
-            if 'transliteration' in f.get('tags', []) and f['form'] not in latin:
+            if 'transliteration' not in f.get('tags', []):
+                continue
+            if f['form'].strip().casefold() in TRANSLIT_PLACEHOLDERS:
+                stats['dropped_translit_placeholder'] += 1
+                continue
+            if ARABIC.search(f['form']):
+                if f['form'] not in vocalized:
+                    vocalized.append(f['form'])
+                continue
+            if f['form'] not in latin:
                 latin.append(f['form'])
         senses = []
         for s in r.get('senses', []):
@@ -50,6 +61,8 @@ with open(SRC, encoding='utf-8') as fin, open(OUT, 'w', encoding='utf-8') as fou
             flags.append('latin_headword_no_arabic_script')
         if not latin and head_is_arabic:
             flags.append('no_latin_transliteration')
+        if vocalized:
+            flags.append('source_translit_is_arabic_script')
         if len(latin) > 1:
             flags.append('multiple_transliterations')
         if cats & FIX_CATS:
@@ -65,6 +78,7 @@ with open(SRC, encoding='utf-8') as fin, open(OUT, 'w', encoding='utf-8') as fou
             'headword': word,
             'arabic_script': word if head_is_arabic else None,
             'latin': latin,
+            'arabic_vocalized': vocalized,
             'pos': r.get('pos'),
             'senses': senses,
             'etymology': r.get('etymology_texts', []),

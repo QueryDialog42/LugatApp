@@ -1,0 +1,226 @@
+import 'dart:io';
+
+import 'package:lugat_core/lugat_core.dart';
+import 'package:lugat_core/sqlite_index.dart';
+import 'package:sqlite3/sqlite3.dart';
+import 'package:test/test.dart';
+
+const _dbPath = '../../data/build/lugat.db';
+
+class _MemoryIndex implements DictionaryIndex {
+  final Map<int, EntryFacts> entries = {};
+  final Map<String, List<int>> keys = {};
+
+  void add(EntryFacts e) {
+    entries[e.id] = e;
+    for (final text in {...e.latinForms, if (e.arabic != null) e.arabic!}) {
+      for (final k in indexKeys(text).entries) {
+        keys.putIfAbsent('${k.key.id}:${k.value}', () => []).add(e.id);
+      }
+    }
+  }
+
+  @override
+  Iterable<int> lookup(KeyKind kind, String key) =>
+      keys['${kind.id}:$key'] ?? const [];
+
+  @override
+  EntryFacts entry(int id) => entries[id]!;
+}
+
+EntryFacts _e(int id, String latin,
+        {String? arabic, int senses = 1, bool formOf = false}) =>
+    EntryFacts(
+      id: id,
+      arabic: arabic,
+      latinDisplay: latin,
+      latinForms: [latin],
+      senseCount: senses,
+      formOrAltOf: formOf,
+    );
+
+void main() {
+  group('ranking rules on a small index', () {
+    DictionarySearch searchOver(List<EntryFacts> entries) {
+      final index = _MemoryIndex();
+      entries.forEach(index.add);
+      final latin = <String>{
+        for (final e in entries)
+          for (final f in e.latinForms) latinVoicingKey(f),
+      };
+      return DictionarySearch(
+        index,
+        QueryPlanner(
+            latinRootExists: latin.contains, arabicRootExists: (_) => false),
+      );
+    }
+
+    List<String?> latins(List<SearchResult> rs) =>
+        [for (final r in rs) r.primary.latinDisplay];
+
+    test('closer length beats a Turkish meaning', () {
+      final s = searchOver([
+        _e(1, 'kitâb', senses: 2),
+        _e(2, 'kutb', senses: 0),
+      ]);
+      expect(latins(s.search('ktb')), ['kutb', 'kitâb']);
+    });
+
+    test('a Turkish meaning beats no meaning at equal length', () {
+      final s = searchOver([_e(1, 'kalem', senses: 0), _e(2, 'kilim')]);
+      expect(latins(s.search('klm')), ['kilim', 'kalem']);
+    });
+
+    test('skeleton hits must be written like the query', () {
+      final s = searchOver([
+        _e(1, 'kalem'),
+        _e(2, 'kelime'),
+        _e(3, 'kalemi'),
+        _e(4, 'aklâm'),
+        _e(5, 'kilim'),
+      ]);
+      expect(latins(s.search('klm')), ['kalem', 'kilim']);
+      expect(latins(s.search('klmi')), ['kalemi']);
+      expect(latins(s.search('kalm')), ['kalem']);
+      expect(latins(s.search('kalem')), ['kalem']);
+    });
+
+    test('forms of other words come after headwords', () {
+      final s = searchOver([_e(1, 'kalem', formOf: true), _e(2, 'kilim')]);
+      expect(latins(s.search('klm')), ['kilim', 'kalem']);
+    });
+
+    test('typed vowels must match', () {
+      final s = searchOver([_e(1, 'kilim'), _e(2, 'kelam')]);
+      final rs = s.search('kelâm');
+      expect(latins(rs), ['kelam']);
+      expect(rs.single.group, MatchGroup.exactSpelling);
+    });
+
+    test('Arabic skeleton hits may only add alif between letters', () {
+      final s = searchOver([
+        _e(1, 'kitâb', arabic: 'کتاب'),
+        _e(2, 'kalemen', arabic: 'قلما'),
+        _e(3, 'aklâm', arabic: 'اقلام'),
+        _e(4, 'kalem', arabic: 'قلم'),
+      ]);
+      expect(latins(s.search('كتب')), ['kitâb']);
+      expect(latins(s.search('قلم')), ['kalem']);
+    });
+
+    test('same Latin and loose Arabic merge; different Arabic does not', () {
+      final s = searchOver([
+        _e(1, 'kitâb', arabic: 'کتاب'),
+        _e(2, 'kitâb', arabic: 'كتاب', senses: 2),
+        _e(3, 'kitâb', arabic: 'کتب'),
+      ]);
+      final rs = s.search('kitâb');
+      expect(rs, hasLength(2));
+      expect(rs.first.entries.map((e) => e.id), [2, 1]);
+      expect(rs.last.entries.map((e) => e.id), [3]);
+    });
+
+    test('results are capped', () {
+      final s = DictionarySearch(
+        (_MemoryIndex()
+          ..add(_e(1, 'kalem'))
+          ..add(_e(2, 'kilim'))
+          ..add(_e(3, 'kelam'))),
+        QueryPlanner(
+            latinRootExists: (_) => false, arabicRootExists: (_) => false),
+        maxResults: 2,
+      );
+      expect(s.search('klm'), hasLength(2));
+    });
+
+    test('blank queries return nothing', () {
+      expect(searchOver([_e(1, 'kalem')]).search('  '), isEmpty);
+    });
+  });
+
+  final skip = File(_dbPath).existsSync()
+      ? false
+      : 'missing $_dbPath; run tools/pipeline/04_build_db.py';
+  late Database db;
+  late SqliteDictionaryIndex index;
+  late DictionarySearch search;
+
+  setUpAll(() {
+    if (skip != false) return;
+    db = sqlite3.open(_dbPath, mode: OpenMode.readOnly);
+    index = SqliteDictionaryIndex(db);
+    search = index.search();
+  });
+
+  tearDownAll(() {
+    if (skip != false) return;
+    index.close();
+    db.close();
+  });
+
+  List<String?> latins(List<SearchResult> rs, [int n = 100]) =>
+      [for (final r in rs.take(n)) r.primary.latinDisplay];
+
+  group('ranking on the real DB', skip: skip, () {
+    test('klm finds only kalem, kelam, kilim and kelim', () {
+      final rs = search.search('klm');
+      expect(latins(rs), ['kalem', 'kelam', 'kilim', 'kelim']);
+      expect(rs.every((r) => r.group == MatchGroup.skeletonCompatible), isTrue);
+    });
+
+    test('kalem finds only kalem', () {
+      expect(latins(search.search('kalem')), ['kalem']);
+    });
+
+    test('kitâb spelled with ك and ک is one result', () {
+      for (final q in ['ktb', 'kitabı', 'كتاب', 'kitap']) {
+        final kitab =
+            search.search(q).where((r) => r.primary.latinDisplay == 'kitâb');
+        expect(kitab, hasLength(1), reason: q);
+        expect(
+            {for (final e in kitab.single.entries) e.arabic}, {'کتاب', 'كتاب'},
+            reason: q);
+      }
+    });
+
+    test('kitabı and kalemden rank the stripped root first', () {
+      expect(search.search('kitabı').first.primary.latinDisplay, 'kitâb');
+      expect(search.search('kitabı').first.group, MatchGroup.stripped);
+      expect(search.search('kalemden').first.primary.latinDisplay, 'kalem');
+    });
+
+    test('kalem and قلم rank the exact entry first', () {
+      for (final q in ['kalem', 'قلم']) {
+        final first = search.search(q).first;
+        expect(first.primary.latinDisplay, 'kalem', reason: q);
+        expect(first.group, MatchGroup.exactSpelling, reason: q);
+      }
+    });
+
+    test('قلم ranks the one-letter strip to gûl last', () {
+      final rs = search.search('قلم');
+      expect(rs.last.primary.latinDisplay, 'gûl');
+      expect(rs.last.group, MatchGroup.strippedWeak);
+    });
+
+    test('hak finds both hakk entries first', () {
+      expect(latins(search.search('hak'), 2), ['hakk', 'hakk']);
+    });
+
+    test('the loose skeleton is only a fallback', () {
+      final rs = search.search('gklm');
+      expect(rs, isNotEmpty);
+      expect(rs.every((r) => r.group == MatchGroup.skeletonLoose), isTrue);
+      expect(latins(rs, 1), ['kalem']);
+    });
+
+    test('groups never go backwards and results stay within the cap', () {
+      for (final q in ['klm', 'kalem', 'kitabı', 'قلم', 'hak', 't', 'gz']) {
+        final rs = search.search(q);
+        expect(rs.length, lessThanOrEqualTo(50), reason: q);
+        final groups = [for (final r in rs) r.group.index];
+        expect(groups, orderedEquals([...groups]..sort()), reason: q);
+      }
+    });
+  });
+}

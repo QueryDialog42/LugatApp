@@ -103,3 +103,77 @@ String _collapse(List<int> runes) {
   }
   return buffer.toString();
 }
+
+const Map<String, String> _latinShapeFolds = {
+  'ı': 'i',
+  'ö': 'o',
+  'ü': 'u',
+  'q': 'k',
+  'w': 'v',
+  'x': 'ks',
+  'ç': 'c',
+  'ş': 's',
+};
+
+const String _latinShapeFillers = 'aeiou';
+
+const String _latinLeanShapeFillers = 'aeiouvyhğ';
+
+/// Whether the Latin [spelling] is written like the [query]: the query's
+/// letters in the same order, with only vowels added between them, never
+/// before its first or after its last letter.
+///
+/// Letters are compared with the full skeleton's folds (q as k, ç as c, ...)
+/// and ASCII vowels, and a repeated letter counts once, so `klm` matches
+/// `kalem` and `kilim` but not `kelime` or `aklâm`. With [lean], letters are
+/// compared as the lean skeleton compares them (b as p, d as t, g as k) and
+/// v, y, h and ğ may also be added.
+bool latinSameShape(String query, String spelling, {bool lean = false}) =>
+    _sameShape(
+      _latinShape(query, lean),
+      _latinShape(spelling, lean),
+      lean ? _latinLeanShapeFillers : _latinShapeFillers,
+    );
+
+/// Whether the Arabic-script [spelling] is written like the [query]: the
+/// query's letters in the same order, with only alif added between them,
+/// never before its first or after its last letter. A repeated letter counts
+/// once. With [lean], letters are compared as the lean skeleton compares them
+/// and every letter the lean skeleton drops may also be added.
+bool arabicSameShape(String query, String spelling, {bool lean = false}) =>
+    _sameShape(
+      _arabicShape(query, lean),
+      _arabicShape(spelling, lean),
+      String.fromCharCodes(lean ? _arabicLeanDropped : const {0x0627}),
+    );
+
+String _latinShape(String s, bool lean) {
+  final runes = <int>[];
+  for (final rune in latinAccentKey(s).runes) {
+    if (rune >= 0x30 && rune <= 0x39) continue;
+    final ch = String.fromCharCode(rune);
+    var mapped = _latinShapeFolds[ch] ?? ch;
+    if (lean) {
+      mapped = _leanDevoiced[mapped] ?? mapped;
+    } else if (mapped == 'ğ') {
+      mapped = 'g';
+    }
+    runes.addAll(mapped.runes);
+  }
+  return _collapse(runes);
+}
+
+String _arabicShape(String s, bool lean) => _collapse([
+      for (final rune in normalizeArabicLoose(s).runes)
+        if (_isArabicLetter(rune))
+          lean ? (_arabicLeanMerged[rune] ?? rune) : rune,
+    ]);
+
+bool _sameShape(String query, String spelling, String fillers) {
+  if (query.isEmpty) return false;
+  final gap = '[$fillers]*';
+  final pattern = [
+    for (final rune in query.runes) RegExp.escape(String.fromCharCode(rune)),
+  ].join(gap);
+  return RegExp('^$pattern\$', unicode: true).hasMatch(spelling);
+}

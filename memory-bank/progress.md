@@ -22,17 +22,132 @@
 - `bin/export_keys.dart`: root key sets in `data/staging/keys/` (7,636 Latin, 7,858 Arabic; measured).
 - `bin/strip.dart`: CLI that prints JSON candidates on real data.
 - `docs/suffix_stripper.md`: full stripper documentation (Turkish).
+- `docs/sources.md` §8: UD DUDU and BOUN treebanks (CC BY-SA 4.0, test/eval only; sentence/token counts measured).
+
+## Phase 2 (2026-12-05)
+- `01_extract_trwikt.py` fixes:
+  - The source placeholder `alfabe çevirisi gerekiyor` is no longer kept as a Latin form (419 forms dropped). It had made 409 entries display the placeholder as their transcription.
+  - Vocalized Arabic in the transliteration field (56 entries) moves to `arabic_vocalized`, flagged `source_translit_is_arabic_script`.
+  - Result: 460 entries flagged `no_latin_transliteration`. Latin key set: 7,634 (was 7,636).
+- `bin/entry_keys.dart` plus `tools/pipeline/03_keys.py` → `data/staging/entry_keys.jsonl` and `entry_keys.log.json`. Ten key kinds, all computed by `lugat_core`.
+- `tools/pipeline/04_build_db.py` → `data/build/lugat.db` (gitignored); report in `data/staging/build_db.log.json`.
+  - Tables: meta, entries, latin_forms, arabic_vocalized, senses, provenance, match_keys (kind, key, entry_id), en_index.
+  - 4.9 MB. Integrity ok, 0 FK violations.
+  - Lookups hit the PK index, about 0.005 ms on desktop (lean `t`: 158 hits, 0.08 ms).
+- EN-only words imported (user decision 2026-12-05):
+  - Done in `02_merge.py`: 8,389 entries, `source: enwikt`, flags `en_only` and `no_turkish_meaning`, no senses. English glosses go only to the hidden `en_index`.
+  - The app shows "Türkçe anlam yok" for these.
+  - Flag counts: 1,139 `form_or_alt_of`; 462 `en_only_arabic_matches_tr_entry` (homograph or spelling variant of a TR entry).
+  - Totals: 16,763 entries, 11.1 MB DB.
+  - Key sets: 15,022 Latin, 14,637 Arabic.
+  - `klm` (lean, 13 hits) now includes kalem, kelam, kilim.
+  - Two entries (the hemze mark ٔ) have no keys and are unreachable.
+- `tools/pipeline/lugat_db.py`: shared schema and builder.
+  - `04_build_db.py` asserts that only `trwikt`/`enwikt` sources go in.
+  - The refactor was verified to produce identical table contents.
+- HF prototype: `tools/pipeline/hf_build_prototype_db.py` → `data/build/lugat_hf_prototype.db`, meta `prototype_only=true`.
+  - Intermediates and log are in `data/build/hf/` (gitignored); nothing goes in staging.
+  - 10,057 forward rows become 10,057 entries with 12,601 senses. Numbered meanings are split (2,059 entries). 5,704 reverse rows are skipped.
+  - 9 Arabic spellings are taken from the meaning text.
+  - OCR breaks are kept as written. 4.5 MB.
+
+## Phase 3 acceptance (2026-12-05)
+- `test/acceptance_test.dart`: 14 tests. 11 run on `data/build/lugat.db`; they are skipped when the DB is missing.
+  - Covered: klm → kalem/kelam/kilim/kelime (skeleton); ktb → kitâb; kalem exact; kalemden and kalemlerimizden → kalem (stripped); kitabı → both kitâb entries; kitap → kitâb (voicing); cuzdan → cüzdan (ASCII); ağzı → ağız; yazdım → yazmak; قلم exact, قلمدن stripped; Arabic variants (ك/ک, presentation forms, harakat, spaces) give identical exact hits.
+  - Checked by deliberately breaking two assertions: both failed as expected.
+- `sqlite3` 3.9.2 is a regular lugat_core dependency (since the ranking step). Its build hook downloads a prebuilt libsqlite3 at build time (not at runtime). Revisit when picking the Phase 4 setup.
+- `bin/search.dart [--db path] <query>...` prints the hits per lookup (dev tool).
+- Full suite: 168 tests pass.
+
+## Ranking implemented (2026-12-05)
+- `lib/src/dictionary_search.dart`: `DictionarySearch.search(query)` returns a `List<SearchResult>` (merged `EntryFacts`, best `MatchGroup`), implementing the confirmed ranking from the decision log. The DB is reached through the `DictionaryIndex` interface.
+- `lib/sqlite_index.dart` (opt-in import; the core stays pure): `SqliteDictionaryIndex(db)` gives `.search()`, `.keys(kind)` and cached `entry(id)`. Intended for reuse by the Flutter app.
+- `bin/search.dart` prints ranked results; `--db` also works on the HF prototype DB.
+- `test/ranking_test.dart`: 8 rule tests on an in-memory index, plus 8 on the real DB (klm order, kitâb merge, stripped first, exact first, قلم → gûl last, hak → hakk, lean fallback via gklm, group order and cap). A deliberate tie-break swap failed 3 tests.
+- About 1–3 ms per query on desktop JIT. 184 tests pass.
+
+## Phase 4 unstyled scaffold (2026-12-05)
+- `lugatapp/.fvmrc` pins `stable` (Flutter 3.47.9, Dart 3.13.7). Without it, `fvm flutter` fell back to the broken system Flutter ("Wrong full snapshot version").
+- Dependencies: `sqlite3` ^3.9.2 (no `sqlite3_flutter_libs`, which is end-of-life; AGENTS.md updated), `path_provider`, `lugat_core` (path). Dev: `integration_test`.
+- `tools/pipeline/05_bundle_db.py` copies `data/build/lugat.db` and writes `lugat.db.version` (schema:built_at:size) into `lugatapp/assets/db/` (gitignored). It refuses prototype DBs.
+  - A fresh clone needs pipeline steps 03–05 before the app builds.
+- Font: `assets/fonts/noto_naskh_arabic/` holds the Noto Naskh Arabic variable font (wght axis) from google/fonts, plus `OFL.txt`, registered in `LicenseRegistry`.
+- `lib/data/dictionary.dart`: `SqliteDictionary.open()` copies the asset DB to the app support dir when missing or when the version file differs, then opens it read-only. Search goes through lugat_core `SqliteDictionaryIndex` / `DictionarySearch`; it returns `ResultView` / `EntryView` (Arabic, vocalized Arabic, Latin, pos, etymology, senses with bkz., sources).
+- `lib/ui/search_screen.dart`: unstyled Material. Live search on every change; Arabic input switches the field to RTL with the Naskh font. Each result shows the group, the entries, `—` placeholders, "çevrilemedi", "Türkçe anlam yok", sources and ids. Info button → `showLicensePage`.
+- `lib/ui/labels.dart`: Turkish word-class labels.
+- A `linux/` platform was added for local testing (user decision: Linux desktop only; Android is tested by the user).
+- Tests: 4 real-DB data tests and 3 widget tests (`flutter test`: 7 pass).
+  - The `integration_test/app_test.dart` end-to-end test passes on Linux, including with no network: `unshare -rn`, loopback only.
+  - A throwaway golden render confirmed Naskh shaping (كتاب، كاتب، كتب joined).
+
+## Phase 5 step 1: tokens and theme (2026-12-05)
+- Fonts from google/fonts (OFL, licenses registered in `LicenseRegistry`):
+  - `assets/fonts/crimson_pro/` (wght 200–900, default 400)
+  - `assets/fonts/commissioner/` (wght 100–900, default 100, so weights must be set explicitly)
+  - Turkish letters and â/î/û are covered (checked with fonttools, now in tools/.venv).
+- A render test showed `fontWeight` alone synthesizes bold. Every token style also sets `FontVariation('wght', w)`; the theme's textTheme does the same.
+- `lib/ui/theme/tokens.dart`:
+  - `LugatFonts`, `LugatSpacing` (+ maxContentWidth 448), `LugatRadii` and `LugatMotion`
+  - `LugatType`: every Tailwind fontSize token; height = lineHeight/size; `ottoman()` helper
+  - `LugatColors` ThemeExtension with light/dark. `explanation` = #B5B3B2 in dark and #5F5E5E (light-on-surface-variant) in light (user decision).
+- `lib/ui/theme/app_theme.dart`: `lugatTheme(brightness)` maps the tokens to the ColorScheme, background and Commissioner textTheme. main.dart uses theme/darkTheme; themeMode follows the system until the drawer toggle exists.
+- Wordings the user accepted: `—`, search placeholder `Kelime ara (kalem, klm, قلم)`, button `Ara`, no launch hint, drawer `Tema` (Sistem / Açık / Koyu) and `Lisanslar ve kaynaklar`. Superseded in step 4: the bar's placeholder is `Buradan aratın`, `Kelime ara (kalem, klm, قلم)` is the centered launch prompt, and the theme is a Dark mode switch.
+- `test/theme_test.dart`: 4 tests. App total: 11 pass.
+
+## Phase 5 step 2: search bar (2026-12-05)
+- `lib/ui/components/search_bar.dart` `LugatSearchBar` (the HTML `searchbar-standard`):
+  - surfaceContainerHigh, 1 px outlineVariant border, radius lg; px 16 / py 8
+  - 24 px left spacer; centered body-lg input; 24 px search button (Icons.search, 16 px, primary)
+  - pressed/hover color is secondary; border animates to accent on focus (120 ms ease-out)
+  - placeholder in explanation color; RTL for Arabic input; Naskh fallback for Arabic glyphs
+- The Tailwind forms plugin gives `input[type=search]` 8/12 px padding, which the HTML keeps, so the form is 60 px tall. This is reproduced and tested with real fonts.
+  - Two Flutter-vs-CSS gaps were found and fixed:
+    - A `Center` that expanded inside the button.
+    - The Arabic in the placeholder grew the hint line to 29 px. Fixed with a forced 26 px strut on the input and the hint, which is what CSS line-height does.
+- Screen: the bar is pinned at the bottom in the page margins (24 px sides; bottom 8 + 24), max width 448 − 48, inside a SafeArea. It rises with the keyboard (Scaffold resize).
+- Search trigger as in the HTML script: live when the trimmed length is ≥ 2, and on submit at any length. Clearing keeps the last results (the HTML does the same).
+- `test/support/fonts.dart` `loadAppFonts()` loads the real fonts for layout tests. `test/search_bar_test.dart` has 6 tests; the screen test adds the live-threshold test. App: 18 tests pass; integration passes on Linux.
+
+## Phase 5 step 3: EntryHeader (2026-12-05)
+- `lib/ui/components/entry_header.dart`: the HTML "Active word definition" section for the best result.
+  - Headword row: Latin (Crimson display-lg, primary) and Ottoman (Noto Naskh display-lg, RTL). `BaselineWrapRow` is a custom render object for CSS `flex flex-wrap items-baseline justify-between gap-md`, because `LayoutBuilder` cannot give intrinsics under `SliverFillRemaining`.
+  - Meta line `etymology • word class [• çevrilemedi]` (label-sm, explanation). Senses are numbered only when there are several. Merged entries with the same meta pool their senses; otherwise each group gets a label line.
+  - No-result state from the HTML: the query as headword, "Kayıt bulunamadı", the HTML message.
+- The other results still use the scaffold `_ResultTile` (MatchCard not built yet).
+
+## Search: only words written like the query (2026-12-05, user request)
+- The user found too many unrelated results (`klm` listed kelime, kalemi, aklâm). New rule in lugat_core:
+  - `latinSameShape` / `arabicSameShape` (`skeleton.dart`): the query's letters in the same order, with only vowels (Latin) or alif (Arabic) added between them and never before the first or after the last letter. Repeated letters count once (`hak` → hakk, `ktb` → küttâb).
+  - `DictionarySearch` keeps a skeleton hit only if it passes this check. The lean fallback uses the lean variant (b/p, d/t, g/k merged; v, y, h, ğ may be added; `ktp` → kitâb).
+  - `MatchGroup.skeletonOther` and the consonant-only "vowel-initial last" tie-break were removed.
+- Measured on the bundled DB: `klm` 10 → 4 results (kalem, kelam, kilim, kelim); `kalem` → kalem only; `ktb` → kutb, kütüb, kitâb, kâtib, küttâb; `قلم` → kalem, gûl (one-letter strip, kept).
+- lugat_core: 193 tests pass.
+
+## Phase 5 step 4: changes the user asked for after testing on the phone (2026-12-05)
+- Search screen:
+  - While the field is empty: no results, and the prompt `Kelime ara (kalem, klm, قلم)` alone in the middle of the screen. The search bar stays at the bottom with the placeholder `Buradan aratın`.
+  - App bar: Flutter `SliverAppBar(floating: true)` (scrolls away going down, returns going up); centered bold `LÜGAT` in primary.
+  - Page padding moved inside `SliverFillRemaining` (the page used to scroll by 32 px even when empty).
+- Debug mode (`lib/ui/debug_mode.dart`): a `Debug mode` switch on the license page. `DebugTag` outlines each part with a reference name (e.g. `EntryHeader.ottoman`, `ResultTile 2 · skeletonCompatible`, `SearchBar.button`); match groups and entry ids show only there. Painted in the foreground, so layout and baselines do not change. Not persisted.
+- License page (`lib/ui/licenses_screen.dart`): Flutter `LicensePage` with the Debug mode and Dark mode switches below it.
+- Settings (`lib/data/settings.dart`, `lib/ui/settings_scope.dart`): `AppSettings` (ChangeNotifier) in `settings.json` in the app support dir (`filesDir` on Android); every change is saved. Keys: `themeMode` (system until first set), `ottomanFont`.
+- Dark mode switch: on = dark, off = light; persisted. It replaces the planned drawer theme toggle (Sistem / Açık / Koyu).
+- Sources in the scaffold result list are inside a closed "Kaynaklar" expansion tile.
+- Android:
+  - `MainActivity.popSystemNavigator` → `moveTaskToBack(true)`: back on the root screen sends the app to the background instead of finishing the activity, so it resumes where it was (Android 9 used to restart and re-open the DB).
+  - Splash: design background (#FCF9F8 / #2B2C2E) with a bold LÜGAT in primary, centered. `tools/splash_title.py` (uharfbuzz + fonttools, in tools/.venv) writes the title as vector drawables from Commissioner 700. `drawable/` and `drawable-night/launch_background.xml` follow the phone; `MainActivity.onCreate` switches to the app's saved theme. NormalTheme also uses the splash, so it stays until Flutter's first frame. Limit: the system preview window before the process starts can only follow the phone's theme.
+  - `android/gradle.properties`: Gradle heap 8G → 1G and in-process Kotlin compiler, so builds fit the 3 GB cap.
+- Ottoman scripts dialog (`lib/ui/components/ottoman_scripts_dialog.dart`): tapping `EntryHeader.ottoman` shows the spelling at 56 px.
+  - Fonts (google/fonts, OFL, bundled, licenses registered): Noto Naskh Arabic (default), Amiri (Nesih), Aref Ruqaa (Rık'a, required by the user), Noto Nastaliq Urdu (Ta'lik). About 1.2 MB.
+  - It shows every font except the one the header uses, so always three. Long-pressing a sample sets the header font (persisted; Noto Naskh is stored as null) and closes the dialog. No close button; tap outside closes. An ⓘ notice at the top: `Fontu ayarlamak için uzun basın`.
+  - Aref Ruqaa lacks ڭ (13 of 16,577 entries); that letter falls back to Noto Naskh. Noto Nastaliq Urdu covers all tested Ottoman letters but is Urdu-styled.
+- App: 43 tests pass; `fvm flutter analyze` is clean; the debug APK builds.
 
 ## Left to build
-- Add the UD treebanks to `docs/sources.md`: `data/raw/ud_ota_boun` and `ud_ota_dudu`, CC BY-SA 4.0, used for test/eval only.
-- Phase 2:
-  - Compute key columns via `fvm dart run`, compile SQLite with indexes and provenance.
-  - Add `latinVoicingKey` and `arabicRootKey` columns.
-  - Produce a validation report with measured counts.
-  - Build a separate HF prototype DB.
-- Phase 3 acceptance tests on real data; ranking proposal.
+- Phase 5: MatchCard ("öneriler" cards for the other results), overall layout polish, then the license/sources screen design. The hamburger drawer is no longer needed for the theme (the Dark mode switch replaced it); ask the user whether a drawer is still wanted.
+- Remove or hide the Debug mode switch before release.
 - Commit of everything since 0fdd23e (awaiting the user's go-ahead; includes the `prompt.md` deletion).
-- Phases 4–6.
+- Phase 6: performance, APK size, release docs.
 
 ## Known issues / limits
 - Real data lacks many modern headwords (`kalem`, `kitap`, `hak` are absent; `kitâb`, `hakk` are present). The realistic dataset is ~8.4k entries.
@@ -59,3 +174,11 @@
   - Arabic single-letter participle ن kept (user confirmed).
   - The 37 English-Wiktionary Arabic fills are included in the key sets and counted separately.
   - Key export stays in Dart; the DB build stays in Python.
+- Ranking (user confirmed 2026-12-05):
+  - Groups, in order: (1) exact spelling (latin_accent / arabic_strict); (2) exact normalized (voicing, ascii, loose, root); (3) stripped, in stripper order; (4) full skeleton, written like the query; (5) lean skeleton, written like the query in lean terms, used only when groups 1–4 are empty.
+  - Revised 2026-12-05 (user): skeleton hits must be written like the query (see "Search: only words written like the query"). The old "full skeleton, other vowels" group and the vowel-initial tie-break are gone.
+  - Within a group, closest shape first (option B): length difference to the query key; then entries with a Turkish meaning before EN-only; then non-form-of; then more senses; then id.
+  - Entries with the same latin_display and the same arabic_loose key merge into one result, with senses combined and word class shown per group.
+  - Stripped hits whose suffixes total one letter rank below skeleton hits when the query has an exact hit (e.g. قلم → gûl).
+  - Cap at 50 results. No frequency signal (none legally usable).
+  - Follow-up, not decided: a degemination key so hak → hakk is an exact-normalized match.

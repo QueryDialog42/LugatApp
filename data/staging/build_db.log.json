@@ -1,0 +1,281 @@
+{
+ "script": "04_build_db.py",
+ "output": "data/build/lugat.db",
+ "entries_by_source": {
+  "trwikt": 8374,
+  "enwikt": 8389
+ },
+ "entries_no_turkish_meaning": 8389,
+ "run_at": "2026-12-05T10:55:10.427200+00:00",
+ "size_bytes": 11124736,
+ "schema_version": 1,
+ "integrity_check": "ok",
+ "foreign_key_violations": 0,
+ "table_rows": {
+  "entries": 16763,
+  "latin_forms": 16767,
+  "arabic_vocalized": 56,
+  "senses": 11069,
+  "provenance": 18079,
+  "match_keys": 166241,
+  "en_index": 15289
+ },
+ "distinct_keys_per_kind": {
+  "arabic_loose": 14669,
+  "arabic_root": 14637,
+  "arabic_skel_full": 12706,
+  "arabic_skel_lean": 7507,
+  "arabic_strict": 14873,
+  "latin_accent": 15102,
+  "latin_ascii": 14798,
+  "latin_skel_full": 8569,
+  "latin_skel_lean": 4925,
+  "latin_voicing": 15022
+ },
+ "counts": {
+  "match_key_rows": 166241,
+  "entries_without_any_key": 2
+ },
+ "query_plan": [
+  "SEARCH m USING PRIMARY KEY (kind=? AND key=?)",
+  "SEARCH e USING INTEGER PRIMARY KEY (rowid=?)"
+ ],
+ "sample_queries": [
+  {
+   "kind": "latin_skel_lean",
+   "key": "klm",
+   "hits": 13,
+   "avg_ms": 0.0103,
+   "first_hits": [
+    [
+     "اقليم",
+     "ıklîm",
+     "noun"
+    ],
+    [
+     "اقلام",
+     "aklâm",
+     "noun"
+    ],
+    [
+     "اقاليم",
+     "ekâlîm",
+     "noun"
+    ],
+    [
+     "گل ميخ",
+     "gülmih",
+     "noun"
+    ],
+    [
+     "كلمه",
+     "kelime",
+     "noun"
+    ],
+    [
+     "قلم",
+     "kalem",
+     "noun"
+    ],
+    [
+     "كلام",
+     "kelam",
+     "noun"
+    ],
+    [
+     "كلمه",
+     "gelme",
+     "noun"
+    ]
+   ]
+  },
+  {
+   "kind": "latin_skel_full",
+   "key": "klm",
+   "hits": 11,
+   "avg_ms": 0.0088,
+   "first_hits": [
+    [
+     "اقليم",
+     "ıklîm",
+     "noun"
+    ],
+    [
+     "اقلام",
+     "aklâm",
+     "noun"
+    ],
+    [
+     "اقاليم",
+     "ekâlîm",
+     "noun"
+    ],
+    [
+     "كلمه",
+     "kelime",
+     "noun"
+    ],
+    [
+     "قلم",
+     "kalem",
+     "noun"
+    ],
+    [
+     "كلام",
+     "kelam",
+     "noun"
+    ],
+    [
+     "كلیم",
+     "kilim",
+     "noun"
+    ],
+    [
+     "كلیم",
+     "kelim",
+     "noun"
+    ]
+   ]
+  },
+  {
+   "kind": "latin_voicing",
+   "key": "kalem",
+   "hits": 1,
+   "avg_ms": 0.0036,
+   "first_hits": [
+    [
+     "قلم",
+     "kalem",
+     "noun"
+    ]
+   ]
+  },
+  {
+   "kind": "latin_accent",
+   "key": "kitab",
+   "hits": 2,
+   "avg_ms": 0.0046,
+   "first_hits": [
+    [
+     "کتاب",
+     "kitâb",
+     "noun"
+    ],
+    [
+     "كتاب",
+     "kitâb",
+     "noun"
+    ]
+   ]
+  },
+  {
+   "kind": "arabic_root",
+   "key": "قلم",
+   "hits": 1,
+   "avg_ms": 0.0039,
+   "first_hits": [
+    [
+     "قلم",
+     "kalem",
+     "noun"
+    ]
+   ]
+  },
+  {
+   "kind": "arabic_skel_lean",
+   "key": "قلم",
+   "hits": 8,
+   "avg_ms": 0.0081,
+   "first_hits": [
+    [
+     "اقليم",
+     "ıklîm",
+     "noun"
+    ],
+    [
+     "اقلام",
+     "aklâm",
+     "noun"
+    ],
+    [
+     "اقاليم",
+     "ekâlîm",
+     "noun"
+    ],
+    [
+     "قلم",
+     "kalem",
+     "noun"
+    ],
+    [
+     "قلما",
+     "kalemen",
+     "adv"
+    ],
+    [
+     "قلمی",
+     "kalemi",
+     "adj"
+    ],
+    [
+     "قلمی",
+     "kalemi",
+     "noun"
+    ],
+    [
+     "اقالیم",
+     "ekalim",
+     "noun"
+    ]
+   ]
+  },
+  {
+   "kind": "latin_skel_lean",
+   "key": "t",
+   "hits": 268,
+   "avg_ms": 0.1448,
+   "first_hits": [
+    [
+     "دو",
+     "dü",
+     "noun"
+    ],
+    [
+     "عودت",
+     "avdet",
+     "noun"
+    ],
+    [
+     "عته",
+     "ateh",
+     "noun"
+    ],
+    [
+     "ده",
+     "dih",
+     "noun"
+    ],
+    [
+     "خياط",
+     "hayyât",
+     "noun"
+    ],
+    [
+     "حیات",
+     "hayat",
+     "noun"
+    ],
+    [
+     "خدا",
+     "hüdâ",
+     "name"
+    ],
+    [
+     "خدا",
+     "hüdâ",
+     "noun"
+    ]
+   ]
+  }
+ ]
+}

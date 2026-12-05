@@ -25,7 +25,7 @@ Free, 100% offline Ottoman Turkish → Turkish dictionary for ordinary Turkish s
 
 - Search accepts Arabic script, Latin with vowels, and Latin consonants only (`klm` → kalem, kelâm, kilim, kelime ...). Consonant-only search is the most important feature. Limit: 50 results.
 - Results are ranked by orthographic closeness. The ranking must be proposed to the user and confirmed before it is locked.
-- Stack: SQLite asset with `sqlite3` + `sqlite3_flutter_libs` (no drift, no sqflite). Bundle Noto Naskh Arabic (OFL) as an asset.
+- Stack: SQLite asset with `sqlite3` 3.x only (no drift, no sqflite, no end-of-life `sqlite3_flutter_libs`). Bundle Noto Naskh Arabic (OFL) as an asset.
 - The UI design will come from the user as HTML. Until then, build only an unstyled scaffold.
 
 ## 2. Repository
@@ -199,7 +199,7 @@ Worst-case speed on desktop JIT: 0.09–0.46 ms/word with 8–24 `exists()` call
 4. Propose the ranking to the user and get confirmation. Planned order: exact headword > exact form after stripping > skeleton match with compatible vowels > skeleton-only > prefix/fuzzy; frequency only as a tie-breaker if legally usable.
 5. Phase 4:
    - Add `.fvmrc` to `lugatapp/`.
-   - Add `sqlite3` + `sqlite3_flutter_libs`.
+   - Add `sqlite3` 3.x (not `sqlite3_flutter_libs`, which is end-of-life).
    - Copy the DB asset on first run.
    - Load root key sets into memory so `exists()` does not hit SQLite per call.
    - Build an unstyled search screen.

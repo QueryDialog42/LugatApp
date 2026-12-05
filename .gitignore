@@ -6,3 +6,5 @@ tools/.venv/
 __pycache__/
 .idea/
 *.iml
+data/build/
+lugatapp/assets/db/

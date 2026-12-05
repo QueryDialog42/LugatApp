@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Splash while the phone is in dark mode; MainActivity switches to the
+     app's saved theme once it starts. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@drawable/launch_background_dark" />
+</layer-list>

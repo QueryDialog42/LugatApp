@@ -1,0 +1,197 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/services.dart';
+import 'package:lugat_core/lugat_core.dart';
+import 'package:lugat_core/sqlite_index.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:sqlite3/sqlite3.dart';
+
+/// One sense of an entry, as displayed.
+class SenseView {
+  /// Turkish glosses of the sense.
+  final List<String> glosses;
+
+  /// Headwords this sense refers to as a form or alternative of.
+  final List<String> seeAlso;
+
+  /// Creates a sense view.
+  const SenseView(this.glosses, this.seeAlso);
+}
+
+/// One source attribution of an entry.
+class SourceView {
+  /// Source name.
+  final String source;
+
+  /// Source license.
+  final String license;
+
+  /// Creates a source view.
+  const SourceView(this.source, this.license);
+}
+
+/// Everything shown for one dictionary entry.
+class EntryView {
+  /// Entry id.
+  final int id;
+
+  /// Arabic-script spelling, if any.
+  final String? arabic;
+
+  /// Vocalized Arabic spellings the source gave in place of a transliteration.
+  final List<String> arabicVocalized;
+
+  /// Displayed Latin spelling, if any.
+  final String? latin;
+
+  /// Word class code from the source, e.g. `noun`.
+  final String? pos;
+
+  /// Etymology labels from the source, e.g. `Arapça`.
+  final List<String> etymology;
+
+  /// Turkish senses; empty when the entry has no Turkish meaning.
+  final List<SenseView> senses;
+
+  /// Source attributions.
+  final List<SourceView> sources;
+
+  /// Creates an entry view.
+  const EntryView({
+    required this.id,
+    required this.arabic,
+    required this.arabicVocalized,
+    required this.latin,
+    required this.pos,
+    required this.etymology,
+    required this.senses,
+    required this.sources,
+  });
+}
+
+/// One ranked result: merged entries and how they matched.
+class ResultView {
+  /// How the best entry matched the query.
+  final MatchGroup group;
+
+  /// Merged entries, best first.
+  final List<EntryView> entries;
+
+  /// Creates a result view.
+  const ResultView(this.group, this.entries);
+}
+
+/// Dictionary lookups used by the UI.
+abstract interface class Dictionary {
+  /// Returns ranked results for [query].
+  List<ResultView> search(String query);
+}
+
+/// A [Dictionary] backed by the bundled SQLite DB.
+class SqliteDictionary implements Dictionary {
+  static const _dbAsset = 'assets/db/lugat.db';
+  static const _versionAsset = 'assets/db/lugat.db.version';
+
+  final Database _db;
+  final SqliteDictionaryIndex _index;
+  final DictionarySearch _search;
+  final PreparedStatement _entry;
+  final PreparedStatement _senses;
+  final PreparedStatement _vocalized;
+  final PreparedStatement _sources;
+
+  /// Wraps an open dictionary [db]; closing this dictionary closes [db].
+  factory SqliteDictionary(Database db) {
+    final index = SqliteDictionaryIndex(db);
+    return SqliteDictionary._(db, index, index.search());
+  }
+
+  SqliteDictionary._(this._db, this._index, this._search)
+    : _entry = _db.prepare(
+        'SELECT arabic, latin_display, pos, etymology FROM entries WHERE id = ?',
+      ),
+      _senses = _db.prepare(
+        'SELECT glosses, form_of, alt_of FROM senses WHERE entry_id = ? ORDER BY ord',
+      ),
+      _vocalized = _db.prepare(
+        'SELECT text FROM arabic_vocalized WHERE entry_id = ? ORDER BY ord',
+      ),
+      _sources = _db.prepare(
+        'SELECT source, license FROM provenance WHERE entry_id = ? ORDER BY ord',
+      );
+
+  /// Copies the bundled DB to app storage when missing or outdated, then
+  /// opens it read-only.
+  static Future<SqliteDictionary> open() async {
+    final dir = await getApplicationSupportDirectory();
+    final dbFile = File('${dir.path}/lugat.db');
+    final versionFile = File('${dir.path}/lugat.db.version');
+    final bundled = await rootBundle.loadString(_versionAsset);
+    final current = await versionFile.exists()
+        ? await versionFile.readAsString()
+        : null;
+    if (!await dbFile.exists() || current != bundled) {
+      final data = await rootBundle.load(_dbAsset);
+      final tmp = File('${dbFile.path}.tmp');
+      await tmp.writeAsBytes(
+        data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
+        flush: true,
+      );
+      await tmp.rename(dbFile.path);
+      await versionFile.writeAsString(bundled, flush: true);
+    }
+    return SqliteDictionary(sqlite3.open(dbFile.path, mode: OpenMode.readOnly));
+  }
+
+  @override
+  List<ResultView> search(String query) => [
+    for (final r in _search.search(query))
+      ResultView(r.group, [for (final e in r.entries) _view(e.id)]),
+  ];
+
+  EntryView _view(int id) {
+    final e = _entry.select([id]).single;
+    return EntryView(
+      id: id,
+      arabic: e['arabic'] as String?,
+      arabicVocalized: [
+        for (final r in _vocalized.select([id])) r['text'] as String,
+      ],
+      latin: e['latin_display'] as String?,
+      pos: e['pos'] as String?,
+      etymology: _strings(e['etymology'] as String?),
+      senses: [
+        for (final s in _senses.select([id]))
+          SenseView(_strings(s['glosses'] as String?), [
+            ..._words(s['form_of'] as String?),
+            ..._words(s['alt_of'] as String?),
+          ]),
+      ],
+      sources: [
+        for (final s in _sources.select([id]))
+          SourceView(s['source'] as String, s['license'] as String),
+      ],
+    );
+  }
+
+  static List<String> _strings(String? json) =>
+      json == null ? const [] : (jsonDecode(json) as List).cast<String>();
+
+  static List<String> _words(String? json) {
+    if (json == null) return const [];
+    return [
+      for (final x in jsonDecode(json) as List)
+        if (x is Map && x['word'] is String) x['word'] as String,
+    ];
+  }
+
+  /// Releases statements and closes the DB.
+  void close() {
+    for (final s in [_entry, _senses, _vocalized, _sources]) {
+      s.close();
+    }
+    _index.close();
+    _db.close();
+  }
+}

@@ -55,7 +55,7 @@ en_by_arabic = collections.defaultdict(list)
 en_by_latin_exact = collections.defaultdict(list)
 en_by_latin_fold = collections.defaultdict(list)
 en_rows = 0
-for line in open(EN, encoding='utf-8'):
+for en_line, line in enumerate(open(EN, encoding='utf-8'), 1):
     r = json.loads(line)
     en_rows += 1
     if not ARABIC.search(r['word']):
@@ -69,7 +69,11 @@ for line in open(EN, encoding='utf-8'):
         for g in s.get('glosses', []):
             if g.strip() and g.strip() not in glosses:
                 glosses.append(g.strip())
-    rec = {'arabic': r['word'], 'romans': romans, 'glosses': glosses, 'pos': r.get('pos')}
+    rec = {
+        'arabic': r['word'], 'romans': romans, 'glosses': glosses, 'pos': r.get('pos'),
+        'line': en_line,
+        'form_or_alt': any(s.get('form_of') or s.get('alt_of') for s in r.get('senses', [])),
+    }
     en_by_arabic[r['word']].append(rec)
     for rm in romans:
         en_by_latin_exact[exact(rm)].append(rec)
@@ -126,17 +130,62 @@ for e in entries:
     e['flags'] = sorted(set(e['flags'] + ['en_index_attached_' + tier]))
     stats['en_attached_' + tier] += 1
 
-en_only = 0
+tr_arabic = {e['arabic_script'] for e in entries if e['arabic_script']}
+en_only_groups = collections.OrderedDict()
 for ar, cs in en_by_arabic.items():
     for c in cs:
-        if (c['arabic'], tuple(c['romans'])) not in used_en:
-            en_only += 1
-stats['en_arabic_groups_not_imported'] = en_only
+        if (c['arabic'], tuple(c['romans'])) in used_en:
+            continue
+        en_only_groups.setdefault((c['arabic'], tuple(c['romans']), c['pos']), []).append(c)
+for (ar, romans, pos), cs in en_only_groups.items():
+    glosses = []
+    for c in cs:
+        glosses += [g for g in c['glosses'] if g not in glosses]
+    flags = ['en_only', 'no_turkish_meaning']
+    if not romans:
+        flags.append('no_latin_transliteration')
+    if len(romans) > 1:
+        flags.append('multiple_transliterations')
+    if any(c['form_or_alt'] for c in cs):
+        flags.append('form_or_alt_of')
+    if ar in tr_arabic:
+        flags.append('en_only_arabic_matches_tr_entry')
+    if len(cs) > 1:
+        flags.append('merged_duplicates')
+    for f in flags:
+        stats['en_only_flag:' + f] += 1
+    entries.append({
+        'source': 'enwikt',
+        'source_line': cs[0]['line'],
+        'source_lines': [c['line'] for c in cs],
+        'headword': ar,
+        'arabic_script': ar,
+        'latin': list(romans),
+        'arabic_vocalized': [],
+        'pos': pos,
+        'senses': [],
+        'etymology': [],
+        'flags': sorted(flags),
+        'latin_display': romans[0] if romans else None,
+        'en_index_glosses': glosses,
+        'en_index_pos': [pos] if pos else [],
+    })
+stats['en_only_entries_imported'] = len(en_only_groups)
+stats['en_only_rows_imported'] = sum(len(cs) for cs in en_only_groups.values())
 stats['entries_out'] = len(entries)
 stats['entries_with_en_index'] = sum(1 for e in entries if e['en_index_glosses'])
 
 with open(OUT, 'w', encoding='utf-8') as f:
     for e in entries:
+        if e['source'] == 'enwikt':
+            e['provenance'] = [{
+                'source': 'en.wiktionary.org via kaikki.org (wiktextract)',
+                'license': 'CC BY-SA 4.0 / GFDL',
+                'source_lines': ', '.join('data/raw/kaikki/ota.jsonl:' + str(n) for n in e.pop('source_lines')),
+                'used_for': 'headword, Arabic script, transliteration and word class; English glosses are a hidden search index only and are never displayed',
+            }]
+            f.write(json.dumps(e, ensure_ascii=False) + '\n')
+            continue
         e['provenance'] = [{
             'source': 'tr.wiktionary.org via kaikki.org (wiktextract)',
             'license': 'CC BY-SA 4.0 / GFDL',

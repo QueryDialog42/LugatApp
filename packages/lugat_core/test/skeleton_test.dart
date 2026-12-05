@@ -98,4 +98,51 @@ void main() {
     expect(const Skeleton('klm', 'klm').toString(),
         'Skeleton(full: klm, lean: klm)');
   });
+
+  group('latinSameShape', () {
+    test('allows vowels only between the query letters', () {
+      for (final w in ['kalem', 'kelâm', 'kilim']) {
+        expect(latinSameShape('klm', w), isTrue, reason: w);
+      }
+      for (final w in ['kelime', 'kalemi', 'aklâm', 'ıklîm']) {
+        expect(latinSameShape('klm', w), isFalse, reason: w);
+      }
+    });
+
+    test('typed vowels must be present', () {
+      expect(latinSameShape('kalm', 'kalem'), isTrue);
+      expect(latinSameShape('kalm', 'kelam'), isFalse);
+      expect(latinSameShape('kitab', 'kitâb'), isTrue);
+    });
+
+    test('repeated letters count once', () {
+      expect(latinSameShape('hak', 'hakk'), isTrue);
+      expect(latinSameShape('ktb', 'küttâb'), isTrue);
+      expect(latinSameShape('hk', 'hakkâk'), isFalse);
+    });
+
+    test('lean devoices and allows v, y, h', () {
+      expect(latinSameShape('ktp', 'kitâb'), isFalse);
+      expect(latinSameShape('ktp', 'kitâb', lean: true), isTrue);
+      expect(latinSameShape('ktp', 'kitâbe', lean: true), isFalse);
+    });
+
+    test('an empty query matches nothing', () {
+      expect(latinSameShape('', 'kalem'), isFalse);
+    });
+  });
+
+  group('arabicSameShape', () {
+    test('allows alif only between the query letters', () {
+      expect(arabicSameShape('كتب', 'کتاب'), isTrue);
+      expect(arabicSameShape('قلم', 'قلما'), isFalse);
+      expect(arabicSameShape('قلم', 'اقلام'), isFalse);
+      expect(arabicSameShape('قلم', 'قلمی'), isFalse);
+    });
+
+    test('lean allows the letters the lean skeleton drops', () {
+      expect(arabicSameShape('قلم', 'قلمی', lean: true), isFalse);
+      expect(arabicSameShape('كتب', 'كتوب', lean: true), isTrue);
+    });
+  });
 }

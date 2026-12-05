@@ -1,6 +1,6 @@
 {
  "script": "02_merge.py",
- "run_at": "2026-12-04T20:08:40.910470+00:00",
+ "run_at": "2026-12-05T10:43:58.740489+00:00",
  "counts": {
   "duplicate_groups_merged": 49,
   "duplicate_rows_absorbed": 50,
@@ -13,9 +13,17 @@
   "en_join_latin_mismatch_not_attached": 326,
   "arabic_fill_none": 184,
   "arabic_fill_ambiguous": 2,
-  "en_arabic_groups_not_imported": 8503,
-  "entries_out": 8374,
-  "entries_with_en_index": 1316
+  "en_only_flag:en_only": 8389,
+  "en_only_flag:no_turkish_meaning": 8389,
+  "en_only_flag:en_only_arabic_matches_tr_entry": 462,
+  "en_only_flag:multiple_transliterations": 632,
+  "en_only_flag:merged_duplicates": 105,
+  "en_only_flag:form_or_alt_of": 1139,
+  "en_only_flag:no_latin_transliteration": 57,
+  "en_only_entries_imported": 8389,
+  "en_only_rows_imported": 8503,
+  "entries_out": 16763,
+  "entries_with_en_index": 9703
  },
  "merged_duplicate_groups": [
   {
@@ -548,9 +556,7 @@
   {
    "headword": "زار",
    "pos": "noun",
-   "latin": [
-    "alfabe çevirisi gerekiyor"
-   ],
+   "latin": [],
    "merged_source_lines": [
     8334,
     8335

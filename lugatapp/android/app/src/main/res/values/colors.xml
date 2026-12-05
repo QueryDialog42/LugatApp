@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- light-background and light-primary from the design tokens -->
+    <color name="splash_background_light">#FCF9F8</color>
+    <color name="splash_title_light">#4B3621</color>
+    <!-- dark-background and dark-primary from the design tokens -->
+    <color name="splash_background_dark">#2B2C2E</color>
+    <color name="splash_title_dark">#C4A68A</color>
+</resources>

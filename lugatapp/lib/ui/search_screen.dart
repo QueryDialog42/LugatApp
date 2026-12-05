@@ -1,0 +1,279 @@
+import 'package:flutter/material.dart';
+
+import '../data/dictionary.dart';
+import 'components/entry_header.dart';
+import 'components/search_bar.dart';
+import 'debug_mode.dart';
+import 'labels.dart';
+import 'licenses_screen.dart';
+import 'theme/tokens.dart';
+
+/// Font family of the bundled Noto Naskh Arabic.
+const String arabicFont = 'NotoNaskhArabic';
+
+/// Unstyled search screen for testing the dictionary.
+class SearchScreen extends StatefulWidget {
+  /// The searched dictionary.
+  final Dictionary dictionary;
+
+  /// Creates the search screen.
+  const SearchScreen({super.key, required this.dictionary});
+
+  /// App bar title.
+  static const String title = 'LÜGAT';
+
+  /// Shown in the middle of the screen while the search field is empty.
+  static const String prompt = 'Kelime ara (kalem, klm, قلم)';
+
+  @override
+  State<SearchScreen> createState() => _SearchScreenState();
+}
+
+class _SearchScreenState extends State<SearchScreen> {
+  String _query = '';
+  bool _fieldEmpty = true;
+  List<ResultView> _results = const [];
+
+  /// Minimum trimmed length for searching while typing, as in the HTML.
+  static const int _liveMinLength = 2;
+
+  void _search(String text) {
+    final query = text.trim();
+    if (query.isEmpty) return;
+    setState(() {
+      _query = query;
+      _results = widget.dictionary.search(query);
+    });
+  }
+
+  void _onChanged(String text) {
+    final query = text.trim();
+    if (query.isEmpty) {
+      setState(() {
+        _fieldEmpty = true;
+        _query = '';
+        _results = const [];
+      });
+      return;
+    }
+    if (_fieldEmpty) setState(() => _fieldEmpty = false);
+    if (query.length >= _liveMinLength) _search(text);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = LugatColors.of(context);
+    final rest = _results.skip(1).toList();
+    final EntryHeaderData? header = _results.isNotEmpty
+        ? EntryHeaderData.fromResult(_results.first)
+        : _query.isNotEmpty
+        ? EntryHeaderData.notFound(_query)
+        : null;
+    final headerName = _results.isNotEmpty
+        ? 'EntryHeader · ${_results.first.group.name}'
+        : 'EntryHeader · notFound';
+    const padding = EdgeInsets.fromLTRB(
+      LugatSpacing.pageMargin,
+      LugatSpacing.gutterXl,
+      LugatSpacing.pageMargin,
+      LugatSpacing.gutterXl,
+    );
+    final Widget page;
+    if (_fieldEmpty) {
+      page = Center(
+        child: DebugTag(
+          name: 'Prompt',
+          child: Text(
+            SearchScreen.prompt,
+            textAlign: TextAlign.center,
+            style: LugatType.bodyLg.copyWith(
+              color: c.explanation,
+              fontFamilyFallback: const [LugatFonts.ottoman],
+            ),
+          ),
+        ),
+      );
+    } else {
+      page = Column(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (header != null)
+            DebugTag(
+              name: headerName,
+              child: EntryHeader(data: header),
+            ),
+          if (rest.isNotEmpty) ...[
+            const SizedBox(height: LugatSpacing.gutterXl),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final (i, r) in rest.indexed)
+                  DebugTag(
+                    name: 'ResultTile ${i + 2} · ${r.group.name}',
+                    child: _ResultTile(r),
+                  ),
+              ],
+            ),
+          ],
+        ],
+      );
+    }
+    final titleStyle = Theme.of(context).textTheme.titleLarge?.copyWith(
+      color: c.primary,
+      fontWeight: FontWeight.w700,
+      fontVariations: const [FontVariation('wght', 700)],
+    );
+    return Scaffold(
+      body: SafeArea(
+        child: Column(
+          children: [
+            Expanded(
+              child: CustomScrollView(
+                slivers: [
+                  SliverAppBar(
+                    floating: true,
+                    centerTitle: true,
+                    title: DebugTag(
+                      name: 'AppBar.title',
+                      child: Text(SearchScreen.title, style: titleStyle),
+                    ),
+                    actions: [
+                      DebugTag(
+                        name: 'AppBar.licenses',
+                        child: IconButton(
+                          tooltip: 'Lisanslar',
+                          icon: const Icon(Icons.info_outline),
+                          onPressed: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => const LicensesScreen(),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Flexible(
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(
+                              maxWidth: LugatSpacing.maxContentWidth,
+                            ),
+                            child: Padding(padding: padding, child: page),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  maxWidth: LugatSpacing.maxContentWidth,
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    LugatSpacing.pageMargin,
+                    LugatSpacing.gutterSm,
+                    LugatSpacing.pageMargin,
+                    LugatSpacing.gutterSm + LugatSpacing.gutterLg,
+                  ),
+                  child: LugatSearchBar(
+                    onChanged: _onChanged,
+                    onSubmitted: _search,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ResultTile extends StatelessWidget {
+  final ResultView result;
+
+  const _ResultTile(this.result);
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Divider(),
+        for (final e in result.entries)
+          DebugTag(name: 'Entry #${e.id}', child: _EntryBlock(e)),
+      ],
+    );
+  }
+}
+
+class _EntryBlock extends StatelessWidget {
+  final EntryView entry;
+
+  const _EntryBlock(this.entry);
+
+  @override
+  Widget build(BuildContext context) {
+    final e = entry;
+    final etymology = e.etymology.isEmpty ? missing : e.etymology.join(', ');
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          e.arabic ?? missing,
+          textDirection: TextDirection.rtl,
+          style: const TextStyle(fontFamily: arabicFont, fontSize: 24),
+        ),
+        for (final v in e.arabicVocalized)
+          Text(
+            v,
+            textDirection: TextDirection.rtl,
+            style: const TextStyle(fontFamily: arabicFont, fontSize: 20),
+          ),
+        Text(e.latin ?? '$missing (çevrilemedi)'),
+        Text('$etymology • ${posLabel(e.pos)}'),
+        if (e.senses.isEmpty) const Text('Türkçe anlam yok'),
+        for (final (i, s) in e.senses.indexed)
+          Text(
+            [
+              '${i + 1}. ${s.glosses.join('; ')}',
+              if (s.seeAlso.isNotEmpty) '(bkz. ${s.seeAlso.join(', ')})',
+            ].join(' '),
+          ),
+        if (e.sources.isNotEmpty)
+          DebugTag(name: 'Entry.sources', child: _Sources(e.sources)),
+      ],
+    );
+  }
+}
+
+class _Sources extends StatelessWidget {
+  final List<SourceView> sources;
+
+  const _Sources(this.sources);
+
+  @override
+  Widget build(BuildContext context) {
+    return ExpansionTile(
+      title: const Text('Kaynaklar'),
+      dense: true,
+      tilePadding: EdgeInsets.zero,
+      childrenPadding: EdgeInsets.zero,
+      shape: const Border(),
+      collapsedShape: const Border(),
+      expandedAlignment: Alignment.centerLeft,
+      expandedCrossAxisAlignment: CrossAxisAlignment.start,
+      children: [for (final s in sources) Text('${s.source} · ${s.license}')],
+    );
+  }
+}

@@ -29,6 +29,10 @@ Faz 1 ölçümleri tamamlandı (2026-12-04). Ölçüm betikleri: `tools/research
   Örnek (ölçüldü): `آیا` girdisinde `tr: aya`, çekimler `ayayı`, `ayalar`, alternatif `آیه`.
 - Kalite: aksan işaretleri (â, î, û) romanization alanında tutarlı mı bilmiyorum, ÖLÇÜLMEDİ. Yalnızca "kalem", "kitap", "klm" aramasında 2 eşleşme çıktı (grep sayımı, 1 satırlık sonuç değil, tam kontrol edilmedi).
 - Karar: **KULLAN** (Arapça yazı + Latin için omurga). Anlamlar için Bölüm 2 ile birleştirilecek.
+- 2026-12-05 kullanıcı kararı: Türkçe Vikisözlük'te karşılığı olmayan başlıklar da (8.389 girdi) DB'ye alındı.
+  - Alınanlar: başlık, Arapça yazı, Latin çeviriyazı ve sözcük türü.
+  - Anlam gösterilmez; uygulama "Türkçe anlam yok" yazar.
+  - İngilizce anlamlar yalnızca gizli arama dizinine girer.
 
 ## 2. Türkçe Vikisözlük — kaikki.org trwiktionary "Osmanlı Türkçesi"
 
@@ -61,7 +65,10 @@ Faz 1 ölçümleri tamamlandı (2026-12-04). Ölçüm betikleri: `tools/research
   - Biçim: sohbet (system/user/assistant). Sistem istemi sabit. Sözcük Latin, anlam serbest metin ("1.su. 2.deniz. ...").
 - **Köken kanıtı (çıkarım, kesin değil)**: Anlam metinlerinde Türkçe harfli OCR kırılmaları var: "yak ıcı", "Tanr ı", "yang ı", "yeti şmesine". Bu, basılı bir sözlüğün taranıp OCR edildiğini gösteriyor. Alfabetik sıra, â/û kullanımı ve "âb - ı âbistenî" gibi izafet maddeleri modern bir Osmanlıca-Türkçe sözlüğe benziyor. Hangi sözlük olduğunu **bilmiyorum** ve tahmin yürütmeyeceğim. Modern baskıların telif koruması sürebilir.
 - Risk: Apache-2.0 etiketi, altta yatan sözlüğün hakkını devredemez. Kaynak belirsiz olduğu sürece hak zinciri kanıtlanamaz.
-- Karar: **YALNIZCA PROTOTİP.** Son DB'ye, kaynağı kanıtlanmadan girmesin. Origin için araştırılacak: README'deki görsel (OTTOlm.png), repo commit geçmişi, HF tartışmaları.
+- Karar: **YALNIZCA PROTOTİP.** Son DB'ye, kaynağı kanıtlanmadan girmesin.
+- 2026-12-05: Ayrı prototip DB kuruldu: `tools/pipeline/hf_build_prototype_db.py` → `data/build/lugat_hf_prototype.db`.
+  - DB'nin meta tablosunda `prototype_only=true` yazar.
+  - Üretim betiği `04_build_db.py`, `hf` kaynağını reddeder. Origin için araştırılacak: README'deki görsel (OTTOlm.png), repo commit geçmişi, HF tartışmaları.
 
 ## 4. Kâmûs-ı Türkî (Şemseddin Sâmî, 1899–1900)
 
@@ -99,12 +106,40 @@ Faz 1 ölçümleri tamamlandı (2026-12-04). Ölçüm betikleri: `tools/research
 - Anlamı: Frekans listesini üretmek için PDF'leri indirip betiği çalıştırmak gerekir. Çıkan sayımların (kelime → sıklık) türev veri olarak dağıtılıp dağıtılamayacağı belirsiz. Kaynak PDF'lerin telif durumu eserden esere değişir. Bu bir hukuki risk, ben karar veremem.
 - Karar: **Yalnızca iç ranking için denenebilir**, çıktı dağıtımı için ayrıca netleştirme gerekir.
 
-## 8. UD Ottoman Turkish DUDU
+## 8. UD Osmanlı Türkçesi treebank'leri (DUDU ve BOUN)
+
+Her ikisi de `data/raw/` altında indirildi. Lisans `LICENSE.txt` ve README meta verisinden okundu (ÖLÇÜLDÜ): CC BY-SA 4.0, "Data available since: UD v2.14", "Includes text: yes".
+
+### 8a. UD_Ottoman_Turkish-DUDU
 
 - URL: https://github.com/UniversalDependencies/UD_Ottoman_Turkish-DUDU
-- RAPORLANDI: CC BY-SA 4.0, 2.246 cümle, v2.14'ten beri UD içinde.
-- Kullanım: Yalnızca test (lemma/morfoloji). DB'ye girmeyecek, bu yüzden share-alike DB'ye bulaşmaz.
-- Karar: **Test için kullan.**
+- Yer: `data/raw/ud_ota_dudu/` (train, dev, test `.conllu`).
+- Hazırlayan: Enes Yılandiloğlu (README). Yazım: Osmanlı Türkçesi transkripsiyon alfabesi (Latin).
+- **ÖLÇÜLDÜ** (`# sent_id` ve tam sayılı token satırları sayıldı):
+  - train: 1.393 cümle, 13.522 token
+  - dev: 158 cümle, 1.481 token
+  - test: 1.001 cümle, 10.007 token
+  - Toplam 2.552 cümle. README 2.246 cümle diyor; fark ölçüldü ama nedeni araştırılmadı.
+
+### 8b. UD_Ottoman_Turkish-BOUN
+
+- URL: https://github.com/UniversalDependencies/UD_Ottoman_Turkish-BOUN
+- Yer: `data/raw/ud_ota_boun/` (train, test `.conllu`).
+- Hazırlayanlar: Şaziye Betül Özateş, Tarık Emre Tıraş, Efe Eren Genç (Boğaziçi), Esma Fatıma Bilgin Taşdemir (Medeniyet). Atıf: Özateş vd., LAW-XVIII 2024, https://aclanthology.org/2024.law-1.18
+- Metinler 1900–1928 arası edebiyat (README). Arapça yazı içerir.
+- **ÖLÇÜLDÜ**:
+  - train: 114 cümle, 1.997 token
+  - test: 400 cümle, 6.854 token
+  - Toplam 514 cümle. README'deki 514 ile aynı.
+
+### Kullanım ve karar
+
+- Yalnızca test ve değerlendirme:
+  - `packages/lugat_core/tool/ud_suffix_stats.dart`: BOUN'dan Arapça ek yazımlarını çıkarır.
+  - `packages/lugat_core/tool/ud_eval.dart`: iki treebank üzerinde kök bulma oranını ölçer.
+- DB'ye ve uygulamaya hiçbir veri girmez, bu yüzden share-alike DB'ye bulaşmaz.
+- Dikkat: `ud_suffix_stats.dart` çıktısındaki ek yazımları kod içindeki ek tablolarına aktarıldı. Bu, olgu düzeyinde bir dil bilgisi gözlemi (ek yazımı), metin kopyası değil. Ben avukat değilim, bu bir değerlendirme.
+- Karar: **Yalnızca test/değerlendirme için kullan.**
 
 ## 9. TDK Güncel Türkçe Sözlük ve diğer TDK eserleri
 
@@ -127,7 +162,8 @@ Faz 1 ölçümleri tamamlandı (2026-12-04). Ölçüm betikleri: `tools/research
 
 - OpenITI OCR_GS_Data: CC BY-NC-SA 4.0. **Ticari olmayan** koşulu var, DB'ye girmez. Yalnızca OCR eğitimi/test için olabilir.
 - Kaggle `agmmnn/lugatim-dump`: Kubbealtı Lugatı dökümü. Kubbealtı telifli bir sözlük (DOĞRULANMADI ama çok olası). **Reddet.**
-- OTA-BOUN treebank (514 cümle) ve Ottoman Text Corpus: test için aday, lisansları ölçülmedi.
+- OTA-BOUN treebank: Bölüm 8b'ye taşındı (CC BY-SA 4.0, ölçüldü).
+- Ottoman Text Corpus: test için aday, lisansı ölçülmedi.
 - Lehçet'ül-Lügat (1801), Wikimedia Commons PDF: kamu malı olabilir, OCR gerekir.
 - Kâmûs-ı Fransevî, Lehçe-i Osmânî archive.org nüshaları: bulundu, sayfa ve telif durumu ölçülmedi.
 

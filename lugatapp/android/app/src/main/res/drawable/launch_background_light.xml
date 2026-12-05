@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Splash in the app's light theme: background with the LÜGAT title centered. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/splash_background_light" />
+    <item
+        android:drawable="@drawable/splash_title_light"
+        android:gravity="center" />
+</layer-list>

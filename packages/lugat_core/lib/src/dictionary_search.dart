@@ -1,0 +1,238 @@
+import 'arabic_normalizer.dart';
+import 'latin_normalizer.dart';
+import 'search_keys.dart';
+import 'skeleton.dart';
+
+/// What ranking needs to know about one dictionary entry.
+class EntryFacts {
+  /// The entry id.
+  final int id;
+
+  /// The Arabic-script spelling, if any.
+  final String? arabic;
+
+  /// The displayed Latin spelling, if any.
+  final String? latinDisplay;
+
+  /// Every Latin spelling of the entry, including [latinDisplay].
+  final List<String> latinForms;
+
+  /// Number of Turkish senses; zero when the entry has no Turkish meaning.
+  final int senseCount;
+
+  /// Whether the source marks the entry as a form or alternative of another.
+  final bool formOrAltOf;
+
+  /// Creates entry facts.
+  const EntryFacts({
+    required this.id,
+    required this.arabic,
+    required this.latinDisplay,
+    required this.latinForms,
+    required this.senseCount,
+    required this.formOrAltOf,
+  });
+}
+
+/// Read access to the dictionary's match keys and entries.
+abstract interface class DictionaryIndex {
+  /// Returns the ids of entries indexed under [key] of [kind].
+  Iterable<int> lookup(KeyKind kind, String key);
+
+  /// Returns the facts of entry [id].
+  EntryFacts entry(int id);
+}
+
+/// Result groups, best first.
+enum MatchGroup {
+  /// Same spelling as the query (accent key or strict Arabic).
+  exactSpelling,
+
+  /// Same normalized key (voicing, ASCII, loose or root Arabic).
+  exactNormalized,
+
+  /// A root found by suffix stripping.
+  stripped,
+
+  /// Same full consonant skeleton and written like the query: only vowels
+  /// added between its letters (see [latinSameShape], [arabicSameShape]).
+  skeletonCompatible,
+
+  /// A stripped root that needed only a one-letter suffix while the query
+  /// also has an exact hit.
+  strippedWeak,
+
+  /// Same lean skeleton and written like the query in lean terms; only used
+  /// when no other group has hits.
+  skeletonLoose,
+}
+
+/// One ranked result: entries that share a Latin spelling and a loose Arabic
+/// key, merged.
+class SearchResult {
+  /// The merged entries, best first.
+  final List<EntryFacts> entries;
+
+  /// The best group among [entries].
+  final MatchGroup group;
+
+  /// Creates a result.
+  const SearchResult(this.entries, this.group);
+
+  /// The best entry.
+  EntryFacts get primary => entries.first;
+}
+
+/// Runs a query against a [DictionaryIndex] and ranks the hits.
+///
+/// Skeleton hits are kept only when the entry is written like the query, so
+/// `klm` finds `kalem` but not `kelime`, `kalemi` or `aklâm`.
+///
+/// Results are ordered by [MatchGroup]. Within a group, stripped roots keep
+/// the stripper's order; then the closest length to the query comes first,
+/// then entries with a Turkish meaning, then entries that are not forms of
+/// others, then more senses, then lower id.
+class DictionarySearch {
+  /// The searched index.
+  final DictionaryIndex index;
+
+  /// The planner that turns queries into lookups.
+  final QueryPlanner planner;
+
+  /// Maximum number of results returned.
+  final int maxResults;
+
+  /// Creates a search over [index].
+  DictionarySearch(this.index, this.planner, {this.maxResults = 50});
+
+  /// Returns ranked, merged results for [query].
+  List<SearchResult> search(String query) {
+    final text = query.trim();
+    final lookups = planner.plan(text);
+    if (lookups.isEmpty) return const [];
+
+    final arabicQuery = containsArabicScript(text);
+    final queryKey =
+        arabicQuery ? normalizeArabicLoose(text) : latinAccentKey(text);
+
+    final lean =
+        arabicQuery ? KeyKind.arabicSkeletonLean : KeyKind.latinSkeletonLean;
+    final best = <int, _Hit>{};
+    var strippedOrder = 0;
+    var hasExact = false;
+    for (final l in lookups) {
+      if (l.kind == lean) continue;
+      final order = l.source == MatchSource.stripped ? strippedOrder++ : 0;
+      for (final id in index.lookup(l.kind, l.key)) {
+        final facts = best[id]?.facts ?? index.entry(id);
+        if (l.source == MatchSource.skeleton &&
+            !_sameShape(text, facts, arabicQuery, lean: false)) {
+          continue;
+        }
+        var group = _group(l);
+        if (l.source == MatchSource.exact) hasExact = true;
+        if (group == MatchGroup.stripped &&
+            hasExact &&
+            _suffixLetters(l) == 1) {
+          group = MatchGroup.strippedWeak;
+        }
+        final old = best[id];
+        if (old == null ||
+            group.index < old.group.index ||
+            (group == old.group && order < old.strippedOrder)) {
+          best[id] = _Hit(facts, group, order);
+        }
+      }
+    }
+    if (best.isEmpty) {
+      for (final l in lookups.where((l) => l.kind == lean)) {
+        for (final id in index.lookup(l.kind, l.key)) {
+          if (best.containsKey(id)) continue;
+          final facts = index.entry(id);
+          if (_sameShape(text, facts, arabicQuery, lean: true)) {
+            best[id] = _Hit(facts, MatchGroup.skeletonLoose, 0);
+          }
+        }
+      }
+    }
+
+    final hits = best.values.toList()
+      ..sort((a, b) => _compare(a, b, queryKey, arabicQuery));
+
+    final merged = <String, List<_Hit>>{};
+    for (final h in hits) {
+      merged.putIfAbsent(_mergeKey(h.facts), () => []).add(h);
+    }
+    return [
+      for (final group in merged.values.take(maxResults))
+        SearchResult([for (final h in group) h.facts], group.first.group),
+    ];
+  }
+
+  static MatchGroup _group(KeyLookup l) => switch (l.source) {
+        MatchSource.exact =>
+          l.kind == KeyKind.latinAccent || l.kind == KeyKind.arabicStrict
+              ? MatchGroup.exactSpelling
+              : MatchGroup.exactNormalized,
+        MatchSource.stripped => MatchGroup.stripped,
+        MatchSource.skeleton => MatchGroup.skeletonCompatible,
+      };
+
+  static bool _sameShape(String query, EntryFacts f, bool arabicQuery,
+      {required bool lean}) {
+    if (arabicQuery) {
+      return f.arabic != null && arabicSameShape(query, f.arabic!, lean: lean);
+    }
+    return f.latinForms.any((l) => latinSameShape(query, l, lean: lean));
+  }
+
+  static int _suffixLetters(KeyLookup l) =>
+      l.candidate?.suffixes.fold<int>(0, (n, s) => n + s.runes.length) ?? 0;
+
+  static int _compare(_Hit a, _Hit b, String queryKey, bool arabicQuery) {
+    final byGroup = a.group.index.compareTo(b.group.index);
+    if (byGroup != 0) return byGroup;
+    final byOrder = a.strippedOrder.compareTo(b.strippedOrder);
+    if (byOrder != 0) return byOrder;
+    final byLength = _lengthGap(a.facts, queryKey, arabicQuery)
+        .compareTo(_lengthGap(b.facts, queryKey, arabicQuery));
+    if (byLength != 0) return byLength;
+    final byMeaning =
+        _bit(a.facts.senseCount == 0).compareTo(_bit(b.facts.senseCount == 0));
+    if (byMeaning != 0) return byMeaning;
+    final byForm =
+        _bit(a.facts.formOrAltOf).compareTo(_bit(b.facts.formOrAltOf));
+    if (byForm != 0) return byForm;
+    final bySenses = b.facts.senseCount.compareTo(a.facts.senseCount);
+    if (bySenses != 0) return bySenses;
+    return a.facts.id.compareTo(b.facts.id);
+  }
+
+  static int _bit(bool b) => b ? 1 : 0;
+
+  static int _lengthGap(EntryFacts f, String queryKey, bool arabicQuery) {
+    final q = queryKey.runes.length;
+    final keys = arabicQuery
+        ? [if (f.arabic != null) normalizeArabicLoose(f.arabic!)]
+        : [for (final l in f.latinForms) latinAccentKey(l)];
+    var gap = 1 << 20;
+    for (final k in keys) {
+      final d = (k.runes.length - q).abs();
+      if (d < gap) gap = d;
+    }
+    return gap;
+  }
+
+  static String _mergeKey(EntryFacts f) {
+    if (f.latinDisplay == null || f.arabic == null) return '#${f.id}';
+    return '${f.latinDisplay}\u0000${normalizeArabicLoose(f.arabic!)}';
+  }
+}
+
+class _Hit {
+  final EntryFacts facts;
+  final MatchGroup group;
+  final int strippedOrder;
+
+  _Hit(this.facts, this.group, this.strippedOrder);
+}
