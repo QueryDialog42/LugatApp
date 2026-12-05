@@ -1,0 +1,32 @@
+# AGENTS.md
+
+## Must-follow constraints
+- Never write dictionary content (spellings, meanings, transcriptions) from model memory into `data/`. AI-assisted data must carry a "needs human verification" flag.
+- Displayed meanings must be Turkish. English Wiktionary glosses (`en_index_glosses`) are a hidden search index only; never display them.
+- The HF dataset (`data/raw/hf/`) is prototype-only: never let it reach the production DB; it gets its own build script and DB.
+- Do not use TDK, ottomanlexicons/LexiQamus, Kubbealtı or OpenITI OCR_GS_Data as data sources. Zemberek, the UD treebank and LATOC are for tests and reference only.
+- Never add generated inflected forms or invented entries to the DB. The DB stores roots; `lugat_core` stemmers derive inflections at query time.
+- Display spellings exactly as the source writes them (Arabic script and Latin with diacritics, e.g. `kitâb`). Normalized keys are for matching only.
+- The app must be 100% offline: no network calls, analytics, ads or `google_fonts` runtime download. Bundle Noto Naskh Arabic (OFL) as an asset.
+- Use `sqlite3` + `sqlite3_flutter_libs` only (no drift, no sqflite).
+- Do not design UI. Keep the Flutter app an unstyled scaffold until the user supplies the HTML design.
+
+## Tooling
+- Always run Flutter/Dart as `fvm flutter` / `fvm dart`. Bare `dart`/`flutter` (`/usr/lib/flutter`) is broken. Never run `fvm global`, because it is interactive and hangs.
+- Run Python only as `tools/.venv/bin/python`. Install packages with `tools/.venv/bin/python -m pip`: the venv was moved, so its `bin/pip` shebang points at a dead path.
+- Cap heavy jobs (OCR, large builds) with `systemd-run --user --scope -p MemoryMax=3G ...`. Swap is off, and an uncapped EasyOCR run crashed the session.
+
+## Validation before finishing
+- `cd packages/lugat_core && fvm dart analyze && fvm dart test` must be clean or passing.
+
+## Repo-specific conventions
+- Separate the layers: data goes in `data/` (`raw/` is gitignored and re-downloadable; `staging/` is committed), pipeline code in `tools/pipeline/`, the pure-Dart core in `packages/lugat_core/`, and the Flutter app in `lugatapp/`.
+- DB keys and query keys must both come from `lugat_core`. The Python pipeline must call it via `fvm dart run`, so the two key sets never diverge. Do not reimplement normalization in Python.
+- In code, identifiers and comments are in English. Add no inline comments unless asked; public APIs get `///` docs.
+- Work one step at a time and stop for user confirmation. Commit or push only when the user asks.
+
+## Known gotchas
+- `latinAccentKey` deletes spaces, hyphens and apostrophes, and folds `â`→`a`. Boundary detection (apostrophe, izafet hyphen) must read the raw input, not the key.
+- The Latin data spells many roots differently from modern Turkish (`kitâb`, `hakk`). Test fixtures must use the real data spellings, not just the modern ones.
+- Verb headwords are infinitives (`yazmak`), so verb stems are validated as `stem + mAk`.
+- Skeletons store two variants per entry, `full` and `lean`. Both are required.
