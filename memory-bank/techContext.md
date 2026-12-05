@@ -12,11 +12,12 @@
 - User rule (restated 2026-12-05): every Flutter/Dart command starts with `fvm`: `fvm flutter ...`, `fvm dart ...`, never bare `flutter`/`dart`, also inside scripts, `systemd-run` wrappers and commands given to the user. The system Flutter at `/usr/lib/flutter` is broken (snapshot mismatch). Never run `fvm global`, because it hangs.
 - `lugatapp/` was created with `flutter create --empty` and has `.fvmrc` (stable). Android minSdk 24.
 - App database dependency: `sqlite3` 3.x only; `sqlite3_flutter_libs` is end-of-life and not used (user decision 2026-12-05). Do not use drift or sqflite. Bundle Noto Naskh Arabic (OFL) as an asset; never use `google_fonts`.
+- `package_info_plus` ^10.2.2 (added 2026-12-06, user choice) reads the app version for the license page. It pulls in `http`, used only by its web implementation (`version.json`); the app has no web target, and on Android the version comes from the PackageManager, so the app stays offline.
 
 ## Python
 - Use only `tools/.venv/bin/python` (system Python is PEP 668 locked).
 - The venv was moved from the old path, so `bin/pip` has a dead shebang. Use `tools/.venv/bin/python -m pip`.
-- The pipeline scripts use only the stdlib. EasyOCR/torch are installed for research only. fonttools and uharfbuzz are installed for font checks and `tools/splash_title.py`.
+- The pipeline scripts use only the stdlib. EasyOCR/torch are installed for research only. fonttools and uharfbuzz are installed for font checks and `tools/splash_title.py`. Pillow (13) is used by `tools/build_icons.py` (launcher icons, splash logo).
 - Cap heavy jobs with `systemd-run --user --scope -p MemoryMax=3G ...`.
 
 ## Licensing (not legal advice)

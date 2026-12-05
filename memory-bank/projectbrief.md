@@ -1,4 +1,4 @@
-# Project Brief — Lügat
+# Project Brief — Lügât
 
 Free, fully offline Ottoman Turkish → Turkish dictionary app for ordinary Turkish speakers.
 

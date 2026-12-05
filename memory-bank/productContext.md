@@ -1,7 +1,7 @@
 # Product Context
 
 ## Why
-Ottoman texts are inaccessible to most Turkish speakers. Existing dictionaries are either copyrighted (TDK, Kubbealtı), online-only, or aimed at scholars. Lügat is free, offline and usable by people who do not know the script or the scholarly transcription conventions.
+Ottoman texts are inaccessible to most Turkish speakers. Existing dictionaries are either copyrighted (TDK, Kubbealtı), online-only, or aimed at scholars. Lügât is free, offline and usable by people who do not know the script or the scholarly transcription conventions.
 
 ## How it should work
 - The user types whatever they have: Arabic script copied from a text, a Latin word as they would spell it today (`kitap`, `lazım`), or just consonants (`klm`).
