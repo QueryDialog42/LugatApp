@@ -12,6 +12,8 @@ const Set<int> _latinVowels = {
   0x00FC
 };
 
+const Map<String, String> _leanDevoiced = {'b': 'p', 'd': 't', 'g': 'k'};
+
 const Set<int> _arabicLeanDropped = {0x0627, 0x0648, 0x06CC, 0x0647, 0x0639};
 
 /// A consonant skeleton pair: the full form and the reduced lean form.
@@ -79,7 +81,7 @@ Skeleton latinSkeleton(String s) {
     }
     full.addAll(mapped.runes);
     if (mapped == 'v' || mapped == 'y' || mapped == 'h') continue;
-    lean.addAll(mapped.runes);
+    lean.addAll((_leanDevoiced[mapped] ?? mapped).runes);
   }
   return Skeleton(_collapse(full), _collapse(lean));
 }

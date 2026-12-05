@@ -3,7 +3,7 @@ import 'package:test/test.dart';
 
 LatinSuffixStripper _stripper(Set<String> roots,
         {int maxSuffixes = 4, int minRootLength = 2}) =>
-    LatinSuffixStripper(roots.contains,
+    LatinSuffixStripper({for (final r in roots) latinVoicingKey(r)}.contains,
         maxSuffixes: maxSuffixes, minRootLength: minRootLength);
 
 const Set<String> _roots = {'kalem', 'kapı', 'kitap', 'ev', 'göz'};
@@ -152,22 +152,32 @@ void main() {
     StripCandidate first(Set<String> roots, String word) =>
         _stripper(roots).analyze(word).first;
 
-    test('kitabı -> kitap via softening reversal', () {
+    test('kitabı -> kitap through the voicing key', () {
       final c = first({'kitap'}, 'kitabı');
       expect(c.root, 'kitap');
       expect(c.suffixes, ['ı']);
-      expect(c.rules.first, 'softening-reversal');
-    });
-
-    test('kitabı -> kitab when the data spells it with b', () {
-      final c = first({'kitab'}, 'kitâbı');
-      expect(c.root, 'kitab');
       expect(c.rules, isNot(contains('softening-reversal')));
     });
 
-    test('both soft and hard roots are returned when both exist', () {
-      final roots = _stripper({'kitap', 'kitab'}).analyze('kitabı');
-      expect(roots.map((c) => c.root), containsAll(['kitap', 'kitab']));
+    test('b and p spellings share one key in both directions', () {
+      expect(first({'kitab'}, 'kitâbı').root, 'kitap');
+      expect(first({'kitab'}, 'kitapta').root, 'kitap');
+      expect(first({'kitap'}, 'kitabdan').root, 'kitap');
+      expect(
+          _stripper({'kitap', 'kitab'}).analyze('kitabı').single.root, 'kitap');
+    });
+
+    test('t/d, k/g, ç/c spellings share one key', () {
+      expect(first({'ahmed'}, 'ahmete').root, 'ahmet');
+      expect(first({'reng'}, 'renkler').root, 'renk');
+      expect(first({'ağac'}, 'ağaçta').root, 'ağaç');
+    });
+
+    test('voicing is only folded at syllable ends', () {
+      expect(latinVoicingKey('kitâb'), 'kitap');
+      expect(latinVoicingKey('kitabı'), 'kitabı');
+      expect(latinVoicingKey('kütübhâne'), 'kütüphane');
+      expect(latinVoicingKey('dal'), 'dal');
     });
 
     test('rengi -> renk (ng -> nk)', () {
@@ -195,7 +205,7 @@ void main() {
     test('kaydı -> kayıt via reinsertion and softening reversal', () {
       final c = first({'kayıt'}, 'kaydı');
       expect(c.root, 'kayıt');
-      expect(c.rules.take(2), ['vowel-drop-reinsert', 'softening-reversal']);
+      expect(c.rules.first, 'vowel-drop-reinsert');
     });
 
     test('hakkı -> hak via geminate reduction', () {
@@ -226,9 +236,8 @@ void main() {
     });
 
     test('repairs only apply before a vowel-initial suffix', () {
-      expect(_stripper({'kitap'}).analyze('kitabdan'), isEmpty);
       expect(_stripper({'ağız'}).analyze('ağzdan'), isEmpty);
-      expect(_stripper({'kitab'}).analyze('kitabdan').single.root, 'kitab');
+      expect(_stripper({'şehir'}).analyze('şehrde'), isEmpty);
     });
 
     test('repairs never create roots from non-boundaries', () {
@@ -370,8 +379,14 @@ void main() {
       expect(c.suffixes, ['de', 'ki', 'ni']);
     });
 
-    test('-ki requires a locative or genitive', () {
-      expect(stripper.analyze('kalemki'), isEmpty);
+    test('kalemki -> kalem with the conjunction ki', () {
+      final c = stripper.analyze('kalemki').single;
+      expect(c.root, 'kalem');
+      expect(c.rules, ['conj-ki']);
+    });
+
+    test('relative -ki wins over the conjunction after a locative', () {
+      expect(stripper.analyze('kalemdeki').single.rules, ['loc', 'rel-ki']);
     });
   });
 
@@ -440,7 +455,8 @@ void main() {
     test('voice: passive, causative, reciprocal', () {
       expect(verbs.analyze('yazıldı').first.rules,
           ['verb-infinitive', 'voice-pass', 'past']);
-      expect(verbs.analyze('okundu').first.root, 'okumak');
+      expect(verbs.analyze('okundu').map((c) => c.root),
+          isNot(contains('okumak')));
       expect(verbs.analyze('bilindi').first.root, 'bilmek');
       expect(verbs.analyze('yazdırmadı').first.suffixes, ['dır', 'ma', 'dı']);
       expect(verbs.analyze('yazdırıldı').first.suffixes, ['dır', 'ıl', 'dı']);
@@ -482,6 +498,53 @@ void main() {
     test('ties on the same root prefer the innermost slot', () {
       final c = _stripper({'kalem'}).analyze('kalemim').single;
       expect(c.rules, ['poss1sg']);
+    });
+  });
+
+  group('Ottoman orthography and Persian/Arabic derivation', () {
+    test('separately written copula: kalem idi, kapı imiş, kalem iken', () {
+      final c = stripper.analyze('kalem idi').single;
+      expect(c.root, 'kalem');
+      expect(c.rules, ['cop-past']);
+      expect(stripper.analyze('kalem idim').single.suffixes, ['idi', 'm']);
+      expect(stripper.analyze('kapı imiş').single.root, 'kapı');
+      expect(stripper.analyze('kalem ise').single.root, 'kalem');
+      expect(stripper.analyze('kalem iken').single.root, 'kalem');
+    });
+
+    test('separately written ile', () {
+      expect(stripper.analyze('kalem ile').single.rules, ['ins']);
+    });
+
+    test('nisbe -iyye / -iyet', () {
+      expect(_stripper({'insan'}).analyze('insaniyet').single.root, 'insan');
+      expect(_stripper({'hür'}).analyze('hürriyet').single.root, 'hür');
+      expect(_stripper({'osman'}).analyze('osmaniye').single.root, 'osman');
+    });
+
+    test('Persian derivational suffixes', () {
+      expect(
+          _stripper({'dost'}).analyze('dostâne').single.rules, ['persian-ane']);
+      expect(_stripper({'dahi'}).analyze('dâhiyâne').single.rules,
+          ['persian-ane', 'buffer-y']);
+      expect(_stripper({'gül'}).analyze('gülistân').single.root, 'gül');
+      expect(_stripper({'günah'}).analyze('günahkârlar').single.suffixes,
+          ['kar', 'lar']);
+      expect(_stripper({'dehşet'}).analyze('dehşetnâk').single.root, 'dehşet');
+      expect(_stripper({'paşa'}).analyze('paşazâde').single.root, 'paşa');
+    });
+
+    test('a headword compound beats a Persian-suffix analysis', () {
+      final result = _stripper({'kitab', 'kitabhane'}).analyze('kitabhaneler');
+      expect(result.first.root, 'kitaphane');
+    });
+
+    test('no single-letter voice suffixes', () {
+      final verbs = _stripper({'okumak', 'beklemek'});
+      expect(verbs.analyze('okuttu').map((c) => c.root),
+          isNot(contains('okumak')));
+      expect(verbs.analyze('bekletti').map((c) => c.root),
+          isNot(contains('beklemek')));
     });
   });
 }

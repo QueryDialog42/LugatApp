@@ -78,6 +78,25 @@ String latinAsciiKey(String s) {
   return buffer.toString();
 }
 
+const Map<String, String> _devoiced = {'b': 'p', 'c': 'ç', 'd': 't', 'g': 'k'};
+const Set<String> _keyVowels = {'a', 'e', 'ı', 'i', 'o', 'ö', 'u', 'ü'};
+
+/// Builds the accent key with syllable-final b, c, d, g devoiced to p, ç, t, k.
+///
+/// Ottoman transcriptions and modern spellings differ only in these
+/// positions (kitâb/kitap, reng/renk, kütübhâne/kütüphane), so both sides
+/// of a lookup that should treat them as equal use this key.
+String latinVoicingKey(String s) {
+  final key = latinAccentKey(s);
+  final buffer = StringBuffer();
+  for (var i = 0; i < key.length; i++) {
+    final ch = key[i];
+    final coda = i + 1 == key.length || !_keyVowels.contains(key[i + 1]);
+    buffer.write(coda ? (_devoiced[ch] ?? ch) : ch);
+  }
+  return buffer.toString();
+}
+
 String _precompose(String s) {
   var out = s;
   for (final entry in _precomposed.entries) {

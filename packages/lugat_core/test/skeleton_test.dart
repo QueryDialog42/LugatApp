@@ -26,13 +26,13 @@ void main() {
 
     test('voicing pairs', () {
       expect(latinSkeleton('kitap'), const Skeleton('ktp', 'ktp'));
-      expect(latinSkeleton('kitab'), const Skeleton('ktb', 'ktb'));
-      expect(latinSkeleton('kâtib'), const Skeleton('ktb', 'ktb'));
+      expect(latinSkeleton('kitab'), const Skeleton('ktb', 'ktp'));
+      expect(latinSkeleton('kâtib'), const Skeleton('ktb', 'ktp'));
     });
 
     test('ğ, v, y, h handling', () {
       expect(latinSkeleton('ağız'), const Skeleton('gz', 'z'));
-      expect(latinSkeleton('sabah'), const Skeleton('sbh', 'sb'));
+      expect(latinSkeleton('sabah'), const Skeleton('sbh', 'sp'));
       expect(latinSkeleton('şeyh'), const Skeleton('syh', 's'));
       expect(latinSkeleton('hâl'), const Skeleton('hl', 'l'));
     });

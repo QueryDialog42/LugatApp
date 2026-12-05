@@ -11,11 +11,17 @@ const Set<int> _hyphens = {0x2D, 0x2010, 0x2011};
 
 /// Rule-based suffix stripper for Latin transcriptions.
 ///
-/// Works in [latinAccentKey] space and only returns roots accepted by
-/// [exists]. Verb roots are validated and returned as infinitives.
+/// Strips suffixes in [latinAccentKey] space, maps each root candidate
+/// through [rootKey] (by default [latinVoicingKey]) and only returns keys
+/// accepted by [exists]. Verb roots are validated and returned as
+/// infinitives.
 class LatinSuffixStripper {
-  /// Root validator in accent-key space.
+  /// Root validator in [rootKey] space.
   final RootExists exists;
+
+  /// Maps a root candidate to the key passed to [exists] and returned as
+  /// [StripCandidate.root].
+  final String Function(String) rootKey;
 
   /// Maximum number of suffixes stripped from one word.
   final int maxSuffixes;
@@ -32,13 +38,14 @@ class LatinSuffixStripper {
     this.exists, {
     this.maxSuffixes = 4,
     this.minRootLength = 2,
+    this.rootKey = latinVoicingKey,
   });
 
   /// Returns validated root candidates for [word], best first.
   List<StripCandidate> analyze(String word) {
     final key = latinAccentKey(word);
     if (key.isEmpty) return const [];
-    final ctx = _Context(key, _findBoundary(word, key));
+    final ctx = _Context(rootKey(key), _findBoundary(word, key));
     _search(ctx, _State.initial(key));
     var entries = ctx.best.values.toList();
     if (entries.any((e) => e.aligned)) {
@@ -115,10 +122,11 @@ class LatinSuffixStripper {
     final roots = st.verbal
         ? _verbRoots(st.form, first, vowelSuffix)
         : _nounRoots(st.form, first, vowelSuffix);
-    for (final (stem, root, repairs) in roots) {
+    for (final (stem, rawRoot, repairs) in roots) {
       if (stem.runes.length < minRootLength || _lastVowel(stem) == null) {
         continue;
       }
+      final root = rootKey(rawRoot);
       if (root == ctx.input || !exists(root)) continue;
       final candidate = StripCandidate(
         root: root,
