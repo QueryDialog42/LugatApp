@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:lugat_core/lugat_core.dart';
 
 import '../debug_mode.dart';
@@ -29,6 +30,9 @@ class LugatSearchBar extends StatefulWidget {
 
   /// Accessible label of the search button.
   static const String buttonLabel = 'Ara';
+
+  /// Most characters the input accepts; longer typed or pasted text is cut.
+  static const int maxLength = 100;
 
   @override
   State<LugatSearchBar> createState() => _LugatSearchBarState();
@@ -96,6 +100,9 @@ class _LugatSearchBarState extends State<LugatSearchBar> {
                     widget.onChanged(text);
                   },
                   onSubmitted: widget.onSubmitted,
+                  inputFormatters: [
+                    LengthLimitingTextInputFormatter(LugatSearchBar.maxLength),
+                  ],
                   textInputAction: TextInputAction.search,
                   autocorrect: false,
                   enableSuggestions: false,

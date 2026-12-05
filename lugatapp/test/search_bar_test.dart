@@ -102,4 +102,15 @@ void main() {
     final field = t.widget<TextField>(find.byType(TextField));
     expect(field.textDirection, TextDirection.rtl);
   });
+
+  testWidgets('accepts at most maxLength characters', (t) async {
+    await pumpBar(t, Brightness.dark);
+    final max = LugatSearchBar.maxLength;
+    await t.enterText(find.byType(TextField), 'a' * (max + 20));
+    await t.pump();
+    final field = t.widget<TextField>(find.byType(TextField));
+    expect(field.controller!.text, 'a' * max);
+    expect(changed.last, 'a' * max);
+    expect(find.textContaining('/$max'), findsNothing);
+  });
 }

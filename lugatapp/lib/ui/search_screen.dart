@@ -31,8 +31,25 @@ class SearchScreen extends StatefulWidget {
   /// App bar title.
   static const String title = 'LÜGÂT';
 
-  /// Shown in the middle of the screen while the search field is empty.
-  static const String prompt = 'Kelime ara (kalem, klm, قلم)';
+  /// The first prompt, shown when the search field becomes empty.
+  static const String prompt = 'Kelime ara\n(kalem, klm, قلم)';
+
+  /// Shown in turn in the middle of the screen while the search field is
+  /// empty, starting with [prompt] and wrapping around after the last.
+  static const List<String> prompts = [
+    prompt,
+    'Kelimenin Osmanlıca imlâsını öğrenin',
+    'Kök hecelerle aratma yapabilirsiniz\n(klm, mlk, ktab)',
+    'Osmanlıca yazın, Latin sonucu görün',
+    'Eklerle beraber yazabilirsiniz\n(kalem-ler-im)',
+    'Hızlı, ücretsiz, çevrimdışı',
+  ];
+
+  /// How long each of [prompts] stays before the next one.
+  static const Duration promptInterval = Duration(seconds: 5);
+
+  /// Length of the cross-fade between two [prompts].
+  static const Duration promptFade = Duration(milliseconds: 500);
 
   /// Shown in place of the page when the dictionary fails to open.
   static const String openError = 'Sözlük açılamadı';
@@ -157,9 +174,7 @@ class _SearchScreenState extends State<SearchScreen> {
       page = Center(
         child: DebugTag(
           name: 'Prompt',
-          child: Text(
-            SearchScreen.prompt,
-            textAlign: TextAlign.center,
+          child: _RotatingPrompt(
             style: LugatType.bodyLg.copyWith(
               color: c.explanation,
               fontFamilyFallback: const [LugatFonts.ottoman],
@@ -270,6 +285,49 @@ class _SearchScreenState extends State<SearchScreen> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _RotatingPrompt extends StatefulWidget {
+  final TextStyle style;
+
+  const _RotatingPrompt({required this.style});
+
+  @override
+  State<_RotatingPrompt> createState() => _RotatingPromptState();
+}
+
+class _RotatingPromptState extends State<_RotatingPrompt> {
+  int _index = 0;
+  late final Timer _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(SearchScreen.promptInterval, (_) {
+      setState(() => _index = (_index + 1) % SearchScreen.prompts.length);
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedSwitcher(
+      duration: SearchScreen.promptFade,
+      layoutBuilder: (current, previous) =>
+          Stack(alignment: Alignment.center, children: [...previous, ?current]),
+      child: Text(
+        SearchScreen.prompts[_index],
+        key: ValueKey(_index),
+        textAlign: TextAlign.center,
+        style: widget.style,
       ),
     );
   }

@@ -308,6 +308,37 @@ void main() {
     expect(find.text('Arapça • xyz'), findsNothing);
   });
 
+  testWidgets('the prompt changes every interval, in order, and wraps '
+      'around', (t) async {
+    final dict = _FakeDictionary();
+    await t.pumpWidget(
+      MaterialApp(
+        theme: lugatTheme(Brightness.dark),
+        home: SearchScreen(dictionary: dict),
+      ),
+    );
+    const prompts = SearchScreen.prompts;
+    expect(prompts.first, SearchScreen.prompt);
+    for (var i = 1; i <= prompts.length; i++) {
+      await t.pump(SearchScreen.promptInterval);
+      await t.pumpAndSettle();
+      final shown = prompts[i % prompts.length];
+      final gone = prompts[i - 1];
+      expect(find.text(shown), findsOneWidget);
+      expect(find.text(gone), findsNothing);
+    }
+
+    await t.pump(SearchScreen.promptInterval);
+    await t.pumpAndSettle();
+    expect(find.text(prompts[1]), findsOneWidget);
+    await t.enterText(find.byType(TextField), 'klm');
+    await t.pump();
+    expect(find.text(prompts[1]), findsNothing);
+    await t.enterText(find.byType(TextField), '');
+    await t.pump();
+    expect(find.text(SearchScreen.prompt), findsOneWidget);
+  });
+
   testWidgets('sources stay closed until tapped', (t) async {
     final dict = _FakeDictionary();
     await t.pumpWidget(
