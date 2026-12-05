@@ -1,9 +1,21 @@
 # Active Context (2026-12-05)
 
 ## Current focus
-Phase 5: translating the user's HTML design ("Top-Anchored with Recent") into Flutter. The user tests every change on their phone (SM-N950F, Android 9) and asks for changes. Done so far: tokens/theme, search bar, EntryHeader, search rule "written like the query", and the step-4 changes (prompt, app bar, debug mode, dark mode, splash, back button, Ottoman scripts dialog with font choice). Details are in progress.md.
+Phase 5: translating the user's HTML design ("Top-Anchored with Recent") into Flutter. The user tests every change on their phone (SM-N950F, Android 9) and asks for changes. Done so far: tokens/theme, search bar, EntryHeader, search rule "written like the query", the step-4 changes (prompt, app bar, debug mode, dark mode, splash, back button, Ottoman scripts dialog with font choice), and steps 5–12: the derived Ottoman spelling of an inflected query, shown in the header while the ResultTile keeps the root. Details are in progress.md.
+
+## Derived Ottoman spelling (steps 5–12, 2026-12-05)
+- `lib/src/ottoman_form.dart`: `ottomanSuffix(rule, latinSurface, beforeProg:)` picks the written variant of `arabicSuffixes` whose consonants best match the Latin surface; `ottomanInflectedForm(rootArabic, candidate)` writes the root first, then every suffix.
+- Verbs are written from the stem: `_verbStem` drops `مق`/`مك` when the candidate carries `verb-infinitive` (`bırakıyor` → `براقیور`).
+- A word-final `gen`/`poss2sg`/`pers2sg` n is kaf-ı nuni ڭ, without dots (`kalemlerimin` → `قلملرمڭ`).
+- `-yor` öncesi neg is `می`; `-(y)A` is `یه` with the buffer y, otherwise `ا`/`ه`; a letter shared at the join is dropped (`می` + `یور` = `میور`).
+- `SearchResult.candidate` / `derivedOttoman` carry it to the app; `EntryHeaderData.fromResult(result, query:)` puts the derived form in the Ottoman slot and the typed query in the Latin slot.
+- `lib/src/skeleton_strip.dart`: a consonant-only query (`ktbmdn`) is stripped as skeletons, so it reaches `ktb` and spells `کتابمدن`.
 
 ## Latest user decisions (2026-12-05)
+- `ş` and `s` are never the same: `mahser` must not return `mûhiş`. The `ş`→`s` fold is gone and the DB keys were rebuilt.
+- `maxSuffixes` is 15 in both strippers, the suffix count of `muvaffakiyetsizleştiricileştireveremeyeceklerimizdenmişcesine`.
+- Verb derivation uses the stem without the infinitive.
+- A word-final n of the genitive and the personal endings is written ڭ.
 - `klm` must not list kelime / kalemi / aklâm: skeleton hits must be written like the query.
 - The search bar placeholder is `Buradan aratın`. While the field is empty, `Kelime ara (kalem, klm, قلم)` shows alone in the middle of the screen and no results are shown.
 - App bar: `LÜGAT`, centered, bold, primary; scrolls away (`SliverAppBar(floating: true)`).
@@ -17,6 +29,8 @@ Phase 5: translating the user's HTML design ("Top-Anchored with Recent") into Fl
 - Is a hamburger drawer still wanted now that the theme switch lives on the license page?
 - The MatchCard ("öneriler") step is next in the plan.
 - Earlier, unanswered: the meta line shows the full etymology text (e.g. "Arapça كتاب (kitâb)…"), while the HTML shows only the language (`Arapça`).
+- `-cesine` is not in the suffix table and is not attested in the UD BOUN treebank; adding it would let the longest word strip fully. Awaiting the user's decision.
+- poss1sg `-im` is written `م`, so `kalemlerimin` gives `قلملرمڭ`, not `قلملریمڭ`. Choosing `یم` needs a vowel/consonant rule for the variant; a length tie-break was tried and reverted because it broke `کتابمدن`.
 
 ## Done in step 5 (2026-12-05)
 - `bin/export_keys.dart`: `merged.jsonl` → `data/staging/keys/latin_voicing.txt` (7,636 keys) and `arabic_root.txt` (7,858 keys). Measured.

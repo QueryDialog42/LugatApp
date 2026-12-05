@@ -41,7 +41,7 @@ class ArabicSuffixStripper {
   /// Creates a stripper validating roots with [exists].
   ArabicSuffixStripper(
     this.exists, {
-    this.maxSuffixes = 3,
+    this.maxSuffixes = 15,
     this.minRootLength = 2,
   });
 

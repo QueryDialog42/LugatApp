@@ -356,6 +356,16 @@ void main() {
       expect(verbs.analyze('yazmak'), isEmpty);
     });
 
+    test('the suffix limit covers the longest Turkish word', () {
+      final long = LatinSuffixStripper((k) => k == 'muvaffakiyet');
+      expect(long.maxSuffixes, 15);
+      final c = long.analyze(
+        'muvaffakiyetsizlikleştiricileştireveremeyeceklerimizdenmiş',
+      );
+      expect(c.single.suffixes, hasLength(15));
+      expect(c.single.root, 'muvaffakiyet');
+    });
+
     test('tense suffixes do not follow nominal suffixes', () {
       expect(verbs.analyze('yazlardı'), isEmpty);
       expect(verbs.analyze('yazlarıyor').where((c) => c.root == 'yazmak'),

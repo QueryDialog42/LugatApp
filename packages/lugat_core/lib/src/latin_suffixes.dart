@@ -134,6 +134,7 @@ const List<LatinSuffix> latinSuffixes = [
   LatinSuffix('der-lik', SuffixSlot.derivational, 'lIğ', vowelFollows: true),
   LatinSuffix('der-lik', SuffixSlot.derivational, 'lIg', vowelFollows: true),
   LatinSuffix('der-ci', SuffixSlot.derivational, 'CI'),
+  LatinSuffix('der-lAs', SuffixSlot.derivational, 'lAş'),
   LatinSuffix('nisbe-iyye', SuffixSlot.derivational, 'iyye', foreign: true),
   LatinSuffix('nisbe-iyye', SuffixSlot.derivational, 'iye', foreign: true),
   LatinSuffix('nisbe-iyet', SuffixSlot.derivational, 'iyyet', foreign: true),

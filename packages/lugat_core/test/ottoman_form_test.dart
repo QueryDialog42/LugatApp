@@ -67,6 +67,74 @@ void main() {
     );
   });
 
+  test('a verb is written from its stem, without the infinitive', () {
+    expect(
+      ottomanInflectedForm(
+        'براقمق',
+        _c('bırakmak', ['ıyor'], ['verb-infinitive', 'prog']),
+      ),
+      'براقیور',
+    );
+    expect(
+      ottomanInflectedForm(
+        'براقمق',
+        _c('bırakmak', ['dı'], ['verb-infinitive', 'past']),
+      ),
+      'براقدی',
+    );
+  });
+
+  test('a verb root without an infinitive yields no form', () {
+    expect(
+      ottomanInflectedForm(
+        'براق',
+        _c('bırakmak', ['ıyor'], ['verb-infinitive', 'prog']),
+      ),
+      isNull,
+    );
+  });
+
+  test('the negative before the progressive is written می', () {
+    expect(
+      ottomanInflectedForm(
+        'یاپمق',
+        _c('yapmak', ['mı', 'yor'], ['verb-infinitive', 'neg', 'prog']),
+      ),
+      'یاپمیور',
+    );
+  });
+
+  test('the potential follows the buffer y', () {
+    expect(
+      ottomanInflectedForm(
+        'اوقومق',
+        _c('okumak', ['ya', 'mı', 'yor'],
+            ['verb-infinitive', 'pot', 'buffer-y', 'neg', 'prog']),
+      ),
+      'اوقویهمیور',
+    );
+    expect(
+      ottomanInflectedForm(
+        'یازمق',
+        _c('yazmak', ['a', 'mı', 'yor'],
+            ['verb-infinitive', 'pot', 'neg', 'prog']),
+      ),
+      'یازامیور',
+    );
+  });
+
+  test('a long verb chain keeps every suffix', () {
+    expect(
+      ottomanInflectedForm(
+        'اوقومق',
+        _c('okumak', ['ya', 'mı', 'yor', 'lar', 'dı'],
+            ['verb-infinitive', 'pot', 'buffer-y', 'neg', 'prog', 'pers3pl',
+              'cop-past']),
+      ),
+      'اوقویهمیورلردی',
+    );
+  });
+
   test('Arabic-script suffixes are joined as written', () {
     expect(
       ottomanInflectedForm(

@@ -128,8 +128,11 @@ class _Flags {
         kiUsed: kiUsed || s.slot == SuffixSlot.ki,
         nominal: nominal ||
             (s.slot.index >= SuffixSlot.caseMarker.index &&
-                s.slot.index <= SuffixSlot.derivational.index),
-        verbal: verbal || s.slot.index >= SuffixSlot.nominalizer.index,
+                s.slot.index <= SuffixSlot.derivational.index &&
+                s.rule != 'der-lAs'),
+        verbal: verbal ||
+            s.slot.index >= SuffixSlot.nominalizer.index ||
+            s.rule == 'der-lAs',
         foreign: foreign || s.foreign,
       );
 }
@@ -137,11 +140,14 @@ class _Flags {
 int _nextMinSlot(LatinSuffix s) => switch (s.slot) {
       SuffixSlot.derivational => s.slot.index,
       SuffixSlot.ki => SuffixSlot.caseMarker.index,
-      SuffixSlot.nominalizer => SuffixSlot.negation.index,
-      SuffixSlot.tense =>
-        s.negIncluded ? SuffixSlot.voice.index : SuffixSlot.negation.index,
+      SuffixSlot.nominalizer => SuffixSlot.derivational.index,
+      SuffixSlot.tense => SuffixSlot.derivational.index,
       SuffixSlot.negation => SuffixSlot.voice.index,
-      SuffixSlot.voice => SuffixSlot.voice.index,
+      SuffixSlot.voice => switch (s.rule) {
+        'abil' => SuffixSlot.negation.index,
+        'voice-caus' || 'pot' => SuffixSlot.derivational.index,
+        _ => SuffixSlot.voice.index,
+      },
       _ => s.slot.index + 1,
     };
 

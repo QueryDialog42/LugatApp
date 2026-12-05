@@ -203,6 +203,69 @@ void main() {
       expect(r.derivedOttoman, 'کتابدن');
     });
 
+    test('bırakıyor is written from the verb stem', () {
+      final r = search.search('bırakıyor').first;
+      expect(r.primary.latinDisplay, 'bırakmak');
+      expect(r.derivedOttoman, 'براقیور');
+    });
+
+    test('gelmeyebiliyorlardı keeps the negative inside the abilitative', () {
+      final r = search.search('gelmeyebiliyorlardı').first;
+      expect(r.primary.latinDisplay, 'gelmek');
+      expect(r.candidate!.rules, [
+        'verb-infinitive',
+        'neg',
+        'abil',
+        'buffer-y',
+        'prog',
+        'pers3pl',
+        'cop-past',
+      ]);
+      expect(r.derivedOttoman, 'كلمهیهبیلیورلردی');
+    });
+
+    test('okuyamıyorlardı keeps all five suffixes', () {
+      final r = search.search('okuyamıyorlardı').first;
+      expect(r.primary.latinDisplay, 'okumak');
+      expect(r.candidate!.rules, [
+        'verb-infinitive',
+        'pot',
+        'buffer-y',
+        'neg',
+        'prog',
+        'pers3pl',
+        'cop-past',
+      ]);
+      expect(r.derivedOttoman, 'اوقویهمیورلردی');
+    });
+
+    test('haberleşemiyorlarmış strips to the noun haber', () {
+      final r = search.search('haberleşemiyorlarmış').first;
+      expect(r.primary.latinDisplay, 'haber');
+      expect(r.candidate!.rules, [
+        'der-lAs',
+        'pot',
+        'neg',
+        'prog',
+        'pers3pl',
+        'cop-evid',
+      ]);
+      expect(r.derivedOttoman, 'خبرلشهمیورلرمش');
+    });
+
+    test('haberleşemezlerse strips to the noun haber', () {
+      final r = search.search('haberleşemezlerse').first;
+      expect(r.primary.latinDisplay, 'haber');
+      expect(r.candidate!.rules, [
+        'der-lAs',
+        'pot',
+        'neg-aor',
+        'pers3pl',
+        'cop-cond',
+      ]);
+      expect(r.derivedOttoman, 'خبرلشهمزلرسه');
+    });
+
     test('kitabı and kalemden rank the stripped root first', () {
       expect(search.search('kitabı').first.primary.latinDisplay, 'kitâb');
       expect(search.search('kitabı').first.group, MatchGroup.stripped);

@@ -185,6 +185,37 @@
 - Open: `mahser` still reaches `mahsus` through a one-letter skeleton suffix (`mahsus` + `-r`, derived `مخصوصور`). Suppressing one-letter skeleton strips is not done; awaiting the user's decision.
 - Tests: `lugat_core` 206 pass, `lugatapp` 45 pass, both analyzers clean.
 
+## Phase 5 step 10: verbs are written from the stem (2026-12-05)
+- User rule: verb derivation must use the stem without the infinitive; `bırakıyor` must not become `bırakmakıyor`.
+- Reproduced: `bırakıyor` → root `bırakmak`, derived `براقمقیور`, because `StripCandidate.root` is the infinitive for verbs (`verb-infinitive`) and `ottomanInflectedForm` wrote it whole.
+- `ottoman_form.dart`: `_verbStem` drops the `مق`/`مك` ending when the candidate carries `verb-infinitive`; a verb root without that ending yields null. Nouns are unchanged.
+- Verified: `bırakıyor` → `براقیور`, `yazıyor` → `یازیور`, `kitabımdan` → `کتابمدن` unchanged.
+- Tests: `lugat_core` 209 pass, `lugatapp` 45 pass, both analyzers clean.
+
+## Phase 5 step 11: long verb chains and their Ottoman spelling (2026-12-05)
+- User report: `okuyamıyorlardı` produced nothing. Reproduced: 0 results.
+- Cause: `LatinSuffixStripper.maxSuffixes` was 4 and the word needs 5 suffixes (`dı`, `lar`, `yor`, `mı`, `ya`), so the search stopped before reaching the root. `ArabicSuffixStripper` was 3.
+- `maxSuffixes` is now 6 (Latin) and 5 (Arabic); `okuyamıyorlardı` → `اوقویهمیورلردی`, `yazdırılamıyorlardı` → `یازدیریلامیورلردی`.
+- `abil` now allows the negation inside it (`gel-me-yebil-iyor`), in both `latin_suffix_stripper.dart` and `skeleton_strip.dart`: `gelmeyebiliyorlardı` → `كلمهیهبیلیورلردی`.
+- Spelling fixes in `ottoman_form.dart`:
+  - `ottomanSuffix(beforeProg:)` restricts to the `beforeProg` variants; `arabic_suffixes.dart` gains `neg` `['می']` with `beforeProg: true`, so `-mı` before `-yor` is `می`, not `مه`.
+  - `_potSurface`: `-(y)A` is `یه` when the candidate has `buffer-y`, otherwise `ا`/`ه` by vowel, so `yazamıyor` is `یازامیور` and `okuyamıyor` is `اوقویهمیور`.
+  - `_join` drops a letter shared at the join, so `می` + `یور` is written `میور`.
+- Still open: `okuyamıyorlardıysa` gives 0 results because the table has no `-ysa` surface for `cond` after the past copula. Not added, since a new surface would be invented rather than measured.
+- Tests: `lugat_core` 214 pass, `lugatapp` 45 pass, both analyzers clean.
+
+## Phase 5 step 12: denominal -lAş, long chains, and the 15-suffix limit (2026-12-05)
+- User report: `haberleşemiyorlarmış` and `haberleşemezlerse` returned nothing; the limit must equal the suffix count of `muvaffakiyetsizleştiricileştireveremeyeceklerimizdenmişcesine`.
+- Reproduced: both 0 results. Causes, in order:
+  - `-lAş` (haber-leş) was missing from both suffix tables. Added as `der-lAs` (`lAş` / `لش`), measured from the UD BOUN treebank (`tembelleşmiş`, `pençeleşmiştir`, `سيركلشديرمكه`).
+  - `der-lAs` derives a verb, so it must not set `nominal` (it blocked `-yor`) and must set `verbal` (it blocked `-tir`).
+  - `_emit` chose the root space from `verbal`; it now uses the innermost suffix: verbal morphology inward means a verb root, otherwise both spaces are tried.
+  - Slot order blocked derivational suffixes inside a tense (`haber-leş-iyor`) and inside the potential (`-e-mi-yor`): `tense` and `pot` now continue at the derivational slot.
+  - `-Iver` could not match `ever`: `_realize` always narrows `I`. Added `_realizeLoose` and its surfaces, restricted to tense/negation/voice slots so nominal junk is not produced.
+- `maxSuffixes` is 15 in both strippers, the suffix count of the longest Turkish word (siz, lik/leş, tir, ici, leş, tir, iver, e, me, yecek, ler, imiz, den, miş, cesine). A 15-suffix chain strips; `-cesine` is not in the table (not attested in the treebank), so that exact word still returns nothing.
+- Verified: `haberleşemiyorlarmış` → `haber` / `خبرلشهمیورلرمش`; `haberleşemezlerse` → `haber` / `خبرلشهمزلرسه`; common queries stay at 1–3 ms, the long ones 7–50 ms.
+- Tests: `lugat_core` 217 pass, `lugatapp` 45 pass, both analyzers clean.
+
 ## Left to build
 - Phase 5: MatchCard ("öneriler" cards for the other results), overall layout polish, then the license/sources screen design. The hamburger drawer is no longer needed for the theme (the Dark mode switch replaced it); ask the user whether a drawer is still wanted.
 - Remove or hide the Debug mode switch before release.
@@ -198,7 +229,8 @@
   - Arabic broken plurals (küffâr → kâfir).
   - Plene/defective spelling variants (شمدی / شیمدی). Skeleton search covers these.
   - Treebank noise.
-  - Words with more than 3 (Arabic) or 4 (Latin) suffixes.
+  - Words with more than 15 suffixes (the limit is the suffix count of the longest Turkish word).
+  - `-cesine` is not in the suffix table (not attested in the UD BOUN treebank), so `…denmişcesine` still returns nothing.
   - Passive -n after vowel stems (`yuvarlandı`), excluded on purpose.
 - Stripper does not handle Persian prefixes (bî-, nâ-), the Arabic article el-/'l-, `sabahki`, or `benimki`.
 - Persian suffixes -nâk, -zâde, -vâr, -bâz, -keş, -perest, -şinâs were added from memory (unverified).
@@ -216,6 +248,11 @@
   - Arabic single-letter participle ن kept (user confirmed).
   - The 37 English-Wiktionary Arabic fills are included in the key sets and counted separately.
   - Key export stays in Dart; the DB build stays in Python.
+  - `ş` and `s` are never the same (user rule): the `ş`→`s` fold was removed from `latinSkeleton` and `_latinShapeFolds`, and the DB keys were rebuilt.
+  - `maxSuffixes` is 15 in both strippers, the suffix count of `muvaffakiyetsizleştiricileştireveremeyeceklerimizdenmişcesine` (user rule).
+  - Verb derivation uses the stem without the infinitive (user rule): `bırakıyor` → `براقیور`.
+  - A word-final genitive/personal n is written with kaf-ı nuni ڭ (user rule).
+  - `-lAş` is a derivational suffix that derives a verb: it sets `verbal`, not `nominal`.
 - Ranking (user confirmed 2026-12-05):
   - Groups, in order: (1) exact spelling (latin_accent / arabic_strict); (2) exact normalized (voicing, ascii, loose, root); (3) stripped, in stripper order; (4) full skeleton, written like the query; (5) lean skeleton, written like the query in lean terms, used only when groups 1–4 are empty.
   - Revised 2026-12-05 (user): skeleton hits must be written like the query (see "Search: only words written like the query"). The old "full skeleton, other vowels" group and the vowel-initial tie-break are gone.

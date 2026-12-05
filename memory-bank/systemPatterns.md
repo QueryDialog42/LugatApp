@@ -9,6 +9,7 @@
   - `keys.dart`: per-word keys
   - `export_keys.dart`: `merged.jsonl` → `data/staging/keys/*.txt` root sets
   - `strip.dart`: stripper CLI over those sets
+  - `search.dart`: ranked results from the DB, with `→ derived Ottoman form`
 
 ## Key rule: one implementation of keys
 DB keys and query keys must both come from `lugat_core`. The Python pipeline must call Dart via `fvm dart run`. Never reimplement normalization in Python.
@@ -28,7 +29,7 @@ DB keys and query keys must both come from `lugat_core`. The Python pipeline mus
 - `latinAsciiKey`: additionally folds ç ş ğ ö ü ı.
 - `latinVoicingKey`: accent key with syllable-final b c d g → p ç t k (`kitâb`→`kitap`, `reng`→`renk`, `kütübhâne`→`kütüphane`; `dal` stays). Used for root lookup.
 - Skeletons `full` and `lean` (both stored):
-  - Latin lean drops v, y, h, ğ and merges b→p, d→t, g→k. ç→c is in both variants.
+  - Latin lean drops v, y, h, ğ and merges b→p, d→t, g→k. ç→c is in both variants. `ş` is never folded to `s` (user rule).
   - Arabic lean drops ا و ی ه ع.
 
 ## Suffix stripper (Latin, `lib/src/latin_suffix_stripper.dart` + `latin_suffixes.dart`)
@@ -36,12 +37,31 @@ DB keys and query keys must both come from `lugat_core`. The Python pipeline mus
 - Right-to-left slot engine, outermost first:
   conj ← person ← copTense ← innerPerson ← case ← possessive ← plural ← ki ← derivational ← nominalizer ← tense ← negation ← voice.
   Constraints are enforced in `_State.allows`. Among them: a foreign suffix never wraps verbal morphology (`foreign` state flag).
+- `maxSuffixes` is 15, the suffix count of the longest Turkish word (user rule).
+- Slot continuation (`_nextMinSlot`): `tense` and `pot` continue at the derivational slot, `nominalizer` at the derivational slot, `voice-caus` at the derivational slot, `abil` at the negation slot.
+- `der-lAs` derives a verb: it sets `verbal` and must not set `nominal`.
+- `_emit` picks the root space from the innermost suffix: verbal morphology inward means a verb root only, otherwise both noun and verb roots are tried.
+- `_realizeLoose` matches a suffix whose close vowel was written wide (`-Iver` → `ever`); it is allowed only from the tense slot inward, so nominal junk is not produced.
 - Strict harmony/voicing first. Relaxed matches set `harmonyViolation`, with rules `harmony-relaxed`, `inverse-harmony` or `voicing-relaxed`. Buffers and connectives are never relaxed.
 - Root repairs apply only before a vowel-initial suffix: `softening-reversal`, `vowel-drop-reinsert`, `geminate-reduction`. Also `singular-restore` for -ât, and `progressive-narrowing` for -Iyor.
 - Verb roots are validated and returned as infinitives (`stem + mak/mek`).
 - Roots are mapped through `rootKey` (default `latinVoicingKey`), validated with `exists()` and deduplicated by key.
 - Apostrophe/hyphen boundaries are read from the raw input. Izafet is stripped only at a hyphen.
 - Ranking: boundary-aligned > no violation > Turkish before foreign > fewer suffixes > longer root > alphabetical > fewer repairs > innermost slot > suffix/rule text.
+
+## Ottoman form of an inflected query (`lib/src/ottoman_form.dart`)
+- `ottomanSuffix(rule, latinSurface, beforeProg:)` picks the written variant of `arabicSuffixes` whose consonants best match the Latin surface (`dan` → `دن`, `ten` → `تن`, `ım` → `م`). No new spelling table: the surfaces are the ones measured from UD BOUN.
+- `ottomanInflectedForm(rootArabic, candidate)` writes the root first, then every suffix. Arabic-script candidates are joined as written. An unmapped rule returns null, so no partial or invented word is shown.
+- Verbs are written from the stem: `_verbStem` drops `مق`/`مك` when the candidate carries `verb-infinitive`.
+- A word-final `gen`/`poss2sg`/`pers2sg` n is kaf-ı nuni ڭ, without dots.
+- `-yor` öncesi neg is `می`; `-(y)A` is `یه` with the buffer y, otherwise `ا`/`ه`; a letter shared at the join is dropped.
+- The Latin→Arabic consonant map used only for variant scoring carries a `needs human verification` flag.
+
+## Skeleton stripping (`lib/src/skeleton_strip.dart`)
+- `stripSkeleton(querySkeleton, exists:)` strips suffix skeletons with the same slot rules, so a consonant-only query (`ktbmdn`) reaches `ktb` and spells `کتابمدن`.
+- `latinSuffixSurfaces(suffix)` exposes the realized surfaces, so the skeleton table comes from the same table the stripper uses.
+- `minRootLength` is 3, so `klm` does not strip to `kl` + `-m`.
+- `QueryPlanner(latinSkeletonRootExists:)` adds these as `MatchSource.stripped` on `KeyKind.latinSkeletonFull`; skeleton-stripped hits skip the length gap and the sense-count tie-break.
 
 ## Suffix stripper (Arabic, `lib/src/arabic_suffix_stripper.dart` + `arabic_suffixes.dart`)
 - Same slot engine and constraints. Suffixes are literal written spellings (from UD BOUN), in `arabicRootKey` space.

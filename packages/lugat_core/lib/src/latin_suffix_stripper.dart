@@ -30,13 +30,20 @@ class LatinSuffixStripper {
   final int minRootLength;
 
   final Map<LatinSuffix, List<String>> _surfaces = {
-    for (final s in latinSuffixes) s: _allSurfaces(s.template),
+    for (final s in latinSuffixes)
+      s: {
+        ..._allSurfaces(s.template),
+        for (final h in _hints)
+          for (final v in const [true, false])
+            for (final e in const [true, false])
+              _realizeLoose(s.template, h, v, e),
+      }.toList(),
   };
 
   /// Creates a stripper validating roots with [exists].
   LatinSuffixStripper(
     this.exists, {
-    this.maxSuffixes = 4,
+    this.maxSuffixes = 15,
     this.minRootLength = 2,
     this.rootKey = latinVoicingKey,
   });
@@ -107,7 +114,12 @@ class LatinSuffixStripper {
         rules.addAll(
             [_harmonyRule(lastVowel, bothHint.first), 'voicing-relaxed']);
       } else {
-        continue;
+        final loose = suffix.slot.index < SuffixSlot.tense.index
+            ? const <String>[]
+            : _hints.where((h) =>
+                _realizeLoose(template, h, voiceless, endsVowel) == surface);
+        if (loose.isEmpty) continue;
+        rules.add('harmony-relaxed');
       }
       yield _Step(suffix, stem, surface, rules, violation: true);
     }
@@ -119,8 +131,14 @@ class LatinSuffixStripper {
     final aligned = ctx.boundary != null && ctx.boundary!.at == st.form.length;
     final apostrophe = aligned && !ctx.boundary!.hyphen;
     final vowelSuffix = _vowels.contains(first.surface[0]);
-    final roots = st.verbal
+    final verbRoot = first.suffix.slot.index >= SuffixSlot.nominalizer.index;
+    final roots = verbRoot
         ? _verbRoots(st.form, first, vowelSuffix)
+        : st.verbal
+        ? [
+            ..._nounRoots(st.form, first, vowelSuffix),
+            ..._verbRoots(st.form, first, vowelSuffix),
+          ]
         : _nounRoots(st.form, first, vowelSuffix);
     for (final (stem, rawRoot, repairs) in roots) {
       if (stem.runes.length < minRootLength || _lastVowel(stem) == null) {
@@ -290,19 +308,25 @@ class _State {
     final nextMin = switch (s.slot) {
       SuffixSlot.derivational => s.slot.index,
       SuffixSlot.ki => SuffixSlot.caseMarker.index,
-      SuffixSlot.nominalizer => SuffixSlot.negation.index,
-      SuffixSlot.tense =>
-        s.negIncluded ? SuffixSlot.voice.index : SuffixSlot.negation.index,
+      SuffixSlot.nominalizer => SuffixSlot.derivational.index,
+      SuffixSlot.tense => SuffixSlot.derivational.index,
       SuffixSlot.negation => SuffixSlot.voice.index,
-      SuffixSlot.voice => SuffixSlot.voice.index,
+      SuffixSlot.voice => switch (s.rule) {
+        'abil' => SuffixSlot.negation.index,
+        'voice-caus' || 'pot' => SuffixSlot.derivational.index,
+        _ => SuffixSlot.voice.index,
+      },
       _ => s.slot.index + 1,
     };
     final isNominal = s.slot.index >= SuffixSlot.caseMarker.index &&
-        s.slot.index <= SuffixSlot.derivational.index;
+        s.slot.index <= SuffixSlot.derivational.index &&
+        s.rule != 'der-lAs';
     return _State(step.stem, nextMin, [...steps, step],
         kiUsed: kiUsed || s.slot == SuffixSlot.ki,
         nominal: nominal || isNominal,
-        verbal: verbal || s.slot.index >= SuffixSlot.nominalizer.index,
+        verbal: verbal ||
+            s.slot.index >= SuffixSlot.nominalizer.index ||
+            s.rule == 'der-lAs',
         foreign: foreign || s.foreign);
   }
 }
@@ -458,6 +482,35 @@ String _realize(String template, String hint, bool voiceless, bool endsVowel) {
     };
     out.write(surface);
     if (_vowels.contains(surface)) last = surface;
+    prevVoiceless = _voiceless.contains(surface);
+  }
+  return out.toString();
+}
+
+/// Realizes [template] with every harmony vowel written as [hint], so a
+/// suffix whose close vowel was written wide still matches.
+String _realizeLoose(
+    String template, String hint, bool voiceless, bool endsVowel) {
+  final out = StringBuffer();
+  var prevVoiceless = voiceless;
+  var i = 0;
+  while (i < template.length) {
+    var ch = template[i];
+    if (ch == '(') {
+      ch = template[i + 1];
+      i += 3;
+      final isVowel = ch == 'A' || ch == 'I' || _vowels.contains(ch);
+      if (isVowel == endsVowel) continue;
+    } else {
+      i++;
+    }
+    final surface = switch (ch) {
+      'A' || 'I' => hint,
+      'D' => prevVoiceless ? 't' : 'd',
+      'C' => prevVoiceless ? 'ç' : 'c',
+      _ => ch,
+    };
+    out.write(surface);
     prevVoiceless = _voiceless.contains(surface);
   }
   return out.toString();

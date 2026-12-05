@@ -71,9 +71,20 @@ const String kafINuni = '\u06AD';
 ///
 /// The variants come from [arabicSuffixes]; the one whose consonants best
 /// match the Latin surface wins, so `dan` gives `دن` and `ten` gives `تن`.
-String? ottomanSuffix(String rule, String latinSurface) {
-  final variants = _byRule[rule];
-  if (variants == null) return null;
+/// When [beforeProg] is set, only the variants marked for the position
+/// before the progressive are considered, so `mı` gives `می`.
+String? ottomanSuffix(
+  String rule,
+  String latinSurface, {
+  bool beforeProg = false,
+}) {
+  final all = _byRule[rule];
+  if (all == null) return null;
+  final marked = [
+    for (final v in all)
+      if (v.beforeProg) v,
+  ];
+  final variants = beforeProg && marked.isNotEmpty ? marked : all;
   String? best;
   var bestScore = -1;
   for (final v in variants) {
@@ -93,7 +104,9 @@ String? ottomanSuffix(String rule, String latinSurface) {
 /// counterpart.
 ///
 /// Arabic-script candidates already carry written suffixes and are joined
-/// as they are. Nothing is invented: an unmapped suffix yields null.
+/// as they are. A verb candidate is written from its stem, without the
+/// infinitive ending, so `bırakıyor` gives `براقیور`. Nothing is invented:
+/// an unmapped suffix or a verb root without an infinitive yields null.
 String? ottomanInflectedForm(String rootArabic, StripCandidate candidate) {
   if (rootArabic.isEmpty) return null;
   final rules = [
@@ -101,20 +114,54 @@ String? ottomanInflectedForm(String rootArabic, StripCandidate candidate) {
       if (_ruleIds.contains(r)) r,
   ];
   if (rules.length != candidate.suffixes.length) return null;
-  final buffer = StringBuffer(rootArabic);
+  final verb = candidate.rules.contains('verb-infinitive');
+  final base = verb ? _verbStem(rootArabic) : rootArabic;
+  if (base == null || base.isEmpty) return null;
+  final buffer = StringBuffer(base);
   for (final (i, surface) in candidate.suffixes.indexed) {
     if (containsArabicScript(surface)) {
       buffer.write(surface);
       continue;
     }
     final last = i == candidate.suffixes.length - 1;
+    final beforeProg = i + 1 < rules.length && rules[i + 1] == 'prog';
     final written = last && _finalNunRules.contains(rules[i])
         ? _finalNunSuffix(rules[i], surface, buffer.toString())
-        : ottomanSuffix(rules[i], surface);
+        : rules[i] == 'pot'
+        ? _potSurface(surface, candidate.rules.contains('buffer-y'))
+        : ottomanSuffix(rules[i], surface, beforeProg: beforeProg);
     if (written == null) return null;
-    buffer.write(written);
+    buffer.write(_join(buffer.toString(), written));
   }
   return buffer.toString();
+}
+
+/// Appends [suffix] to [stem], dropping a letter the two share at the join so
+/// `می` + `یور` is written `میور`.
+String _join(String stem, String suffix) {
+  if (stem.isEmpty || suffix.isEmpty) return suffix;
+  if (stem.runes.last == suffix.runes.first) {
+    return String.fromCharCodes(suffix.runes.skip(1));
+  }
+  return suffix;
+}
+
+/// The Ottoman spelling of the potential `-(y)A`: `یه` when the buffer y is
+/// written, otherwise `ا` after a back vowel and `ه` after a front one.
+String _potSurface(String latinSurface, bool bufferY) {
+  if (bufferY) return '\u06CC\u0647';
+  return latinSurface.startsWith('a') ? '\u0627' : '\u0647';
+}
+
+/// The stem of a verb written as an infinitive: [rootArabic] without its
+/// `مق` or `مك` ending, or null when it has neither.
+String? _verbStem(String rootArabic) {
+  for (final ending in const ['\u0645\u0642', '\u0645\u0643']) {
+    if (rootArabic.endsWith(ending)) {
+      return rootArabic.substring(0, rootArabic.length - ending.length);
+    }
+  }
+  return null;
 }
 
 /// The Ottoman spelling of a word-final n suffix: kaf-ı nuni (ڭ) instead of
