@@ -73,7 +73,7 @@ class _LugatAppState extends State<LugatApp> {
 
   Widget _app(ThemeMode mode) {
     return MaterialApp(
-      title: 'Lügat',
+      title: 'Lügât',
       theme: lugatTheme(Brightness.light),
       darkTheme: lugatTheme(Brightness.dark),
       themeMode: mode,

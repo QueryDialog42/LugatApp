@@ -1,0 +1,27 @@
+Lügât is an offline dictionary for finding the spelling and meaning of Ottoman Turkish words. The whole dictionary is stored on your device; no internet connection is needed.
+
+The app's interface and meanings are in Turkish.
+
+Search
+• Type in Latin letters: kalem, kitâb, kitap
+• Type in Ottoman script: قلم
+• Type only the consonants: klm
+• Search inflected words too: kitaplarımızdan, yazdım. Lügât reduces the word to its root, shows the root and derives the Ottoman spelling of the inflected word.
+• Compound verbs (yardım etmek, kabul etmek) are read as a noun plus an auxiliary verb.
+
+Entry page
+• Ottoman spelling, Latin transcription and Turkish meanings where available
+• Tap the Ottoman spelling to see the word large in the Naskh, Ruq'ah, Ta'liq and Thuluth scripts. Long-press a sample to use that script in the entry header.
+• Long-press the Ottoman spelling to copy it to the clipboard.
+• Light and dark theme
+
+Sources
+The dictionary has more than 70,000 headwords. Turkish meanings come from Wiktionary (CC BY-SA license, via kaikki.org). Most headwords come from the index of four public-domain works: Kâmûs-ı Türkî, Kâmûs-ı Osmânî, Kâmûsü'l-A'lâm and Lugat-ı Remzi; for these only the spelling is shown. All sources and licenses are listed on the license page inside the app.
+
+Good to know
+• More than 11,000 entries have Turkish meanings; the others show only the spelling and transcription.
+• Some Turkish meanings were matched automatically from Wiktionary translation tables. The app marks them as not verified.
+• The Ottoman spelling derived for an inflected word is rule-based and may differ from the spelling found in the sources.
+
+Privacy
+Lügât does not connect to the internet, shows no ads, needs no account and collects no personal data. Your settings (theme, script) are stored only on your device.

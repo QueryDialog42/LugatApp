@@ -1,0 +1,25 @@
+Lügât, Osmanlı Türkçesi kelimelerin yazılışını ve anlamını bulmak için hazırlanmış çevrimdışı bir sözlüktür. Bütün sözlük cihazın içindedir; internet bağlantısı gerekmez.
+
+Arama
+• Latin harfleriyle yazın: kalem, kitâb, kitap
+• Osmanlıca harfleriyle yazın: قلم
+• Yalnızca ünsüzleri yazın: klm
+• Çekimli kelimeleri de arayabilirsiniz: kitaplarımızdan, yazdım. Lügât kelimeyi köküne indirir, kökü gösterir ve çekimli kelimenin Osmanlıca yazılışını türetir.
+• Birleşik fiiller (yardım etmek, kabul etmek) isim ve yardımcı fiil olarak okunur.
+
+Madde sayfası
+• Osmanlıca yazılış, Latin harfli okunuş ve varsa Türkçe anlamlar
+• Osmanlıca yazılışa dokununca kelime Nesih, Rık'a, Ta'lik ve Sülüs yazı türleriyle büyük olarak gösterilir. Uzun basarak başlıkta hangi yazı türünün kullanılacağını seçebilirsiniz.
+• Osmanlıca yazılışa uzun basınca yazılış panoya kopyalanır.
+• Açık ve koyu tema
+
+Kaynaklar
+Sözlükte 70.000'den fazla madde başı vardır. Türkçe anlamlar Vikisözlük'ten (Wiktionary, CC BY-SA lisansı, kaikki.org aracılığıyla) alınmıştır. Madde başlarının çoğu kamu malı dört eserin dizininden gelir: Kâmûs-ı Türkî, Kâmûs-ı Osmânî, Kâmûsü'l-A'lâm ve Lugat-ı Remzi. Bu maddelerde yalnızca yazılış gösterilir. Kaynakların ve lisansların tamamı uygulamanın içindeki lisans sayfasında listelenmiştir.
+
+Bilinmesi gerekenler
+• 11.000'den fazla maddede Türkçe anlam vardır; diğer maddelerde yalnızca yazılış ve okunuş bulunur.
+• Türkçe anlamların bir kısmı Vikisözlük çeviri tablolarından otomatik olarak eşlenmiştir. Bu anlamlar uygulamada "doğrulanmadı" notuyla gösterilir.
+• Çekimli kelimeler için türetilen Osmanlıca yazılış kurallara dayanır ve her zaman kaynaklardaki yazılışla aynı olmayabilir.
+
+Gizlilik
+Lügât internete bağlanmaz, reklam içermez, hesap istemez ve hiçbir kişisel veri toplamaz. Ayarlarınız (tema, yazı türü) yalnızca cihazınızda saklanır.

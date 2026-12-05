@@ -2,13 +2,23 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:lugatapp/data/settings.dart';
 import 'package:lugatapp/ui/debug_mode.dart';
 import 'package:lugatapp/ui/licenses_screen.dart';
 import 'package:lugatapp/ui/theme/app_theme.dart';
+import 'package:lugatapp/ui/theme/tokens.dart';
 import 'package:lugatapp/ui/settings_scope.dart';
 
 void main() {
+  PackageInfo.setMockInitialValues(
+    appName: 'Lügât',
+    packageName: 'com.gencoproducts.lugatapp',
+    version: '0.1.0',
+    buildNumber: '1',
+    buildSignature: '',
+  );
+
   testWidgets('the switch below the licenses turns debug mode on and off', (
     t,
   ) async {
@@ -100,5 +110,53 @@ void main() {
     await t.pumpAndSettle();
     expect(settings.themeMode, ThemeMode.light);
     expect(brightness(), Brightness.light);
+  });
+
+  for (final brightness in Brightness.values) {
+    testWidgets(
+      'the application name is drawn like the app bar title ($brightness)',
+      (t) async {
+        await t.pumpWidget(
+          MaterialApp(
+            theme: lugatTheme(brightness),
+            home: const LicensesScreen(),
+          ),
+        );
+        await t.pumpAndSettle();
+        final name = t.widget<Text>(find.text(LicensesScreen.applicationName));
+        final colors = brightness == Brightness.dark
+            ? LugatColors.dark
+            : LugatColors.light;
+        expect(name.style!.color, colors.primary);
+        expect(name.style!.fontWeight, FontWeight.w700);
+      },
+    );
+  }
+
+  testWidgets('the version is shown under the application name', (t) async {
+    await t.pumpWidget(
+      MaterialApp(
+        theme: lugatTheme(Brightness.light),
+        home: const LicensesScreen(),
+      ),
+    );
+    await t.pumpAndSettle();
+    final version = find.text('Sürüm 0.1.0 (1)');
+    expect(version, findsOneWidget);
+    expect(
+      t.getTopLeft(version).dy,
+      greaterThan(t.getTopLeft(find.text(LicensesScreen.applicationName)).dy),
+    );
+  });
+
+  test('the version label omits an empty build number', () {
+    PackageInfo info(String build) => PackageInfo(
+      appName: '',
+      packageName: '',
+      version: '0.1.0',
+      buildNumber: build,
+    );
+    expect(LicensesScreen.versionLabel(info('1')), 'Sürüm 0.1.0 (1)');
+    expect(LicensesScreen.versionLabel(info('')), 'Sürüm 0.1.0');
   });
 }

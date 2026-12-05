@@ -9,7 +9,7 @@
 
 ## Dart / Flutter
 - fvm 4.3.2; `stable` (Dart 3.13.7) is pinned in `packages/lugat_core/.fvmrc`.
-- Always run `fvm dart ...` / `fvm flutter ...`. The system Flutter at `/usr/lib/flutter` is broken (snapshot mismatch). Never run `fvm global`, because it hangs.
+- User rule (restated 2026-12-05): every Flutter/Dart command starts with `fvm`: `fvm flutter ...`, `fvm dart ...`, never bare `flutter`/`dart`, also inside scripts, `systemd-run` wrappers and commands given to the user. The system Flutter at `/usr/lib/flutter` is broken (snapshot mismatch). Never run `fvm global`, because it hangs.
 - `lugatapp/` was created with `flutter create --empty` and has `.fvmrc` (stable). Android minSdk 24.
 - App database dependency: `sqlite3` 3.x only; `sqlite3_flutter_libs` is end-of-life and not used (user decision 2026-12-05). Do not use drift or sqflite. Bundle Noto Naskh Arabic (OFL) as an asset; never use `google_fonts`.
 
