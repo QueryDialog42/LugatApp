@@ -31,9 +31,31 @@ class _SearchScreenState extends State<SearchScreen> {
   String _query = '';
   bool _fieldEmpty = true;
   List<ResultView> _results = const [];
+  final _controller = TextEditingController();
+  final _scroll = ScrollController();
 
   /// Minimum trimmed length for searching while typing, as in the HTML.
   static const int _liveMinLength = 2;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _searchEntry(EntryView entry) {
+    final term = entry.latin ?? entry.arabic;
+    if (term == null) return;
+    _controller.value = TextEditingValue(
+      text: term,
+      selection: TextSelection.collapsed(offset: term.length),
+    );
+    FocusScope.of(context).unfocus();
+    _fieldEmpty = false;
+    _search(term);
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+  }
 
   void _search(String text) {
     final query = text.trim();
@@ -109,7 +131,7 @@ class _SearchScreenState extends State<SearchScreen> {
                 for (final (i, r) in rest.indexed)
                   DebugTag(
                     name: 'ResultTile ${i + 2} · ${r.group.name}',
-                    child: _ResultTile(r),
+                    child: _ResultTile(r, onEntryTap: _searchEntry),
                   ),
               ],
             ),
@@ -128,6 +150,7 @@ class _SearchScreenState extends State<SearchScreen> {
           children: [
             Expanded(
               child: CustomScrollView(
+                controller: _scroll,
                 slivers: [
                   SliverAppBar(
                     floating: true,
@@ -184,6 +207,7 @@ class _SearchScreenState extends State<SearchScreen> {
                     LugatSpacing.gutterSm + LugatSpacing.gutterLg,
                   ),
                   child: LugatSearchBar(
+                    controller: _controller,
                     onChanged: _onChanged,
                     onSubmitted: _search,
                   ),
@@ -199,17 +223,26 @@ class _SearchScreenState extends State<SearchScreen> {
 
 class _ResultTile extends StatelessWidget {
   final ResultView result;
+  final ValueChanged<EntryView> onEntryTap;
 
-  const _ResultTile(this.result);
+  const _ResultTile(this.result, {required this.onEntryTap});
 
   @override
   Widget build(BuildContext context) {
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const Divider(),
         for (final e in result.entries)
-          DebugTag(name: 'Entry #${e.id}', child: _EntryBlock(e)),
+          DebugTag(
+            name: 'Entry #${e.id}',
+            child: InkWell(
+              onTap: e.latin == null && e.arabic == null
+                  ? null
+                  : () => onEntryTap(e),
+              child: _EntryBlock(e),
+            ),
+          ),
       ],
     );
   }

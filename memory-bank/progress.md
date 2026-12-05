@@ -291,6 +291,15 @@
   - Measured: all 252 ڭ entries shape like their ك version. Entries with a char that falls back to Noto Naskh in Rık'a went from 2,954 to 2,719. The rest is mostly U+200C ZWNJ (2,329, not drawn) and ۊ (402).
 - Tests: the dialog tests expect four fonts, and long-pressing Sülüs sets the header font. App 55 pass; lugat_core 231 pass; both analyzers are clean. The integration test is unchanged (`.at(1)` is still Rık'a) and was not re-run.
 
+## Phase 5 step 17: tapping a result tile entry searches it (2026-12-05)
+- User request: tapping an entry in a ResultTile searches it. User decision: the Latin spelling as displayed (`kitâb`), else the Arabic spelling; an entry with neither is not tappable.
+- `search_screen.dart`: `_SearchScreenState` owns the search bar's `TextEditingController` and the `CustomScrollView`'s `ScrollController`. `_searchEntry` puts the term in the field (cursor at the end), closes the keyboard, searches, and jumps to the top. Each entry block is wrapped in a plain `InkWell`; the `Kaynaklar` tile inside keeps its own tap.
+- Tests: two new widget tests (Latin, Arabic fallback, no-spelling entry, `Kaynaklar` does not search).
+- Real-font test fix (user request): after the Flutter 3.50.2 update (uncommitted `pubspec.lock`), 6 tests in `entry_header_test` and `ottoman_scripts_dialog_test` failed with "An animation is still running even after the widget tree was disposed". Cause: `FontLoader.load` makes the engine send a system-fonts message, whose handler schedules a relayout frame callback after the test's last pump. `test/support/fonts.dart` `loadAppFonts` now loads once per isolate (memoized) and is called from `setUpAll` in the three test files that use it. Checked: with fonts not loaded, the baseline test fails, so the real fonts are in use.
+- App 57 pass; `flutter analyze` reports only 22 `deprecated_member_use` infos (`material.dart` → `material_ui`, new in Flutter 3.50). lugat_core 231 pass, analyzer clean.
+- Android build fix (user report, 2026-12-05): Flutter 3.50.2 refused AGP 9.1.0 (minimum 9.1.1) and warned about Gradle 9.3.1 (minimum 9.5.0 soon). `android/settings.gradle.kts` now uses AGP 9.3.1 and Kotlin 2.4.20, and the wrapper uses Gradle 9.5.0, the versions of the SDK's own template (`flutter_tools/lib/src/android/gradle_utils.dart`). `flutter build apk --debug` succeeds under the 3 GB cap (166 s).
+- Waiting for the user's phone test.
+
 ## Left to build
 - Phase 5: MatchCard ("öneriler" cards for the other results), overall layout polish, then the license/sources screen design. The hamburger drawer is no longer needed for the theme (the Dark mode switch replaced it); ask the user whether a drawer is still wanted.
 - Remove or hide the Debug mode switch before release.

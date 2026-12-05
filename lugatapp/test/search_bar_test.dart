@@ -7,6 +7,8 @@ import 'package:lugatapp/ui/theme/tokens.dart';
 import 'support/fonts.dart';
 
 void main() {
+  setUpAll(loadAppFonts);
+
   late List<String> changed;
   late List<String> submitted;
 
@@ -62,7 +64,6 @@ void main() {
   });
 
   testWidgets('is 60 px tall like the HTML form, with real fonts', (t) async {
-    await loadAppFonts();
     await pumpBar(t, Brightness.dark);
     expect(t.getSize(find.byType(LugatSearchBar)).height, 60);
     for (final text in ['klm', 'قلمدن', 'kalem قلم']) {

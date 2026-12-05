@@ -85,6 +85,34 @@ class _FontDictionary implements Dictionary {
   ];
 }
 
+class _TapDictionary implements Dictionary {
+  final queries = <String>[];
+
+  static EntryView _entry(int id, String? arabic, String? latin) => EntryView(
+    id: id,
+    arabic: arabic,
+    arabicVocalized: const [],
+    latin: latin,
+    pos: 'noun',
+    etymology: const [],
+    senses: const [],
+    sources: const [SourceView('src', 'CC BY-SA')],
+  );
+
+  @override
+  List<ResultView> search(String query) {
+    queries.add(query);
+    return [
+      ResultView(MatchGroup.exactSpelling, [_entry(1, null, query)]),
+      ResultView(MatchGroup.skeletonCompatible, [
+        _entry(2, 'علم', 'ilim'),
+        _entry(3, 'قلم', null),
+        _entry(4, null, null),
+      ]),
+    ];
+  }
+}
+
 class _ScrollDictionary implements Dictionary {
   @override
   List<ResultView> search(String query) => [
@@ -438,5 +466,73 @@ void main() {
     await t.pump();
     final field = t.widget<TextField>(find.byType(TextField));
     expect(field.textDirection, TextDirection.rtl);
+  });
+
+  testWidgets('tapping a result tile entry searches its spelling', (t) async {
+    final dict = _TapDictionary();
+    await t.pumpWidget(
+      MaterialApp(
+        theme: lugatTheme(Brightness.dark),
+        home: SearchScreen(dictionary: dict),
+      ),
+    );
+    await t.enterText(find.byType(TextField), 'kalem');
+    await t.pump();
+    expect(dict.queries.last, 'kalem');
+
+    await t.tap(find.text('ilim'));
+    await t.pump();
+    expect(dict.queries.last, 'ilim');
+    final field = t.widget<TextField>(find.byType(TextField));
+    expect(field.controller!.text, 'ilim');
+    expect(field.focusNode!.hasFocus, isFalse);
+    expect(
+      find.descendant(
+        of: find.byType(EntryHeader),
+        matching: find.text('ilim'),
+      ),
+      findsOneWidget,
+    );
+
+    await t.tap(find.text('قلم'));
+    await t.pump();
+    expect(dict.queries.last, 'قلم');
+    expect(t.widget<TextField>(find.byType(TextField)).controller!.text, 'قلم');
+
+    final count = dict.queries.length;
+    final empty = find.byWidgetPredicate(
+      (w) => w is DebugTag && w.name == 'Entry #4',
+    );
+    await t.tap(
+      find.descendant(of: empty, matching: find.text('— (çevrilemedi)')),
+      warnIfMissed: false,
+    );
+    await t.pump();
+    expect(dict.queries.length, count);
+  });
+
+  testWidgets('tapping sources inside a tappable entry does not search', (
+    t,
+  ) async {
+    final dict = _TapDictionary();
+    await t.pumpWidget(
+      MaterialApp(
+        theme: lugatTheme(Brightness.dark),
+        home: SearchScreen(dictionary: dict),
+      ),
+    );
+    await t.enterText(find.byType(TextField), 'kalem');
+    await t.pump();
+    final count = dict.queries.length;
+    final entry = find.byWidgetPredicate(
+      (w) => w is DebugTag && w.name == 'Entry #2',
+    );
+    await t.tap(find.descendant(of: entry, matching: find.text('Kaynaklar')));
+    await t.pumpAndSettle();
+    expect(dict.queries.length, count);
+    expect(
+      find.descendant(of: entry, matching: find.text('src · CC BY-SA')),
+      findsOneWidget,
+    );
   });
 }

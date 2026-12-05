@@ -172,8 +172,9 @@ void main() {
   });
 
   group('EntryHeader layout with real fonts', () {
+    setUpAll(loadAppFonts);
+
     Future<void> pump(WidgetTester t, EntryHeaderData d, double width) async {
-      await loadAppFonts();
       await t.pumpWidget(
         MaterialApp(
           theme: lugatTheme(Brightness.dark),

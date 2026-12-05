@@ -30,6 +30,8 @@ Widget _header(String? ottoman) => MaterialApp(
 );
 
 void main() {
+  setUpAll(loadAppFonts);
+
   testWidgets('tapping the Ottoman spelling shows it in four scripts', (
     t,
   ) async {
@@ -180,7 +182,6 @@ void main() {
   });
 
   testWidgets('a wide spelling shrinks instead of wrapping', (t) async {
-    await loadAppFonts();
     t.view.physicalSize = const Size(360, 640);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
@@ -225,7 +226,6 @@ void main() {
   });
 
   testWidgets('long spellings fit a phone screen in every script', (t) async {
-    await loadAppFonts();
     t.view.physicalSize = const Size(360, 640);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
