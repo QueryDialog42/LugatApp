@@ -35,6 +35,29 @@ void main() {
     );
   });
 
+  test('the -dık participle is written with د, never ت', () {
+    expect(ottomanSuffix('part-dik', 'tık'), 'دک');
+    expect(ottomanSuffix('part-dik', 'tik'), 'دک');
+    final form = ottomanInflectedForm(
+      'یابمق',
+      _c('yapmak', [
+        'tık',
+        'lar',
+        'ınız',
+        'dan',
+      ], [
+        'verb-infinitive',
+        'part-dik',
+        'plural',
+        'poss2pl',
+        'abl',
+      ]),
+    );
+    expect(form, startsWith('یابد'));
+    expect(form, isNot(contains('ت')));
+    expect(form, endsWith('دن'));
+  });
+
   test('an unmapped suffix yields no form', () {
     expect(
       ottomanInflectedForm('کتاب', _c('kitab', ['ıcak'], ['conv-icek'])),

@@ -216,6 +216,23 @@
 - Verified: `haberleşemiyorlarmış` → `haber` / `خبرلشهمیورلرمش`; `haberleşemezlerse` → `haber` / `خبرلشهمزلرسه`; common queries stay at 1–3 ms, the long ones 7–50 ms.
 - Tests: `lugat_core` 217 pass, `lugatapp` 45 pass, both analyzers clean.
 
+## Phase 5 step 13: long press copies the Ottoman spelling (2026-12-05)
+- `EntryHeader`'s Ottoman spelling now copies itself to the clipboard on long press and shows `EntryHeader.copiedMessage` ("Osmanlıca yazım kopyalandı"); tap still opens the scripts dialog.
+- New `lib/ui/components/app_toast.dart`: `AppToast.show(context, message)` inserts a root-overlay toast with `LugatMotion.stateChange` fade/slide, stays `visibleFor` 2 s, dismisses on tap, and replaces any visible toast. Background is `LugatColors.accent`; the text color is white or black by `estimateBrightnessForColor(accent)` because `dark.onPrimary` is dark brown and would not contrast with the accent.
+- Semantics: `onLongPressHint` is `EntryHeader.copyHint`; the toast is a live region.
+- Tests: `test/app_toast_test.dart` covers the clipboard call, the accent background, the timeout and tap dismissal. `lugatapp` 47 pass, `lugat_core` 217 pass, both analyzers clean.
+
+## Phase 5 step 14: wide dialog samples shrink instead of wrapping (2026-12-05)
+- `OttomanScriptsDialog` samples are now a single-line `Text` (`maxLines: 1`, `softWrap: false`) inside `FittedBox(fit: BoxFit.scaleDown)`, so a spelling wider than the dialog gets a smaller font instead of a second line. The style keeps `sampleSize` 56; only the painted scale changes, and short words are not enlarged.
+- Test `a wide spelling shrinks instead of wrapping` checks one line, the width fitting the dialog content and the painted width being smaller than the unscaled paragraph width. `lugatapp` 48 pass, analyzer clean.
+
+## Phase 5 step 15: the -dık participle is written with د (2026-12-05)
+- User report: `yaptıklarınızdan` showed the participle `tık` as `تک`; it must be `دک` (t = d).
+- Cause: `part-dik` listed `تک`/`تق` (and `تیغ`) next to the `د` variants, and `ottomanSuffix` scores only consonants, so `tık` matched `تک` exactly and won.
+- Fix: the `ت` variants are gone from `arabicSuffixes`; `part-dik` now has `دک`, `دق`, `دیک`, `دیق` and `دیغ`, `دغ`. Ottoman writes this participle with د even after a voiceless consonant. Arabic-script input written with `ت` no longer strips as `part-dik`.
+- `yaptıklarınızdan` now spells `یابدکلرکزدن`. Still open in the same word: `ک` should be `ق` (back vowel) and `کز` should be `ڭز`; the scorer ignores vowels and the final-n rule only applies to the last suffix.
+- Test `the -dık participle is written with د, never ت` in `ottoman_form_test.dart`. `lugat_core` 218 pass, `lugatapp` 48 pass, both analyzers clean.
+
 ## Left to build
 - Phase 5: MatchCard ("öneriler" cards for the other results), overall layout polish, then the license/sources screen design. The hamburger drawer is no longer needed for the theme (the Dark mode switch replaced it); ask the user whether a drawer is still wanted.
 - Remove or hide the Debug mode switch before release.

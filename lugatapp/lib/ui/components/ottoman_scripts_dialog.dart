@@ -148,17 +148,22 @@ class OttomanScriptsDialog extends StatelessWidget {
                             style: labelStyle,
                           ),
                           const SizedBox(height: LugatSpacing.gutterSm),
-                          Text(
-                            text,
-                            textAlign: TextAlign.center,
-                            textDirection: TextDirection.rtl,
-                            style: TextStyle(
-                              inherit: false,
-                              fontFamily: s.fontFamily,
-                              fontFamilyFallback: const [LugatFonts.ottoman],
-                              fontSize: sampleSize,
-                              color: c.primary,
-                              textBaseline: TextBaseline.alphabetic,
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              text,
+                              maxLines: 1,
+                              softWrap: false,
+                              textAlign: TextAlign.center,
+                              textDirection: TextDirection.rtl,
+                              style: TextStyle(
+                                inherit: false,
+                                fontFamily: s.fontFamily,
+                                fontFamilyFallback: const [LugatFonts.ottoman],
+                                fontSize: sampleSize,
+                                color: c.primary,
+                                textBaseline: TextBaseline.alphabetic,
+                              ),
                             ),
                           ),
                         ],

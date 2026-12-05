@@ -1,7 +1,7 @@
 # Active Context (2026-12-05)
 
 ## Current focus
-Phase 5: translating the user's HTML design ("Top-Anchored with Recent") into Flutter. The user tests every change on their phone (SM-N950F, Android 9) and asks for changes. Done so far: tokens/theme, search bar, EntryHeader, search rule "written like the query", the step-4 changes (prompt, app bar, debug mode, dark mode, splash, back button, Ottoman scripts dialog with font choice), and steps 5–12: the derived Ottoman spelling of an inflected query, shown in the header while the ResultTile keeps the root. Details are in progress.md.
+Phase 5: translating the user's HTML design ("Top-Anchored with Recent") into Flutter. The user tests every change on their phone (SM-N950F, Android 9) and asks for changes. Done so far: tokens/theme, search bar, EntryHeader, search rule "written like the query", the step-4 changes (prompt, app bar, debug mode, dark mode, splash, back button, Ottoman scripts dialog with font choice), steps 5–12: the derived Ottoman spelling of an inflected query, shown in the header while the ResultTile keeps the root, and step 13: long press copies the Ottoman spelling with an accent-colored AppToast, and step 14: wide dialog samples shrink instead of wrapping, and step 15: the -dık participle is written with د. Details are in progress.md.
 
 ## Derived Ottoman spelling (steps 5–12, 2026-12-05)
 - `lib/src/ottoman_form.dart`: `ottomanSuffix(rule, latinSurface, beforeProg:)` picks the written variant of `arabicSuffixes` whose consonants best match the Latin surface; `ottomanInflectedForm(rootArabic, candidate)` writes the root first, then every suffix.

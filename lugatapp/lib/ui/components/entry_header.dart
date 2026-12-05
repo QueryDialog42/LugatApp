@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 
 import '../../data/dictionary.dart';
 import '../debug_mode.dart';
 import '../labels.dart';
 import '../theme/tokens.dart';
+import 'app_toast.dart';
 import 'ottoman_scripts_dialog.dart';
 import 'ottoman_text_style.dart';
 
@@ -142,6 +144,12 @@ class EntryHeader extends StatelessWidget {
   /// Accessible hint of the tappable Ottoman spelling.
   static const String showScriptsHint = 'Farklı yazı türlerinde göster';
 
+  /// Accessible hint of the long-pressable Ottoman spelling.
+  static const String copyHint = 'Osmanlıca yazımı kopyala';
+
+  /// Toast shown after the Ottoman spelling is copied.
+  static const String copiedMessage = 'Osmanlıca yazım kopyalandı';
+
   @override
   Widget build(BuildContext context) {
     final c = LugatColors.of(context);
@@ -238,11 +246,18 @@ class _HeadwordRow extends StatelessWidget {
               : Semantics(
                   button: true,
                   onTapHint: EntryHeader.showScriptsHint,
+                  onLongPressHint: EntryHeader.copyHint,
                   child: MouseRegion(
                     cursor: SystemMouseCursors.click,
                     child: GestureDetector(
                       behavior: HitTestBehavior.opaque,
                       onTap: () => showOttomanScriptsDialog(context, ottoman),
+                      onLongPress: () async {
+                        await Clipboard.setData(ClipboardData(text: ottoman));
+                        if (context.mounted) {
+                          AppToast.show(context, EntryHeader.copiedMessage);
+                        }
+                      },
                       child: spelling,
                     ),
                   ),

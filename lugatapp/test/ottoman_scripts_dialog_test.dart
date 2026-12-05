@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lugatapp/data/settings.dart';
 import 'package:lugatapp/ui/components/entry_header.dart';
@@ -164,6 +165,51 @@ void main() {
     await t.tap(find.text(missing));
     await t.pumpAndSettle();
     expect(find.byType(OttomanScriptsDialog), findsNothing);
+  });
+
+  testWidgets('a wide spelling shrinks instead of wrapping', (t) async {
+    await loadAppFonts();
+    t.view.physicalSize = const Size(360, 640);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    const word = 'مستنطقلشمهمیورلرمش';
+    await t.pumpWidget(
+      MaterialApp(
+        theme: lugatTheme(Brightness.light),
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showOttomanScriptsDialog(context, word),
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await t.tap(find.text('open'));
+    await t.pumpAndSettle();
+
+    final dialog = t.getRect(find.byType(OttomanScriptsDialog));
+    final content = dialog.width - 2 * LugatSpacing.gutterLg;
+    final samples = find.descendant(
+      of: find.byType(OttomanScriptsDialog),
+      matching: find.text(word),
+    );
+    expect(samples, findsNWidgets(3));
+    for (final e in samples.evaluate()) {
+      final text = e.widget as Text;
+      expect(text.maxLines, 1);
+      expect(text.softWrap, isFalse);
+      expect(text.style!.fontSize, OttomanScriptsDialog.sampleSize);
+      final rect = t.getRect(find.byWidget(text));
+      final unscaled = t
+          .renderObject<RenderParagraph>(find.byWidget(text))
+          .size
+          .width;
+      expect(rect.width, lessThanOrEqualTo(content + 0.01));
+      expect(rect.width, lessThan(unscaled));
+      expect(rect.height, lessThan(2 * OttomanScriptsDialog.sampleSize));
+    }
   });
 
   testWidgets('long spellings fit a phone screen in every script', (t) async {
