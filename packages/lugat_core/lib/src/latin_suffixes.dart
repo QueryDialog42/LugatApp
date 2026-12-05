@@ -1,5 +1,31 @@
-/// Nominal suffix slots, outermost first.
-enum LatinSlot { copula, caseMarker, possessive, plural, derivational }
+/// Suffix slots, outermost first.
+enum LatinSlot {
+  person,
+  copTense,
+  caseMarker,
+  possessive,
+  plural,
+  ki,
+  derivational,
+  nominalizer,
+  tense,
+  negation,
+}
+
+/// Personal ending type.
+enum LatinPerson {
+  /// Not a personal ending.
+  none,
+
+  /// Short set (-m, -n, -k, -nIz) that must follow past or conditional.
+  short,
+
+  /// Long set (-(y)Im, -sIn, -(y)Iz, -sInIz) that must not follow them.
+  long,
+
+  /// Third-person plural -lAr that must follow a tense or copula.
+  verbBase,
+}
 
 /// A Latin suffix template.
 ///
@@ -16,15 +42,35 @@ class LatinSuffix {
   /// Template string.
   final String template;
 
-  /// Whether this is the pronominal-n case variant that must follow a
-  /// third-person possessive.
+  /// Pronominal-n case variant that must follow a third-person possessive.
   final bool needsPoss3;
 
-  /// Whether this is a third-person possessive.
+  /// Third-person possessive, or -ki, which licenses pronominal n.
   final bool poss3;
 
-  /// Whether this surface only occurs before a vowel-initial suffix.
+  /// Surface only occurs before a vowel-initial suffix.
   final bool vowelFollows;
+
+  /// Past or conditional, which take the short personal endings.
+  final bool shortBase;
+
+  /// Personal ending type.
+  final LatinPerson person;
+
+  /// Narrowed negation that only occurs before the progressive.
+  final bool beforeProg;
+
+  /// Tense that already contains negation.
+  final bool negIncluded;
+
+  /// Persian or Arabic morphology, ranked after Turkish analyses.
+  final bool foreign;
+
+  /// Strings appended to the stem to restore the singular root.
+  final List<String> restore;
+
+  /// Only stripped at a hyphen in the input.
+  final bool hyphenOnly;
 
   /// Creates a suffix template.
   const LatinSuffix(
@@ -34,20 +80,32 @@ class LatinSuffix {
     this.needsPoss3 = false,
     this.poss3 = false,
     this.vowelFollows = false,
+    this.shortBase = false,
+    this.person = LatinPerson.none,
+    this.beforeProg = false,
+    this.negIncluded = false,
+    this.foreign = false,
+    this.restore = const [],
+    this.hyphenOnly = false,
   });
 }
 
-/// Nominal suffix table.
-const List<LatinSuffix> latinNominalSuffixes = [
-  LatinSuffix('cop3', LatinSlot.copula, 'DIr'),
-  LatinSuffix('cop1sg', LatinSlot.copula, '(y)Im'),
-  LatinSuffix('cop2sg', LatinSlot.copula, 'sIn'),
-  LatinSuffix('cop1pl', LatinSlot.copula, '(y)Iz'),
-  LatinSuffix('cop2pl', LatinSlot.copula, 'sInIz'),
-  LatinSuffix('cop-past', LatinSlot.copula, '(y)DI'),
-  LatinSuffix('cop-evid', LatinSlot.copula, '(y)mIş'),
-  LatinSuffix('cop-cond', LatinSlot.copula, '(y)sA'),
-  LatinSuffix('cop-ken', LatinSlot.copula, '(y)ken'),
+/// Suffix table.
+const List<LatinSuffix> latinSuffixes = [
+  LatinSuffix('pers1sg', LatinSlot.person, '(y)Im', person: LatinPerson.long),
+  LatinSuffix('pers2sg', LatinSlot.person, 'sIn', person: LatinPerson.long),
+  LatinSuffix('pers1pl', LatinSlot.person, '(y)Iz', person: LatinPerson.long),
+  LatinSuffix('pers2pl', LatinSlot.person, 'sInIz', person: LatinPerson.long),
+  LatinSuffix('pers1sg', LatinSlot.person, 'm', person: LatinPerson.short),
+  LatinSuffix('pers2sg', LatinSlot.person, 'n', person: LatinPerson.short),
+  LatinSuffix('pers1pl', LatinSlot.person, 'k', person: LatinPerson.short),
+  LatinSuffix('pers2pl', LatinSlot.person, 'nIz', person: LatinPerson.short),
+  LatinSuffix('pers3pl', LatinSlot.person, 'lAr', person: LatinPerson.verbBase),
+  LatinSuffix('cop3', LatinSlot.copTense, 'DIr'),
+  LatinSuffix('cop-past', LatinSlot.copTense, '(y)DI', shortBase: true),
+  LatinSuffix('cop-evid', LatinSlot.copTense, '(y)mIş'),
+  LatinSuffix('cop-cond', LatinSlot.copTense, '(y)sA', shortBase: true),
+  LatinSuffix('cop-ken', LatinSlot.copTense, '(y)ken'),
   LatinSuffix('abl', LatinSlot.caseMarker, 'DAn'),
   LatinSuffix('abl', LatinSlot.caseMarker, 'nDAn', needsPoss3: true),
   LatinSuffix('loc', LatinSlot.caseMarker, 'DA'),
@@ -60,6 +118,8 @@ const List<LatinSuffix> latinNominalSuffixes = [
   LatinSuffix('ins', LatinSlot.caseMarker, '(y)lA'),
   LatinSuffix('eq', LatinSlot.caseMarker, 'CA'),
   LatinSuffix('eq', LatinSlot.caseMarker, 'nCA', needsPoss3: true),
+  LatinSuffix('izafet', LatinSlot.caseMarker, '(y)I',
+      foreign: true, hyphenOnly: true),
   LatinSuffix('poss1sg', LatinSlot.possessive, '(I)m'),
   LatinSuffix('poss2sg', LatinSlot.possessive, '(I)n'),
   LatinSuffix('poss3sg', LatinSlot.possessive, '(s)I', poss3: true),
@@ -67,9 +127,49 @@ const List<LatinSuffix> latinNominalSuffixes = [
   LatinSuffix('poss2pl', LatinSlot.possessive, '(I)nIz'),
   LatinSuffix('poss3pl', LatinSlot.possessive, 'lArI', poss3: true),
   LatinSuffix('plural', LatinSlot.plural, 'lAr'),
+  LatinSuffix('persian-plural-an', LatinSlot.plural, '(y)an', foreign: true),
+  LatinSuffix('persian-plural-gan', LatinSlot.plural, 'gan', foreign: true),
+  LatinSuffix('arabic-plural-at', LatinSlot.plural, 'at',
+      foreign: true, restore: ['e', 'et']),
+  LatinSuffix('arabic-plural-un', LatinSlot.plural, 'un', foreign: true),
+  LatinSuffix('arabic-plural-in', LatinSlot.plural, 'in', foreign: true),
+  LatinSuffix('rel-ki', LatinSlot.ki, 'ki', poss3: true),
   LatinSuffix('der-li', LatinSlot.derivational, 'lI'),
   LatinSuffix('der-siz', LatinSlot.derivational, 'sIz'),
   LatinSuffix('der-lik', LatinSlot.derivational, 'lIk'),
   LatinSuffix('der-lik', LatinSlot.derivational, 'lIğ', vowelFollows: true),
   LatinSuffix('der-ci', LatinSlot.derivational, 'CI'),
+  LatinSuffix('part-an', LatinSlot.nominalizer, '(y)An'),
+  LatinSuffix('part-dik', LatinSlot.nominalizer, 'DIk'),
+  LatinSuffix('part-dik', LatinSlot.nominalizer, 'DIğ', vowelFollows: true),
+  LatinSuffix('part-acak', LatinSlot.nominalizer, '(y)AcAk'),
+  LatinSuffix('part-acak', LatinSlot.nominalizer, '(y)AcAğ',
+      vowelFollows: true),
+  LatinSuffix('part-mis', LatinSlot.nominalizer, 'mIş'),
+  LatinSuffix('vn-ma', LatinSlot.nominalizer, 'mA'),
+  LatinSuffix('vn-is', LatinSlot.nominalizer, '(y)Iş'),
+  LatinSuffix('inf', LatinSlot.nominalizer, 'mAk'),
+  LatinSuffix('inf', LatinSlot.nominalizer, 'mAğ', vowelFollows: true),
+  LatinSuffix('conv-ip', LatinSlot.nominalizer, '(y)Ip'),
+  LatinSuffix('conv-ince', LatinSlot.nominalizer, '(y)IncA'),
+  LatinSuffix('conv-arak', LatinSlot.nominalizer, '(y)ArAk'),
+  LatinSuffix('prog', LatinSlot.tense, '(I)yor'),
+  LatinSuffix('past', LatinSlot.tense, 'DI', shortBase: true),
+  LatinSuffix('evid', LatinSlot.tense, 'mIş'),
+  LatinSuffix('fut', LatinSlot.tense, '(y)AcAk'),
+  LatinSuffix('fut', LatinSlot.tense, '(y)AcAğ', vowelFollows: true),
+  LatinSuffix('aor', LatinSlot.tense, '(A)r'),
+  LatinSuffix('aor', LatinSlot.tense, '(I)r'),
+  LatinSuffix('neg-aor', LatinSlot.tense, 'mAz', negIncluded: true),
+  LatinSuffix('cond', LatinSlot.tense, 'sA', shortBase: true),
+  LatinSuffix('necess', LatinSlot.tense, 'mAlI'),
+  LatinSuffix('opt', LatinSlot.tense, '(y)A'),
+  LatinSuffix('neg', LatinSlot.negation, 'mA'),
+  LatinSuffix('neg', LatinSlot.negation, 'mI', beforeProg: true),
 ];
+
+/// Rule ids of Persian and Arabic morphology.
+final Set<String> latinForeignRules = {
+  for (final s in latinSuffixes)
+    if (s.foreign) s.rule,
+};

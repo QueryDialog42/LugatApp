@@ -260,4 +260,169 @@ void main() {
       expect(c.apostrophe, isFalse);
     });
   });
+
+  group('verbs', () {
+    final verbs = _stripper({
+      'yazmak',
+      'gitmek',
+      'anlamak',
+      'beklemek',
+      'okumak',
+      'söylemek',
+    });
+
+    StripCandidate first(String word) => verbs.analyze(word).first;
+
+    test('yazıyor -> yazmak', () {
+      final c = first('yazıyor');
+      expect(c.root, 'yazmak');
+      expect(c.suffixes, ['ıyor']);
+      expect(c.rules, ['verb-infinitive', 'prog']);
+    });
+
+    test('yazmıyor -> yazmak with narrowed negation', () {
+      final c = first('yazmıyor');
+      expect(c.suffixes, ['mı', 'yor']);
+      expect(c.rules, ['verb-infinitive', 'neg', 'prog']);
+    });
+
+    test('yazdım -> yazmak with short person', () {
+      final c = first('yazdım');
+      expect(c.suffixes, ['dı', 'm']);
+      expect(c.rules, ['verb-infinitive', 'past', 'pers1sg']);
+    });
+
+    test('yazmayacaktım -> yazmak', () {
+      final c = first('yazmayacaktım');
+      expect(c.root, 'yazmak');
+      expect(c.suffixes, ['ma', 'yacak', 'tı', 'm']);
+    });
+
+    test('yazmışız and yazacağım -> yazmak', () {
+      expect(first('yazmışız').root, 'yazmak');
+      expect(first('yazacağım').root, 'yazmak');
+    });
+
+    test('short person ending requires past or conditional', () {
+      expect(verbs.analyze('yazmışk'), isEmpty);
+    });
+
+    test('gidiyor -> gitmek via softening reversal', () {
+      final c = first('gidiyor');
+      expect(c.root, 'gitmek');
+      expect(c.rules, ['softening-reversal', 'verb-infinitive', 'prog']);
+    });
+
+    test('anlıyor, bekliyor, söylüyor -> progressive narrowing', () {
+      final c = first('anlıyor');
+      expect(c.root, 'anlamak');
+      expect(c.rules.first, 'progressive-narrowing');
+      expect(first('bekliyor').root, 'beklemek');
+      expect(first('söylüyor').root, 'söylemek');
+    });
+
+    test('okur and yazmaz -> aorist', () {
+      expect(first('okur').root, 'okumak');
+      final c = first('yazmaz');
+      expect(c.root, 'yazmak');
+      expect(c.rules, ['verb-infinitive', 'neg-aor']);
+    });
+
+    test('participles and verbal nouns take nominal suffixes', () {
+      final c = first('yazdığım');
+      expect(c.root, 'yazmak');
+      expect(c.suffixes, ['dığ', 'ım']);
+      expect(first('yazmaktan').suffixes, ['tan']);
+      expect(_stripper({'yaz'}).analyze('yazmaktan'), isEmpty);
+      expect(_stripper({'yazmak'}).analyze('yazmağa').single.suffixes, ['a']);
+    });
+
+    test('infinitive headword itself returns empty list', () {
+      expect(verbs.analyze('yazmak'), isEmpty);
+    });
+
+    test('tense suffixes do not follow nominal suffixes', () {
+      expect(verbs.analyze('yazlardı'), isEmpty);
+      expect(verbs.analyze('yazlarıyor').where((c) => c.root == 'yazmak'),
+          isEmpty);
+    });
+  });
+
+  group('copula persons and -ki', () {
+    test('kalemdeydim -> kalem', () {
+      final c = stripper.analyze('kalemdeydim').single;
+      expect(c.root, 'kalem');
+      expect(c.suffixes, ['de', 'ydi', 'm']);
+      expect(c.rules, ['loc', 'cop-past', 'buffer-y', 'pers1sg']);
+    });
+
+    test('kalemdeki and kalemdekiler -> kalem', () {
+      final c = stripper.analyze('kalemdeki').single;
+      expect(c.suffixes, ['de', 'ki']);
+      expect(c.rules, ['loc', 'rel-ki']);
+      expect(stripper.analyze('kalemdekiler').single.suffixes,
+          ['de', 'ki', 'ler']);
+    });
+
+    test('evdekini -> ev with pronominal n after -ki', () {
+      final c = stripper.analyze('evdekini').single;
+      expect(c.root, 'ev');
+      expect(c.suffixes, ['de', 'ki', 'ni']);
+    });
+
+    test('-ki requires a locative or genitive', () {
+      expect(stripper.analyze('kalemki'), isEmpty);
+    });
+  });
+
+  group('Persian and Arabic morphology', () {
+    test('şairan -> şair via Persian plural', () {
+      final c = _stripper({'şair'}).analyze('şâirân').single;
+      expect(c.root, 'şair');
+      expect(c.rules, ['persian-plural-an']);
+    });
+
+    test('bendegân -> bende', () {
+      expect(_stripper({'bende'}).analyze('bendegân').single.root, 'bende');
+    });
+
+    test('kelimât -> kelime via singular restoration', () {
+      final c = _stripper({'kelime'}).analyze('kelimât').single;
+      expect(c.root, 'kelime');
+      expect(c.rules, ['singular-restore', 'arabic-plural-at']);
+    });
+
+    test('harekât -> hareket and hayvanat -> hayvan', () {
+      expect(_stripper({'hareket'}).analyze('harekât').single.root, 'hareket');
+      expect(_stripper({'hayvan'}).analyze('hayvanat').single.root, 'hayvan');
+    });
+
+    test('Arabic plurals take Turkish suffixes', () {
+      final c = _stripper({'tahkik'}).analyze('tahkikatı').single;
+      expect(c.suffixes, ['at', 'ı']);
+    });
+
+    test('müminîn -> mümin, Turkish analysis wins on the same root', () {
+      final c = _stripper({'mümin'}).analyze('mü\'minîn').single;
+      expect(c.root, 'mümin');
+    });
+
+    test('foreign analyses rank after Turkish ones', () {
+      final result = _stripper({'kelim', 'kelimat'}).analyze('kelimatın');
+      expect(result.map((c) => c.root), ['kelimat', 'kelim']);
+    });
+
+    test('izafet is stripped only at a hyphen', () {
+      final c = _stripper({'kelam'}).analyze('kelâm-ı').single;
+      expect(c.root, 'kelam');
+      expect(c.rules, ['izafet']);
+      expect(c.apostrophe, isFalse);
+      expect(_stripper({'dünya'}).analyze('dünyâ-yı').single.rules,
+          ['izafet', 'buffer-y']);
+    });
+
+    test('Turkish suffixes are not stripped at a hyphen', () {
+      expect(_stripper({'kelam'}).analyze('kelâm-dan'), isEmpty);
+    });
+  });
 }
