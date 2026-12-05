@@ -48,7 +48,8 @@ class SearchScreen extends StatefulWidget {
   /// How long each of [prompts] stays before the next one.
   static const Duration promptInterval = Duration(seconds: 5);
 
-  /// Length of the cross-fade between two [prompts].
+  /// Length of each fade between two [prompts]: the old one fades out
+  /// first, then the next one fades in.
   static const Duration promptFade = Duration(milliseconds: 500);
 
   /// Shown in place of the page when the dictionary fails to open.
@@ -320,7 +321,9 @@ class _RotatingPromptState extends State<_RotatingPrompt> {
   @override
   Widget build(BuildContext context) {
     return AnimatedSwitcher(
-      duration: SearchScreen.promptFade,
+      duration: SearchScreen.promptFade * 2,
+      switchInCurve: const Interval(0.5, 1),
+      switchOutCurve: const Interval(0.5, 1),
       layoutBuilder: (current, previous) =>
           Stack(alignment: Alignment.center, children: [...previous, ?current]),
       child: Text(

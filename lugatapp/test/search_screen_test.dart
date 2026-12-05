@@ -319,17 +319,22 @@ void main() {
     );
     const prompts = SearchScreen.prompts;
     expect(prompts.first, SearchScreen.prompt);
-    for (var i = 1; i <= prompts.length; i++) {
-      await t.pump(SearchScreen.promptInterval);
+    final start = t.binding.clock.now();
+    Future<void> nextPrompt(int i) async {
+      final tick = start.add(SearchScreen.promptInterval * i);
+      await t.pump(tick.difference(t.binding.clock.now()));
       await t.pumpAndSettle();
+    }
+
+    for (var i = 1; i <= prompts.length; i++) {
+      await nextPrompt(i);
       final shown = prompts[i % prompts.length];
       final gone = prompts[i - 1];
       expect(find.text(shown), findsOneWidget);
       expect(find.text(gone), findsNothing);
     }
 
-    await t.pump(SearchScreen.promptInterval);
-    await t.pumpAndSettle();
+    await nextPrompt(prompts.length + 1);
     expect(find.text(prompts[1]), findsOneWidget);
     await t.enterText(find.byType(TextField), 'klm');
     await t.pump();
@@ -337,6 +342,46 @@ void main() {
     await t.enterText(find.byType(TextField), '');
     await t.pump();
     expect(find.text(SearchScreen.prompt), findsOneWidget);
+  });
+
+  testWidgets('the old prompt fades out before the next one fades in', (
+    t,
+  ) async {
+    final dict = _FakeDictionary();
+    await t.pumpWidget(
+      MaterialApp(
+        theme: lugatTheme(Brightness.dark),
+        home: SearchScreen(dictionary: dict),
+      ),
+    );
+    const prompts = SearchScreen.prompts;
+    double opacity(String text) => t
+        .widget<FadeTransition>(
+          find
+              .ancestor(
+                of: find.text(text),
+                matching: find.byType(FadeTransition),
+              )
+              .first,
+        )
+        .opacity
+        .value;
+
+    await t.pump(SearchScreen.promptInterval);
+    await t.pump(SearchScreen.promptFade ~/ 2);
+    expect(opacity(prompts[0]), greaterThan(0));
+    expect(opacity(prompts[1]), 0);
+
+    await t.pump(SearchScreen.promptFade);
+    expect(
+      find.text(prompts[0]).evaluate().isEmpty || opacity(prompts[0]) == 0,
+      isTrue,
+    );
+    expect(opacity(prompts[1]), greaterThan(0));
+
+    await t.pumpAndSettle();
+    expect(find.text(prompts[0]), findsNothing);
+    expect(opacity(prompts[1]), 1);
   });
 
   testWidgets('sources stay closed until tapped', (t) async {
