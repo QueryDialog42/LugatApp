@@ -81,8 +81,13 @@ class SearchResult {
   /// The suffix analysis that found the root, for stripped results.
   final StripCandidate? candidate;
 
+  /// The Ottoman spelling of the auxiliary verb, for compound verb results
+  /// such as `yardım etmek`; [entries] are then the noun part.
+  final String? auxiliaryOttoman;
+
   /// Creates a result.
-  const SearchResult(this.entries, this.group, {this.candidate});
+  const SearchResult(this.entries, this.group,
+      {this.candidate, this.auxiliaryOttoman});
 
   /// The best entry.
   EntryFacts get primary => entries.first;
@@ -90,13 +95,31 @@ class SearchResult {
   /// The query's Ottoman spelling, built from the root and the stripped
   /// suffixes; null unless a stripped root has an Arabic spelling and every
   /// suffix has an Ottoman counterpart.
+  ///
+  /// For compound verb results it is the noun's spelling followed by
+  /// [auxiliaryOttoman].
   String? get derivedOttoman {
     final c = candidate;
     final arabic = primary.arabic;
-    if (c == null || arabic == null) return null;
-    return ottomanInflectedForm(arabic, c);
+    if (arabic == null) return null;
+    final head = c == null ? arabic : ottomanInflectedForm(arabic, c);
+    final aux = auxiliaryOttoman;
+    if (aux != null) return head == null ? null : '$head $aux';
+    return c == null ? null : head;
   }
 }
+
+/// Infinitives of the auxiliary verbs that form compound verbs with a noun,
+/// in [latinAccentKey] space: `yardım etmek`, `memnun olmak`, `namaz kılmak`.
+const Set<String> auxiliaryVerbs = {
+  'etmek',
+  'eylemek',
+  'edilmek',
+  'olmak',
+  'olunmak',
+  'kılmak',
+  'buyurmak',
+};
 
 /// Runs a query against a [DictionaryIndex] and ranks the hits.
 ///
@@ -121,8 +144,61 @@ class DictionarySearch {
   DictionarySearch(this.index, this.planner, {this.maxResults = 50});
 
   /// Returns ranked, merged results for [query].
+  ///
+  /// A query of several words whose last word is a form of an
+  /// [auxiliaryVerbs] verb is also read as a compound verb: the noun part is
+  /// searched on its own and spelled together with the auxiliary. Exact hits
+  /// of the whole query come first, then compound results, then the rest.
   List<SearchResult> search(String query) {
     final text = query.trim();
+    final direct = _searchWord(text);
+    final compound = _compound(text);
+    if (compound.isEmpty) return direct;
+    bool exact(SearchResult r) =>
+        r.group == MatchGroup.exactSpelling ||
+        r.group == MatchGroup.exactNormalized;
+    bool multiWord(SearchResult r) =>
+        r.entries.any((e) => e.latinForms.any((l) => l.trim().contains(' ')));
+    return [
+      ...direct.where((r) => exact(r)),
+      ...compound,
+      ...direct.where(
+          (r) => !exact(r) && r.group == MatchGroup.stripped && multiWord(r)),
+    ].take(maxResults).toList();
+  }
+
+  List<SearchResult> _compound(String text) {
+    final split = text.lastIndexOf(RegExp(r'\s'));
+    if (split <= 0) return const [];
+    final head = text.substring(0, split).trim();
+    final tail = text.substring(split + 1).trim();
+    if (head.isEmpty || tail.isEmpty) return const [];
+    String? auxiliary;
+    for (final r in _searchWord(tail)) {
+      if (r.group.index > MatchGroup.stripped.index) break;
+      final forms = [
+        for (final e in r.entries) ...e.latinForms.map(latinAccentKey),
+      ];
+      if (!forms.any(auxiliaryVerbs.contains)) continue;
+      auxiliary = r.derivedOttoman ?? r.primary.arabic;
+      if (auxiliary != null) break;
+    }
+    if (auxiliary == null) return const [];
+    final heads = _searchWord(head);
+    final strong = heads
+        .where((r) => r.group.index <= MatchGroup.exactNormalized.index)
+        .toList();
+    final picked = strong.isNotEmpty
+        ? strong
+        : heads.where((r) => r.group == MatchGroup.stripped).toList();
+    return [
+      for (final r in picked)
+        SearchResult(r.entries, r.group,
+            candidate: r.candidate, auxiliaryOttoman: auxiliary),
+    ];
+  }
+
+  List<SearchResult> _searchWord(String text) {
     final lookups = planner.plan(text);
     if (lookups.isEmpty) return const [];
 
@@ -266,6 +342,6 @@ class _Hit {
   final StripCandidate? candidate;
   final bool skeletonRoot;
 
-  _Hit(this.facts, this.group, this.strippedOrder, [this.candidate,
-      this.skeletonRoot = false]);
+  _Hit(this.facts, this.group, this.strippedOrder,
+      [this.candidate, this.skeletonRoot = false]);
 }

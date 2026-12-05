@@ -57,6 +57,14 @@ CREATE TABLE en_index (
   gloss TEXT NOT NULL,
   PRIMARY KEY (entry_id, ord)
 ) WITHOUT ROWID;
+CREATE TABLE corpus_forms (
+  entry_id INTEGER NOT NULL REFERENCES entries(id),
+  ord INTEGER NOT NULL,
+  form TEXT NOT NULL,
+  count INTEGER NOT NULL,
+  source TEXT NOT NULL,
+  PRIMARY KEY (entry_id, ord)
+) WITHOUT ROWID;
 """
 
 LOOKUP = """
@@ -107,6 +115,11 @@ def build(entries, keys, out, meta, sample_queries):
                 (i, o, p['source'], p['license'], p.get('source_lines'), p.get('used_for')))
         for o, g in enumerate(e['en_index_glosses']):
             db.execute('INSERT INTO en_index VALUES (?,?,?)', (i, o, g))
+        for o, f in enumerate(k.get('corpus_forms') or []):
+            db.execute(
+                'INSERT INTO corpus_forms VALUES (?,?,?,?,?)',
+                (i, o, f['form'], f['count'], 'churro'))
+            stats['corpus_form_rows'] += 1
         rows = {(kind, key, i) for t in k['texts'] for kind, key in t['keys'].items() if key}
         db.executemany('INSERT INTO match_keys VALUES (?,?,?)', sorted(rows))
         stats['match_key_rows'] += len(rows)
@@ -123,7 +136,7 @@ def build(entries, keys, out, meta, sample_queries):
 
     counts = {t: db.execute(f'SELECT COUNT(*) FROM {t}').fetchone()[0] for t in (
         'entries', 'latin_forms', 'arabic_vocalized', 'senses', 'provenance',
-        'match_keys', 'en_index')}
+        'match_keys', 'en_index', 'corpus_forms')}
     per_kind = dict(db.execute(
         'SELECT kind, COUNT(DISTINCT key) FROM match_keys GROUP BY kind').fetchall())
     integrity = db.execute('PRAGMA integrity_check').fetchone()[0]

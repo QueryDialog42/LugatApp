@@ -9,7 +9,7 @@ KEYS = ROOT / 'data/staging/entry_keys.jsonl'
 OUT = ROOT / 'data/build/lugat.db'
 LOG = ROOT / 'data/staging/build_db.log.json'
 
-PRODUCTION_SOURCES = {'trwikt', 'enwikt'}
+PRODUCTION_SOURCES = {'trwikt', 'enwikt', 'osmanlica_index'}
 SAMPLE_QUERIES = [
     ('latin_skel_lean', 'klm'),
     ('latin_skel_full', 'klm'),
@@ -26,10 +26,12 @@ sources = collections.Counter(e['source'] for e in entries)
 assert set(sources) <= PRODUCTION_SOURCES, sources
 
 report = build(entries, keys, OUT, {
-    'data_license': 'CC BY-SA 4.0 / GFDL',
+    'data_license': 'CC BY-SA 4.0 / GFDL; public-domain dictionary headwords',
     'sources': dumps([
         'tr.wiktionary.org via kaikki.org (wiktextract)',
         'en.wiktionary.org via kaikki.org (wiktextract): headword, Arabic script, transliteration and word class; English glosses are a hidden search index only',
+        'Kâmûs-ı Türkî (1899-1900), Kâmûs-ı Osmânî (1889-1890), Kâmûsü\'l-A\'lâm (1889-1898) and Lugat-ı Remzi (1888) headwords via the osmanlica.github.io index: public domain, spelling only, no meaning displayed',
+        'CHURRO Ottoman Turkish subset (CC BY 4.0): attested corpus spellings, search keys only',
     ]),
 }, SAMPLE_QUERIES)
 

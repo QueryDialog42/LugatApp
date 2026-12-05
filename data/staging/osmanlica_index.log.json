@@ -1,0 +1,17 @@
+{
+ "script": "02b_osmanlica_index.py",
+ "run_at": "2026-12-05T16:54:22.141837+00:00",
+ "input": "data/raw/osmanlica_index/words.js",
+ "counts": {
+  "rows_read": 123397,
+  "skipped_no_arabic": 10873,
+  "skipped_no_latin": 25675,
+  "distinct_pairs": 76071,
+  "skipped_already_covered": 19752,
+  "added": 56319,
+  "added_from:Kamus-ı Turki": 21423,
+  "added_from:Kamus-ı Osmani": 10700,
+  "added_from:Lugat-ı Remzi": 24196
+ },
+ "entries_out": 73082
+}

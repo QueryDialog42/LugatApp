@@ -168,10 +168,22 @@ void main() {
       for (final text in ['kitâb', 'كتاب']) {
         final keys = indexKeys(text);
         final planned = {
-          for (final l in empty.plan(text)) l.kind: l.key,
+          for (final l in empty.plan(text))
+            if (l.kind != KeyKind.arabicCorpus) l.kind: l.key,
         };
         expect(planned, keys, reason: text);
       }
+    });
+
+    test('the corpus kind is planned for Arabic queries only', () {
+      expect(
+        empty.plan('كتاب').where((l) => l.kind == KeyKind.arabicCorpus),
+        hasLength(1),
+      );
+      expect(
+        empty.plan('kitâb').where((l) => l.kind == KeyKind.arabicCorpus),
+        isEmpty,
+      );
     });
   });
 }

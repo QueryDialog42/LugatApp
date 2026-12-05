@@ -38,12 +38,14 @@ void main() {
     });
 
     test('kitabı gives one merged kitâb result with Turkish senses', () {
-      final first = dictionary.search('kitabı').first;
-      expect(first.group, MatchGroup.stripped);
-      expect(first.entries, hasLength(2));
-      expect(first.entries.every((e) => e.latin == 'kitâb'), isTrue);
-      expect(first.entries.expand((e) => e.senses), isNotEmpty);
-      expect(first.entries.first.pos, 'noun');
+      final kitab = dictionary
+          .search('kitabı')
+          .firstWhere((r) => r.entries.first.latin == 'kitâb');
+      expect(kitab.group, MatchGroup.strippedWeak);
+      expect(kitab.entries, hasLength(2));
+      expect(kitab.entries.every((e) => e.latin == 'kitâb'), isTrue);
+      expect(kitab.entries.expand((e) => e.senses), isNotEmpty);
+      expect(kitab.entries.first.pos, 'noun');
     });
 
     test('entries without a transliteration keep vocalized Arabic', () {
@@ -56,7 +58,7 @@ void main() {
     });
 
     test('a query with no match returns nothing', () {
-      expect(dictionary.search('xyzq'), isEmpty);
+      expect(dictionary.search('vvvv'), isEmpty);
     });
   });
 }

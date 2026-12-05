@@ -3,7 +3,7 @@
 ## Works
 - Source research approved (`docs/sources.md`).
 - `data/staging/trwikt.jsonl` (8,424 rows) and `merged.jsonl` (8,374 entries with provenance and flags). Measured counts.
-- `lugat_core`: Arabic/Latin normalizers, `latinVoicingKey`, `arabicRootKey`, skeletons, Latin and Arabic suffix strippers. `fvm dart analyze` is clean; `fvm dart test` passes 154/154.
+- `lugat_core`: Arabic/Latin normalizers, `latinVoicingKey`, `arabicRootKey`, skeletons, Latin and Arabic suffix strippers. `fvm dart analyze` is clean; `fvm dart test` passes 224/224 (2026-12-05, after the data expansion).
 - Latin stripper coverage:
   - Nominal chain, copula (attached and separate `idi/imiş/ise/iken`), `ile`, relative -ki/-kü, conjunction ki.
   - Verbal chain: tenses, negation, potential/abilitative, voice (≥2 letters), imperative/optative, participles/verbal nouns, -(y)IcI, old -IcAk.
@@ -38,7 +38,7 @@
   - Done in `02_merge.py`: 8,389 entries, `source: enwikt`, flags `en_only` and `no_turkish_meaning`, no senses. English glosses go only to the hidden `en_index`.
   - The app shows "Türkçe anlam yok" for these.
   - Flag counts: 1,139 `form_or_alt_of`; 462 `en_only_arabic_matches_tr_entry` (homograph or spelling variant of a TR entry).
-  - Totals: 16,763 entries, 11.1 MB DB.
+  - Totals: 16,763 entries, 11.1 MB DB (superseded on 2026-12-05 by the public-domain index: 73,082 entries, 45.8 MB).
   - Key sets: 15,022 Latin, 14,637 Arabic.
   - `klm` (lean, 13 hits) now includes kalem, kelam, kilim.
   - Two entries (the hemze mark ٔ) have no keys and are unreachable.
@@ -233,6 +233,34 @@
 - `yaptıklarınızdan` now spells `یابدکلرکزدن`. Still open in the same word: `ک` should be `ق` (back vowel) and `کز` should be `ڭز`; the scorer ignores vowels and the final-n rule only applies to the last suffix.
 - Test `the -dık participle is written with د, never ت` in `ottoman_form_test.dart`. `lugat_core` 218 pass, `lugatapp` 48 pass, both analyzers clean.
 
+## Compound verbs: noun + auxiliary (2026-12-05)
+- User report: `yardım etmek` returned nothing. Reproduced: the query was stripped as one word, so `etmek` became suffixes (`یاردمتیمق`).
+- `dictionary_search.dart`: `auxiliaryVerbs` (etmek, eylemek, edilmek, olmak, olunmak, kılmak, buyurmak) matched as stripped forms. `search()` splits a multi-word query, searches the noun alone, and sets `SearchResult.auxiliaryOttoman`; `derivedOttoman` joins the two spellings with a space.
+- Order: exact hits of the whole query, then compound results, then stripped multi-word headwords. `search_keys.dart` skips the Latin skeleton strip when the query contains a space.
+- Verified: `yardım etmek` → `یاردم ایتمك`, `yardım etti` → `یاردم ایتی`, `kabul etmek` → `قبول ایتمك`, `namaz kılmak` → `نماز قیلمق`, `memnun olmak` → the entry first, `güzel kitap` → no compound.
+- Tests: 4 in `ranking_test.dart`. `lugat_core` 224 pass, `lugatapp` 48 pass.
+- Open: `ediyorum` → `ایتیورم`; the t/d alternation of etmek before a vowel is not handled.
+
+## Corpus spelling index: CHURRO (2026-12-05)
+- `tools/research/fetch_churro.py` → `data/raw/churro/churro_ota.jsonl` (237 rows, 204,248 chars, CC BY 4.0).
+- `tools/pipeline/02a_corpus.py` → `data/staging/corpus_forms.jsonl` (497 roots, 1,930 forms) and `corpus_candidates.jsonl` (144 staged headwords, not in the DB).
+- Rule: a token is attached only when the analysis has exactly one root and that root appears standalone in the corpus. This removed misattachments such as `قلم → قل`.
+- DB: `corpus_forms` 3,270 rows, 757 entries, `arabic_corpus` 1,705 keys. `KeyKind.arabicCorpus` is planned for Arabic queries only.
+- `bin/strip.dart` gained `--batch` and `--no-validate`; `bin/entry_keys.dart` takes an optional corpus-forms file.
+- Verified: `بزلردن` → biz/bez/büz with derived `بزلردن`.
+- Open: the 144 candidates need human review; about half are proper nouns or OCR errors.
+
+## Public-domain dictionary index (2026-12-05)
+- `tools/research/fetch_osmanlica_index.py` → `data/raw/osmanlica_index/words.js` (13,152,297 bytes, sha256 `be6b2e13…`).
+- `tools/pipeline/02b_osmanlica_index.py` → `data/staging/osmanlica_index.jsonl`, appended to `merged.jsonl` idempotently.
+- Sources: Kâmûs-ı Türkî (1899-1900), Kâmûs-ı Osmânî (1889-1890), Kâmûsü'l-A'lâm (1889-1898), Lugat-ı Remzi (1888), İngilizce-Osmanlıca lügat. All public domain.
+- 56,319 new entries (21,423 Kâmûs-ı Türkî, 24,196 Lugat-ı Remzi, 10,700 Kâmûs-ı Osmânî); 19,752 pairs skipped as already covered.
+- DB 16,763 → 73,082 entries, 733,280 match keys, 45.8 MB. `lugatapp/assets/db/lugat.db` re-bundled and identical.
+- `bin/keys.dart` gained `--batch` (one JSON line per input) so dedup runs in one Dart process.
+- `04_build_db.py`: `osmanlica_index` added to `PRODUCTION_SOURCES`; `meta.sources` lists all four sources.
+- Tests updated for the larger DB: `klm`/`kalem` now have extra skeleton hits, `ktbdn` ranks İktibâd first, `haberleş-` strips to the verb `haberleşmek` (`verb-infinitive` first), `hak` returns Hâk/hak before hakk, `kitabı` is `strippedWeak` behind `Kitâbî`, and `xyzq` now matches, so the no-match test uses `vvvv`.
+- `lugat_core` 224 pass, `lugatapp` 48 pass, both analyzers clean, integrity ok, 0 FK violations.
+
 ## Left to build
 - Phase 5: MatchCard ("öneriler" cards for the other results), overall layout polish, then the license/sources screen design. The hamburger drawer is no longer needed for the theme (the Dark mode switch replaced it); ask the user whether a drawer is still wanted.
 - Remove or hide the Debug mode switch before release.
@@ -240,7 +268,7 @@
 - Phase 6: performance, APK size, release docs.
 
 ## Known issues / limits
-- Real data lacks many modern headwords (`kalem`, `kitap`, `hak` are absent; `kitâb`, `hakk` are present). The realistic dataset is ~8.4k entries.
+- The DB now holds 73,082 entries, but only 16,763 come from Wiktionary with senses; 56,319 are spelling-only index headwords. `kalem` exists since the index (#8480, no senses); `kitap` and `hak` still resolve through voicing/skeleton to `kitâb` and `hakk`.
 - 186 entries lack Arabic script. 37 Arabic fills from English Wiktionary await human verification.
 - Remaining corpus misses:
   - Arabic broken plurals (küffâr → kâfir).
@@ -270,6 +298,7 @@
   - Verb derivation uses the stem without the infinitive (user rule): `bırakıyor` → `براقیور`.
   - A word-final genitive/personal n is written with kaf-ı nuni ڭ (user rule).
   - `-lAş` is a derivational suffix that derives a verb: it sets `verbal`, not `nominal`.
+  - The infinitive is always written with the kaf that matches its vowel (user rule): `-mak` → `مق`, `-mek` → `مك`. `ottomanSuffix('inf', …)` picks it from the last vowel instead of the table order, so `yapıştırmak` → `یاپیشتیرمق`.
 - Ranking (user confirmed 2026-12-05):
   - Groups, in order: (1) exact spelling (latin_accent / arabic_strict); (2) exact normalized (voicing, ascii, loose, root); (3) stripped, in stripper order; (4) full skeleton, written like the query; (5) lean skeleton, written like the query in lean terms, used only when groups 1–4 are empty.
   - Revised 2026-12-05 (user): skeleton hits must be written like the query (see "Search: only words written like the query"). The old "full skeleton, other vowels" group and the vowel-initial tie-break are gone.
@@ -278,3 +307,9 @@
   - Stripped hits whose suffixes total one letter rank below skeleton hits when the query has an exact hit (e.g. قلم → gûl).
   - Cap at 50 results. No frequency signal (none legally usable).
   - Follow-up, not decided: a degemination key so hak → hakk is an exact-normalized match.
+- 2026-12-05, public-domain index: `osmanlica.github.io` `words.js` (Kâmûs-ı Türkî 1899, Kâmûs-ı Osmânî 1889, Kâmûsü'l-A'lâm, Lugat-ı Remzi 1888) added via `02b_osmanlica_index.py`; 56.319 new headwords, DB 16.763 → 73.082. No meanings (`index_headword`, `no_turkish_meaning`, `needs_human_verification`). Dedup uses `bin/keys.dart --batch`. Rejected: `osmanlica-imla` (no license), `0xdolan` (scraped), Kaggle luggat dumps, apertium-ota (GPL). Open: Anadil Kaggle listing says CC BY 4.0 while the site says all rights reserved.
+- 2026-12-05, compound verbs: `DictionarySearch.search` reads `<noun> <aux>` (aux ∈ `auxiliaryVerbs`: etmek, eylemek, edilmek, olmak, olunmak, kılmak, buyurmak, matched as stripped forms) as a compound. Order: exact hits of the whole query, then compound results (`auxiliaryOttoman`, `derivedOttoman` = noun spelling + space + aux spelling), then stripped multi-word headwords. Latin skeleton strip is skipped for queries with spaces. Open: `ediyorum` is spelled `ایتیورم` (t/d alternation of etmek not handled).
+- 2026-12-05, corpus index:
+  - CHURRO Ottoman subset (CC BY 4.0) is the only new source that passed the license check; see `docs/sources.md` §12.
+  - `corpus_forms` + `arabic_corpus` keys link attested spellings to roots: 1.705 keys, 757 entries, 3.270 rows.
+  - 144 staged headwords in `data/staging/corpus_candidates.jsonl` are not in the DB; they need human review.

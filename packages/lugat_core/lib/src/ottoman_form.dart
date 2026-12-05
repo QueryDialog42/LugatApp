@@ -10,6 +10,9 @@ import 'suffix_types.dart';
 /// spell a word. needs human verification.
 const Set<String> _latinVowels = {'a', 'e', 'ı', 'i', 'o', 'ö', 'u', 'ü'};
 
+/// Back vowels of Turkish; the others are front vowels.
+const Set<String> _backVowels = {'a', 'ı', 'o', 'u'};
+
 /// Ottoman letter to the Latin consonant it stands for; vowels are omitted.
 const Map<String, String> _arabicConsonant = {
   'ب': 'b',
@@ -80,6 +83,7 @@ String? ottomanSuffix(
 }) {
   final all = _byRule[rule];
   if (all == null) return null;
+  if (rule == 'inf') return _infinitiveSurface(latinSurface);
   final marked = [
     for (final v in all)
       if (v.beforeProg) v,
@@ -151,6 +155,20 @@ String _join(String stem, String suffix) {
 String _potSurface(String latinSurface, bool bufferY) {
   if (bufferY) return '\u06CC\u0647';
   return latinSurface.startsWith('a') ? '\u0627' : '\u0647';
+}
+
+/// The Ottoman spelling of the infinitive: `مق` with kalın k after a back
+/// vowel, `مك` with ince k after a front one, so `mak` gives `مق` and `mek`
+/// gives `مك`.
+String _infinitiveSurface(String latinSurface) {
+  final key = latinAccentKey(latinSurface);
+  for (var i = key.length - 1; i >= 0; i--) {
+    final ch = key[i];
+    if (_latinVowels.contains(ch)) {
+      return _backVowels.contains(ch) ? '\u0645\u0642' : '\u0645\u0643';
+    }
+  }
+  return '\u0645\u0642';
 }
 
 /// The stem of a verb written as an infinitive: [rootArabic] without its

@@ -167,6 +167,51 @@ Her ikisi de `data/raw/` altında indirildi. Lisans `LICENSE.txt` ve README meta
 - Lehçet'ül-Lügat (1801), Wikimedia Commons PDF: kamu malı olabilir, OCR gerekir.
 - Kâmûs-ı Fransevî, Lehçe-i Osmânî archive.org nüshaları: bulundu, sayfa ve telif durumu ölçülmedi.
 
+## 12. Arşiv taraması (2026-12-05) — yeni adaylar
+
+Amaç: arkaik/az kullanılan Osmanlıca başlıkların Arap harfli yazılışını çoğaltmak. Her aday indirilip ölçüldü; lisansı belirsiz olanlar elendi.
+
+| Aday | Lisans | Ölçüm | Karar |
+| :--- | :--- | :--- | :--- |
+| Anadil.org Osmanlıca–Türkçe Kelime Listesi (66.109 çift; HF `Anadilorg/Anadil_Ottoman_Wordlist` 90.745 satır) | Site: "Tüm Hakları Saklıdır"; HF'de lisans alanı yok | 28.060 tekil `ota` satırı, çoğu Latin okunuş | **Reddet** (lisans yok) |
+| PanLex | CC BY-NC-SA 4.0 | — | **Reddet** (ticari olmayan koşulu) |
+| Wikidata Lexemes, `ota` (Q36730) | CC0 | 0 lexeme | Boş |
+| archive.org Redhouse 1890 (PD Mark 1.0) | Kamu malı | `djvu.txt` 3.769.238 karakter, Arapça karakter **0** | **Reddet** (OCR Arapça yazıyı hiç vermiyor) |
+| archive.org Kâmûs-ı Türkî, Lugat-ı Vankulu | Kamu malı | Aynı OCR sorunu (Kâmûs daha önce ölçüldü) | **Reddet** |
+| tr.wikisource Osmanlıca metinler | Kamu malı / CC BY-SA | Sözlük metni yok; "Osmanlıca şiirler" 2 sayfa | **Reddet** (sözlük değil) |
+| HF `OttomanNLP/Akis-Ottoman-Dataset` | Apache-2.0 | 8.036 satır; datasets-server metin ucu yok; arşiv 1,17 GB | Alınmadı (erişim/maliyet) |
+| HF `OttomanNLP/CHURRO-Ottoman-Turkish-Subset` | CC BY 4.0 | 237 sayfa, 204.248 karakter, 38.537 token, 8.222 tekil | **Kabul** |
+| GitHub `osmanlica` sözlük repoları (`Enes3868/Osmanlica`, `stzkn33-spec/...`, `onguc/...`) | Lisanssız veya Wiktionary türevi | En büyüğü ~820 kelime, veri Vikisözlük | **Reddet** |
+| `MiracLight/bengu-sozluk` | MIT (kod) | Kaynak tablosu Vikisözlük/Vikikaynak/Redhouse; Devellioğlu yalnız başlık, Kanar telifli | Yeni veri yok |
+| `osmanlica/osmanlica.github.io` `words.js` | Kamu malı sözlükler (derleme lisanssız) | 123.397 satır, 76.071 tekil (Arapça, Latin) çifti | **Kabul** |
+| `m4lcolmy/osmanlica-imla` `imlakilavuzu3.db` | Lisans dosyası yok ("free open-source" iddiası) | 110.504 satır, hepsinde Latin + Arapça + etimoloji etiketi | **Reddet** (lisans yok) |
+| `0xdolan/Ottoman_Dictionary` | Yok | `osmanlicasozlukler.com` kazıması, 2,4 MB MDX | **Reddet** (telifli site) |
+| Kaggle `agmmnn/luggat-database`, `agmmnn/lugatim-dump` | Unknown | luggat.com / Kubbealtı dökümü | **Reddet** |
+| Kaggle `anadilorg/anadil-ottoman-wordlist` | Kaggle: CC BY 4.0; site: "Tüm Hakları Saklıdır" | Çelişkili | **Beklemede** (lisans çelişkisi) |
+| `apertium/apertium-ota` | GPL-3.0 | 4 KB lexc, 661 B dix | **Reddet** (GPL DB'ye bulaşır) |
+| az.wiktionary "Osmanlı dilindəki sözlər" | CC BY-SA 4.0 | 86 madde, Arapça + Latin + Azerice anlam | Küçük, alınmadı |
+| HF `XyperAI/Ottoman-Dataset` | CC BY-SA 4.0 | 1–10 bin soru-cevap, Latin harfli | Sözlük değil |
+
+### osmanlica.github.io indeksi
+
+- `tools/research/fetch_osmanlica_index.py` → `data/raw/osmanlica_index/words.js` (13.152.297 bayt, sha256 `be6b2e13…`).
+- `tools/pipeline/02b_osmanlica_index.py` → `data/staging/osmanlica_index.jsonl`, sonra `merged.jsonl`'e ekler (idempotent: `source == osmanlica_index` satırları önce düşürülür).
+- Kaynaklar: Kâmûs-ı Türkî (1899-1900), Kâmûs-ı Osmânî (1889-1890), Kâmûsü'l-A'lâm (1889-1898), Lugat-ı Remzi (1888), İngilizce-Osmanlıca lügat. Hepsi kamu malı.
+- Tekilleştirme `lugat_core` anahtarlarıyla yapılır (`bin/keys.dart --batch`), Python'da normalizasyon yok.
+- Sonuç: 56.319 yeni giriş; 19.752 çift zaten kapsanmış olduğu için atlandı. DB 16.763 → 73.082 giriş.
+- Bu girişlerde anlam yok (`no_turkish_meaning`, `index_headword`, `needs_human_verification`); yalnızca yazılış gösterilir.
+
+---
+
+### CHURRO entegrasyonu
+
+- `tools/research/fetch_churro.py` → `data/raw/churro/churro_ota.jsonl` (237 satır).
+- `tools/pipeline/02a_corpus.py` → `data/staging/corpus_forms.jsonl`, `data/staging/corpus_candidates.jsonl`.
+- Kural: bir token yalnızca **tek kök adayı** veriyorsa ve o kök korpusta **tek başına** geçiyorsa forma bağlanır. Böylece `قلم → قل` gibi yanlış bağlanmalar elenir.
+- Sonuç: 497 kök, 1.930 form. DB'de `corpus_forms` 3.270 satır (homograflar formu çoğaltıyor), 757 giriş, `arabic_corpus` 1.705 anahtar.
+- `arabic_corpus` anahtarı, korpustaki yazımla aranan bir kelimenin köke ulaşmasını sağlar; 1.705 anahtarın bir kısmı `arabic_root` ile erişilemeyen yazımlardır.
+- 144 aday başlık (`corpus_candidates.jsonl`) DB'ye **girmedi**: örneklemde yaklaşık yarısı özel ad, OCR hatası veya çekimli biçim. İnsan doğrulaması bekliyor.
+
 ---
 
 ## Ön değerlendirme

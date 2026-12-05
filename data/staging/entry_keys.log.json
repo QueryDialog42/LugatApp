@@ -1,281 +1,310 @@
 {
  "script": "03_keys.py",
- "run_at": "2026-12-05T13:44:07.044925+00:00",
+ "run_at": "2026-12-05T16:54:37.411500+00:00",
  "counts": {
-  "entries": 16763,
-  "texts": 33567,
+  "entries": 73082,
+  "texts": 150974,
+  "corpus_forms": 4769,
+  "entries_with_corpus_forms": 1145,
   "entries_without_latin_key": 516,
   "entries_without_arabic_key": 188,
   "entries_without_any_key": 2
  },
  "per_kind": {
-  "arabic_loose": {
-   "distinct_keys": 14669,
-   "keys_shared_by_entries": 1535,
+  "arabic_corpus": {
+   "distinct_keys": 1705,
+   "keys_shared_by_entries": 1147,
    "max_entries_per_key": 9,
    "top_keys": [
     [
-     "کله",
+     "درون",
      9
     ],
     [
-     "در",
-     7
+     "درین",
+     9
+    ],
+    [
+     "دره",
+     9
+    ],
+    [
+     "درکاه",
+     9
+    ],
+    [
+     "درونمده",
+     9
+    ]
+   ]
+  },
+  "arabic_loose": {
+   "distinct_keys": 59089,
+   "keys_shared_by_entries": 10281,
+   "max_entries_per_key": 10,
+   "top_keys": [
+    [
+     "کله",
+     10
     ],
     [
      "ک",
-     7
+     10
     ],
     [
-     "کرک",
-     6
+     "در",
+     9
     ],
     [
-     "چاک",
-     6
+     "کره",
+     9
+    ],
+    [
+     "کنه",
+     9
     ]
    ]
   },
   "arabic_root": {
-   "distinct_keys": 14637,
-   "keys_shared_by_entries": 1567,
+   "distinct_keys": 58903,
+   "keys_shared_by_entries": 10444,
+   "max_entries_per_key": 10,
+   "top_keys": [
+    [
+     "کله",
+     10
+    ],
+    [
+     "ک",
+     10
+    ],
+    [
+     "در",
+     9
+    ],
+    [
+     "کره",
+     9
+    ],
+    [
+     "کنه",
+     9
+    ]
+   ]
+  },
+  "arabic_skel_full": {
+   "distinct_keys": 46612,
+   "keys_shared_by_entries": 12195,
+   "max_entries_per_key": 36,
+   "top_keys": [
+    [
+     "بر",
+     36
+    ],
+    [
+     "مل",
+     32
+    ],
+    [
+     "مر",
+     31
+    ],
+    [
+     "سر",
+     30
+    ],
+    [
+     "ک",
+     29
+    ]
+   ]
+  },
+  "arabic_skel_lean": {
+   "distinct_keys": 23520,
+   "keys_shared_by_entries": 8653,
+   "max_entries_per_key": 349,
+   "top_keys": [
+    [
+     "ل",
+     349
+    ],
+    [
+     "م",
+     315
+    ],
+    [
+     "د",
+     300
+    ],
+    [
+     "ن",
+     296
+    ],
+    [
+     "من",
+     255
+    ]
+   ]
+  },
+  "arabic_strict": {
+   "distinct_keys": 60411,
+   "keys_shared_by_entries": 9661,
    "max_entries_per_key": 9,
    "top_keys": [
+    [
+     "در",
+     9
+    ],
     [
      "کله",
      9
     ],
     [
-     "در",
-     7
-    ],
-    [
-     "ک",
-     7
-    ],
-    [
-     "کرک",
-     6
-    ],
-    [
-     "چاک",
-     6
-    ]
-   ]
-  },
-  "arabic_skel_full": {
-   "distinct_keys": 12706,
-   "keys_shared_by_entries": 2312,
-   "max_entries_per_key": 13,
-   "top_keys": [
-    [
-     "بل",
-     13
-    ],
-    [
-     "در",
-     13
-    ],
-    [
-     "ی",
-     13
-    ],
-    [
-     "ک",
-     13
-    ],
-    [
-     "بک",
-     12
-    ]
-   ]
-  },
-  "arabic_skel_lean": {
-   "distinct_keys": 7507,
-   "keys_shared_by_entries": 2319,
-   "max_entries_per_key": 114,
-   "top_keys": [
-    [
-     "ل",
-     114
-    ],
-    [
-     "د",
-     99
-    ],
-    [
-     "ن",
-     83
-    ],
-    [
-     "بر",
-     72
-    ],
-    [
-     "ب",
-     67
-    ]
-   ]
-  },
-  "arabic_strict": {
-   "distinct_keys": 14873,
-   "keys_shared_by_entries": 1401,
-   "max_entries_per_key": 8,
-   "top_keys": [
-    [
-     "کله",
+     "علی",
      8
     ],
     [
-     "در",
+     "مدعی",
+     8
+    ],
+    [
+     "مصر",
      7
-    ],
-    [
-     "چاک",
-     6
-    ],
-    [
-     "بت",
-     6
-    ],
-    [
-     "کورک",
-     6
     ]
    ]
   },
   "latin_accent": {
-   "distinct_keys": 15102,
-   "keys_shared_by_entries": 1546,
-   "max_entries_per_key": 8,
+   "distinct_keys": 63931,
+   "keys_shared_by_entries": 7507,
+   "max_entries_per_key": 12,
    "top_keys": [
     [
-     "kulavuz",
-     8
+     "isar",
+     12
+    ],
+    [
+     "sad",
+     9
     ],
     [
      "porsuk",
+     9
+    ],
+    [
+     "kısa",
      8
     ],
     [
-     "sakız",
-     7
-    ],
-    [
-     "kara",
-     6
-    ],
-    [
-     "kılavuz",
-     6
+     "kulavuz",
+     8
     ]
    ]
   },
   "latin_ascii": {
-   "distinct_keys": 14798,
-   "keys_shared_by_entries": 1657,
-   "max_entries_per_key": 8,
+   "distinct_keys": 59716,
+   "keys_shared_by_entries": 9958,
+   "max_entries_per_key": 16,
    "top_keys": [
     [
+     "isar",
+     16
+    ],
+    [
      "sir",
-     8
+     14
     ],
     [
-     "kulavuz",
-     8
+     "kis",
+     11
     ],
     [
-     "porsuk",
-     8
+     "sad",
+     10
     ],
     [
-     "sakiz",
-     7
-    ],
-    [
-     "kara",
-     6
+     "isa",
+     10
     ]
    ]
   },
   "latin_skel_full": {
-   "distinct_keys": 8835,
-   "keys_shared_by_entries": 2484,
-   "max_entries_per_key": 43,
+   "distinct_keys": 26616,
+   "keys_shared_by_entries": 9888,
+   "max_entries_per_key": 184,
    "top_keys": [
     [
      "sr",
-     43
+     184
     ],
     [
-     "d",
-     40
+     "kl",
+     128
     ],
     [
-     "l",
-     39
+     "mr",
+     126
     ],
     [
      "kr",
-     39
+     113
     ],
     [
-     "şr",
-     37
+     "d",
+     107
     ]
    ]
   },
   "latin_skel_lean": {
-   "distinct_keys": 5215,
-   "keys_shared_by_entries": 1792,
-   "max_entries_per_key": 268,
+   "distinct_keys": 13808,
+   "keys_shared_by_entries": 5694,
+   "max_entries_per_key": 952,
    "top_keys": [
     [
      "t",
-     268
+     952
+    ],
+    [
+     "mt",
+     567
     ],
     [
      "l",
-     147
+     529
     ],
     [
      "tr",
-     123
+     493
     ],
     [
      "n",
-     117
-    ],
-    [
-     "pt",
-     116
+     419
     ]
    ]
   },
   "latin_voicing": {
-   "distinct_keys": 15022,
-   "keys_shared_by_entries": 1566,
-   "max_entries_per_key": 8,
+   "distinct_keys": 63320,
+   "keys_shared_by_entries": 7829,
+   "max_entries_per_key": 12,
    "top_keys": [
     [
-     "kulavuz",
-     8
+     "isar",
+     12
+    ],
+    [
+     "sat",
+     10
     ],
     [
      "porsuk",
+     9
+    ],
+    [
+     "kısa",
      8
     ],
     [
-     "sakız",
-     7
-    ],
-    [
-     "kara",
-     6
-    ],
-    [
-     "kılavuz",
-     6
+     "kulavuz",
+     8
     ]
    ]
   }

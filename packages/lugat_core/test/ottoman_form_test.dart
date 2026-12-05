@@ -16,6 +16,19 @@ void main() {
     expect(ottomanSuffix('dat', 'a'), 'ه');
   });
 
+  test('the infinitive is written with kalın k after a back vowel', () {
+    expect(ottomanSuffix('inf', 'mak'), 'مق');
+    expect(ottomanSuffix('inf', 'mek'), 'مك');
+    expect(
+      ottomanInflectedForm(
+        'یاپمق',
+        _c('yapmak', ['ış', 'tır', 'mak'],
+            ['verb-infinitive', 'voice-recip', 'voice-caus', 'inf']),
+      ),
+      endsWith('مق'),
+    );
+  });
+
   test('a rule without an Ottoman counterpart has no spelling', () {
     expect(ottomanSuffix('opt', 'a'), isNull);
     expect(ottomanSuffix('conv-icek', 'ıcak'), isNull);

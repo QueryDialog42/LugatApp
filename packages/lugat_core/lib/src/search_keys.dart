@@ -33,6 +33,10 @@ enum KeyKind {
   /// space.
   arabicRoot('arabic_root', skeleton: false),
 
+  /// [arabicRootKey] of an attested corpus spelling of the entry, so a query
+  /// written the way an Ottoman text writes it reaches the root.
+  arabicCorpus('arabic_corpus', skeleton: false),
+
   /// Full [arabicSkeleton] of an Arabic-script spelling.
   arabicSkeletonFull('arabic_skel_full', skeleton: true),
 
@@ -163,7 +167,13 @@ class QueryPlanner {
           MatchSource.stripped,
           c,
         ),
-      if (!arabic && skeletonRoot != null)
+      if (arabic)
+        KeyLookup(
+          KeyKind.arabicCorpus,
+          arabicRootKey(text),
+          MatchSource.stripped,
+        ),
+      if (!arabic && skeletonRoot != null && !text.contains(RegExp(r'\s')))
         for (final c in stripSkeleton(
           latinSkeleton(text).full,
           exists: skeletonRoot,

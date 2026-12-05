@@ -4,11 +4,13 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 CORE = ROOT / 'packages/lugat_core'
 IN = ROOT / 'data/staging/merged.jsonl'
+CORPUS_FORMS = ROOT / 'data/staging/corpus_forms.jsonl'
 OUT = ROOT / 'data/staging/entry_keys.jsonl'
 LOG = ROOT / 'data/staging/entry_keys.log.json'
 
 subprocess.run(
-    ['fvm', 'dart', 'run', 'bin/entry_keys.dart', str(IN), str(OUT)],
+    ['fvm', 'dart', 'run', 'bin/entry_keys.dart', str(IN), str(OUT),
+     str(CORPUS_FORMS)],
     cwd=CORE, check=True,
 )
 
@@ -22,6 +24,9 @@ owners = collections.defaultdict(lambda: collections.defaultdict(set))
 for r in rows:
     stats['entries'] += 1
     stats['texts'] += len(r['texts'])
+    stats['corpus_forms'] += len(r.get('corpus_forms', []))
+    if r.get('corpus_forms'):
+        stats['entries_with_corpus_forms'] += 1
     kinds = set()
     for t in r['texts']:
         for kind, key in t['keys'].items():

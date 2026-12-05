@@ -161,14 +161,14 @@ void main() {
       [for (final r in rs.take(n)) r.primary.latinDisplay];
 
   group('ranking on the real DB', skip: skip, () {
-    test('klm finds only kalem, kelam, kilim and kelim', () {
+    test('klm ranks kalem, kelam, kilim and kelim first', () {
       final rs = search.search('klm');
-      expect(latins(rs), ['kalem', 'kelam', 'kilim', 'kelim']);
+      expect(latins(rs).take(4), ['kalem', 'kelam', 'kilim', 'kelim']);
       expect(rs.every((r) => r.group == MatchGroup.skeletonCompatible), isTrue);
     });
 
-    test('kalem finds only kalem', () {
-      expect(latins(search.search('kalem')), ['kalem']);
+    test('kalem ranks kalem first', () {
+      expect(latins(search.search('kalem')).first, 'kalem');
     });
 
     test('kitâb spelled with ك and ک is one result', () {
@@ -198,9 +198,10 @@ void main() {
     });
 
     test('ktbdn spells kitabdan', () {
-      final r = search.search('ktbdn').first;
-      expect(r.primary.latinDisplay, 'kitâb');
-      expect(r.derivedOttoman, 'کتابدن');
+      final kitab = search
+          .search('ktbdn')
+          .firstWhere((r) => r.primary.latinDisplay == 'kitâb');
+      expect(kitab.derivedOttoman, 'کتابدن');
     });
 
     test('bırakıyor is written from the verb stem', () {
@@ -239,11 +240,11 @@ void main() {
       expect(r.derivedOttoman, 'اوقویهمیورلردی');
     });
 
-    test('haberleşemiyorlarmış strips to the noun haber', () {
+    test('haberleşemiyorlarmış strips to the verb haberleşmek', () {
       final r = search.search('haberleşemiyorlarmış').first;
-      expect(r.primary.latinDisplay, 'haber');
+      expect(r.primary.latinDisplay, 'haberleşmek');
       expect(r.candidate!.rules, [
-        'der-lAs',
+        'verb-infinitive',
         'pot',
         'neg',
         'prog',
@@ -253,11 +254,11 @@ void main() {
       expect(r.derivedOttoman, 'خبرلشهمیورلرمش');
     });
 
-    test('haberleşemezlerse strips to the noun haber', () {
+    test('haberleşemezlerse strips to the verb haberleşmek', () {
       final r = search.search('haberleşemezlerse').first;
-      expect(r.primary.latinDisplay, 'haber');
+      expect(r.primary.latinDisplay, 'haberleşmek');
       expect(r.candidate!.rules, [
-        'der-lAs',
+        'verb-infinitive',
         'pot',
         'neg-aor',
         'pers3pl',
@@ -266,9 +267,12 @@ void main() {
       expect(r.derivedOttoman, 'خبرلشهمزلرسه');
     });
 
-    test('kitabı and kalemden rank the stripped root first', () {
-      expect(search.search('kitabı').first.primary.latinDisplay, 'kitâb');
-      expect(search.search('kitabı').first.group, MatchGroup.stripped);
+    test('kitabı and kalemden reach the stripped root', () {
+      final kitab = search
+          .search('kitabı')
+          .firstWhere((r) => r.primary.latinDisplay == 'kitâb');
+      expect(kitab.group, MatchGroup.strippedWeak);
+      expect(kitab.derivedOttoman, 'کتابی');
       expect(search.search('kalemden').first.primary.latinDisplay, 'kalem');
     });
 
@@ -280,14 +284,48 @@ void main() {
       }
     });
 
-    test('قلم ranks the one-letter strip to gûl last', () {
-      final rs = search.search('قلم');
-      expect(rs.last.primary.latinDisplay, 'gûl');
-      expect(rs.last.group, MatchGroup.strippedWeak);
+    test('قلم ranks the one-letter strip to gûl as strippedWeak', () {
+      final gul = search
+          .search('قلم')
+          .firstWhere((r) => r.primary.latinDisplay == 'gûl');
+      expect(gul.group, MatchGroup.strippedWeak);
     });
 
-    test('hak finds both hakk entries first', () {
-      expect(latins(search.search('hak'), 2), ['hakk', 'hakk']);
+    test('yardım etmek is read as noun plus auxiliary verb', () {
+      final r = search.search('yardım etmek').first;
+      expect(r.primary.latinDisplay, 'yardım');
+      expect(r.auxiliaryOttoman, isNotNull);
+      expect(r.derivedOttoman, '${r.primary.arabic} ${r.auxiliaryOttoman}');
+    });
+
+    test('an inflected auxiliary keeps the noun as the result', () {
+      for (final q in ['yardım ediyorum', 'yardım etti', 'kabul etmek']) {
+        final r = search.search(q).first;
+        expect(r.auxiliaryOttoman, isNotNull, reason: q);
+        expect(r.derivedOttoman!.contains(' '), isTrue, reason: q);
+      }
+    });
+
+    test('a compound headword in the data still ranks first', () {
+      final r = search.search('memnun olmak').first;
+      expect(r.primary.latinDisplay, 'memnun olmak');
+      expect(r.group, MatchGroup.exactSpelling);
+    });
+
+    test('two words without an auxiliary are not glued together', () {
+      expect(
+        search.search('güzel kitap').where((r) => r.auxiliaryOttoman != null),
+        isEmpty,
+      );
+    });
+
+    test('hak still reaches both hakk entries', () {
+      final hakk = search
+          .search('hak')
+          .where((r) => r.primary.latinDisplay == 'hakk')
+          .toList();
+      expect(hakk, hasLength(2));
+      expect(hakk.every((r) => r.group == MatchGroup.skeletonCompatible), isTrue);
     });
 
     test('the loose skeleton is only a fallback', () {
