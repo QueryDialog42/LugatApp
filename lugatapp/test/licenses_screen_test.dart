@@ -35,10 +35,9 @@ void main() {
     );
     final label = find.text(LicensesScreen.debugModeLabel);
     expect(label, findsOneWidget);
-    expect(find.byType(LicensePage), findsOneWidget);
     expect(
       t.getTopLeft(label).dy,
-      greaterThanOrEqualTo(t.getBottomLeft(find.byType(LicensePage)).dy),
+      greaterThan(t.getBottomLeft(find.text(LicensesScreen.siteLabel)).dy),
     );
 
     await t.tap(label);
@@ -147,6 +146,38 @@ void main() {
       t.getTopLeft(version).dy,
       greaterThan(t.getTopLeft(find.text(LicensesScreen.applicationName)).dy),
     );
+  });
+
+  testWidgets('no license list is shown; the site link opens the website', (
+    t,
+  ) async {
+    final opened = <Uri>[];
+    await t.pumpWidget(
+      MaterialApp(
+        theme: lugatTheme(Brightness.light),
+        home: LicensesScreen(
+          openUrl: (url) async {
+            opened.add(url);
+            return true;
+          },
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(find.byType(LicensePage), findsNothing);
+    final powered = find.text(LicensesScreen.poweredByFlutter);
+    final link = find.text(LicensesScreen.siteLabel);
+    expect(powered, findsOneWidget);
+    expect(link, findsOneWidget);
+    expect(
+      t.getTopLeft(powered).dy,
+      greaterThan(t.getTopLeft(find.text('Sürüm 0.1.0 (1)')).dy),
+    );
+    expect(t.getTopLeft(link).dy, greaterThan(t.getBottomLeft(powered).dy));
+
+    await t.tap(link);
+    await t.pump();
+    expect(opened, [Uri.parse('https://lugathome.pages.dev')]);
   });
 
   test('the version label omits an empty build number', () {

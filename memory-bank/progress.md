@@ -318,7 +318,7 @@
 ## Left to build
 - Phase 5: MatchCard ("öneriler" cards for the other results), overall layout polish, then the license/sources screen design. The hamburger drawer is no longer needed for the theme (the Dark mode switch replaced it); ask the user whether a drawer is still wanted.
 - Remove or hide the Debug mode switch before release.
-- Website `lugat-site/` (licenses + privacy, TR/EN) built 2026-12-06 (`tools/build_site_assets.py`); not hosted yet. Then replace the in-app license page with the site link.
+- Website `lugat-site/` (licenses + privacy, TR/EN) built 2026-12-06 (`tools/build_site_assets.py`); hosted at https://lugathome.pages.dev. The in-app license page now shows only the name, version, Powered by Flutter and the site link (url_launcher) (2026-12-06).
 - Play release: 1024×500 feature graphic, screenshots, privacy policy URL, Data safety form, release signing key (release still signs with the debug key), AAB build.
 - Phase 6: performance, APK size, release docs.
 

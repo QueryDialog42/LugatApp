@@ -22,13 +22,20 @@ Between steps 15 and the next UI step, two data/search changes landed: compound 
 - Still missing for Play: feature graphic, screenshots, privacy policy URL, Data safety form, release signing key, AAB.
 
 ## License and privacy website (2026-12-06, step 1 done, waiting for the user's review)
-- User request: move all licenses to a website, now `lugat-site/` in the repo root (the user moved it there from `../lugat-site` on 2026-12-06), same colors, two pages: licenses and privacy. Answers: TR + EN; the in-app license page is later replaced by a link to the site (step 2, not started); no developer name or contact on the pages (the user enters them in Play Console).
+- User request: move all licenses to a website, now `lugat-site/` in the repo root (the user moved it there from `../lugat-site` on 2026-12-06), same colors, two pages: licenses and privacy. Answers: TR + EN; the in-app license page is later replaced by a link to the site (step 2, done the same day, see below); no developer name or contact on the pages (the user enters them in Play Console).
 - Plan: `/home/batug/.claude/plans/memory-bank-t-m-lisanslar-bul-smooth-minsky-of-1769b194-7870-4d31-ae0a-312228e9bd76.md`.
 - Site: static HTML/CSS, no JS, no external resources. `lisanslar.html`, `gizlilik.html`, `en/licenses.html`, `en/privacy.html`, `index.html` (redirect to lisanslar.html). Colors are the `LugatColors` light/dark tokens via `prefers-color-scheme`. No git repo there yet.
 - Generated assets: `tools/build_site_assets.py` (subset Commissioner/Crimson Pro WOFF, logo/favicons via `build_icons.py`, font OFL/FONTLOG copies, Flutter NOTICES from the release build as `licenses/third_party_notices.txt`). Needs a fresh `fvm flutter build apk --release` first; two runs give identical files.
 - The site adds the data attribution the app never showed (Wiktionary CC BY-SA, public-domain headwords, CHURRO CC BY 4.0 with the EMNLP 2025 citation from the HF card) and states the DB is CC BY-SA 4.0.
 - Privacy claims rest on: the release manifest requests no permissions (no INTERNET; checked 2026-12-06), settings.json holds only themeMode/ottomanFont, no search history, clipboard only on long press.
 - Step 2 needs the hosting URL (GitHub Pages under the user's account is likely, unconfirmed). Keep OFL/FONTLOG files in the APK when the page becomes a link.
+
+## License page → site link (2026-12-06, step 2 done, waiting for the phone test)
+- The site is live at `https://lugathome.pages.dev` (a Cloudflare Pages domain; the user set up the hosting).
+- User request: delete the licenses from LicensesScreen and put the site link under "Powered by Flutter". User choice: the tap opens the phone's browser (url_launcher), not copy or plain text.
+- `LicensesScreen` no longer uses Flutter's `LicensePage`: an empty AppBar (back arrow), then `LÜGÂT`, `Sürüm …`, `Powered by Flutter`, the underlined primary-colored link `lugathome.pages.dev` (`LicensesScreen.siteLink`), then the Debug/Dark mode switches. `openUrl` is injectable for tests.
+- `main.dart` no longer registers the font OFL/FONTLOG texts; the files stay bundled as assets (OFL needs the license with each copy).
+- Release manifest still requests no permissions (checked after adding url_launcher); the `https` VIEW intent is in `<queries>`. The site's privacy pages mention the link; `third_party_notices.txt` was regenerated with url_launcher.
 
 ## Sülüs font for the scripts dialog (2026-12-05, step 16, done)
 - Layla Thuluth (OFL) is the only free Thuluth font found. Its ی had no init/medi forms (8,393 entries broken). The user chose to patch it.

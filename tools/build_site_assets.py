@@ -30,7 +30,7 @@ ROOT = Path(__file__).resolve().parent.parent
 APP = ROOT / "lugatapp"
 FONTS = APP / "assets/fonts"
 NOTICES = APP / "build/app/intermediates/flutter/release/flutter_assets/NOTICES.Z"
-REQUIRED_PACKAGES = ("package_info_plus", "sqlite3", "path_provider")
+REQUIRED_PACKAGES = ("package_info_plus", "sqlite3", "path_provider", "url_launcher")
 
 WEB_FONTS = {
     "commissioner": ("Commissioner-VariableFont.ttf", "commissioner.woff"),
