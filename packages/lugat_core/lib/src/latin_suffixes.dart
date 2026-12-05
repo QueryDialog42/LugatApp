@@ -10,6 +10,7 @@ enum LatinSlot {
   nominalizer,
   tense,
   negation,
+  voice,
 }
 
 /// Personal ending type.
@@ -72,6 +73,9 @@ class LatinSuffix {
   /// Only stripped at a hyphen in the input.
   final bool hyphenOnly;
 
+  /// Temporal -kü that attaches directly to the root.
+  final bool direct;
+
   /// Creates a suffix template.
   const LatinSuffix(
     this.rule,
@@ -87,6 +91,7 @@ class LatinSuffix {
     this.foreign = false,
     this.restore = const [],
     this.hyphenOnly = false,
+    this.direct = false,
   });
 }
 
@@ -134,6 +139,7 @@ const List<LatinSuffix> latinSuffixes = [
   LatinSuffix('arabic-plural-un', LatinSlot.plural, 'un', foreign: true),
   LatinSuffix('arabic-plural-in', LatinSlot.plural, 'in', foreign: true),
   LatinSuffix('rel-ki', LatinSlot.ki, 'ki', poss3: true),
+  LatinSuffix('rel-ki', LatinSlot.ki, 'kü', poss3: true, direct: true),
   LatinSuffix('der-li', LatinSlot.derivational, 'lI'),
   LatinSuffix('der-siz', LatinSlot.derivational, 'sIz'),
   LatinSuffix('der-lik', LatinSlot.derivational, 'lIk'),
@@ -153,6 +159,7 @@ const List<LatinSuffix> latinSuffixes = [
   LatinSuffix('conv-ip', LatinSlot.nominalizer, '(y)Ip'),
   LatinSuffix('conv-ince', LatinSlot.nominalizer, '(y)IncA'),
   LatinSuffix('conv-arak', LatinSlot.nominalizer, '(y)ArAk'),
+  LatinSuffix('der-ici', LatinSlot.nominalizer, '(y)IcI'),
   LatinSuffix('prog', LatinSlot.tense, '(I)yor'),
   LatinSuffix('past', LatinSlot.tense, 'DI', shortBase: true),
   LatinSuffix('evid', LatinSlot.tense, 'mIş'),
@@ -164,8 +171,22 @@ const List<LatinSuffix> latinSuffixes = [
   LatinSuffix('cond', LatinSlot.tense, 'sA', shortBase: true),
   LatinSuffix('necess', LatinSlot.tense, 'mAlI'),
   LatinSuffix('opt', LatinSlot.tense, '(y)A'),
+  LatinSuffix('opt1sg', LatinSlot.tense, '(y)AyIm'),
+  LatinSuffix('opt1pl', LatinSlot.tense, '(y)AlIm'),
+  LatinSuffix('imp2pl', LatinSlot.tense, '(y)In'),
+  LatinSuffix('imp2pl', LatinSlot.tense, '(y)InIz'),
+  LatinSuffix('imp3sg', LatinSlot.tense, 'sIn'),
+  LatinSuffix('imp3pl', LatinSlot.tense, 'sInlAr'),
   LatinSuffix('neg', LatinSlot.negation, 'mA'),
   LatinSuffix('neg', LatinSlot.negation, 'mI', beforeProg: true),
+  LatinSuffix('voice-pass', LatinSlot.voice, 'Il'),
+  LatinSuffix('voice-pass', LatinSlot.voice, 'In'),
+  LatinSuffix('voice-pass', LatinSlot.voice, 'n'),
+  LatinSuffix('voice-caus', LatinSlot.voice, 'DIr'),
+  LatinSuffix('voice-caus', LatinSlot.voice, 't'),
+  LatinSuffix('voice-caus', LatinSlot.voice, 'Ir'),
+  LatinSuffix('voice-caus', LatinSlot.voice, 'Ar'),
+  LatinSuffix('voice-recip', LatinSlot.voice, 'Iş'),
 ];
 
 /// Rule ids of Persian and Arabic morphology.

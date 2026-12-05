@@ -425,4 +425,63 @@ void main() {
       expect(_stripper({'kelam'}).analyze('kelâm-dan'), isEmpty);
     });
   });
+
+  group('known gaps closed', () {
+    final verbs = _stripper({'yazmak', 'okumak', 'görmek', 'bilmek'});
+
+    test('multi-word light-verb compounds: cezb etti -> cezb etmek', () {
+      final s = _stripper({'cezbetmek'});
+      expect(s.analyze('cezb etti').single.root, 'cezbetmek');
+      final c = s.analyze('cezb ediyor').single;
+      expect(c.root, 'cezbetmek');
+      expect(c.rules.first, 'softening-reversal');
+    });
+
+    test('voice: passive, causative, reciprocal', () {
+      expect(verbs.analyze('yazıldı').first.rules,
+          ['verb-infinitive', 'voice-pass', 'past']);
+      expect(verbs.analyze('okundu').first.root, 'okumak');
+      expect(verbs.analyze('bilindi').first.root, 'bilmek');
+      expect(verbs.analyze('yazdırmadı').first.suffixes, ['dır', 'ma', 'dı']);
+      expect(verbs.analyze('yazdırıldı').first.suffixes, ['dır', 'ıl', 'dı']);
+      expect(verbs.analyze('görüştük').first.root, 'görmek');
+    });
+
+    test('a lexicalized voice form wins when it is a headword', () {
+      final c = _stripper({'yazmak', 'yazdırmak'}).analyze('yazdırdı').first;
+      expect(c.root, 'yazdırmak');
+    });
+
+    test('voice suffixes need a verbal context', () {
+      expect(_stripper({'kalem'}).analyze('kalemildi'), isEmpty);
+    });
+
+    test('imperative and optative', () {
+      expect(verbs.analyze('yazınız').map((c) => c.root), contains('yazmak'));
+      expect(verbs.analyze('okuyun').first.rules,
+          ['verb-infinitive', 'imp2pl', 'buffer-y']);
+      expect(
+          verbs.analyze('yazsın').first.rules, ['verb-infinitive', 'imp3sg']);
+      expect(
+          verbs.analyze('yazalım').first.rules, ['verb-infinitive', 'opt1pl']);
+    });
+
+    test('temporal -kü attaches directly', () {
+      final s = _stripper({'dün', 'bugün'});
+      expect(s.analyze('dünkü').single.rules, ['rel-ki']);
+      expect(s.analyze('bugünküler').single.suffixes, ['kü', 'ler']);
+      expect(s.analyze('dünkünü').single.suffixes, ['kü', 'nü']);
+    });
+
+    test('agentive -(y)IcI derives from verbs', () {
+      final c = verbs.analyze('yazıcılar').first;
+      expect(c.root, 'yazmak');
+      expect(c.suffixes, ['ıcı', 'lar']);
+    });
+
+    test('ties on the same root prefer the innermost slot', () {
+      final c = _stripper({'kalem'}).analyze('kalemim').single;
+      expect(c.rules, ['poss1sg']);
+    });
+  });
 }

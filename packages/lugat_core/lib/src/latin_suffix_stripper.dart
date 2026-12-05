@@ -131,7 +131,8 @@ class LatinSuffixStripper {
         harmonyViolation: inner.any((s) => s.violation),
         apostrophe: apostrophe,
       );
-      final entry = _Entry(candidate, aligned);
+      final entry = _Entry(
+          candidate, aligned, [for (final s in st.steps) s.suffix.slot.index]);
       final previous = ctx.best[root];
       if (previous == null || _compareEntries(entry, previous) < 0) {
         ctx.best[root] = entry;
@@ -142,7 +143,7 @@ class LatinSuffixStripper {
 
 bool _canEmit(LatinSuffix s) =>
     !s.needsPoss3 &&
-    s.slot != LatinSlot.ki &&
+    (s.slot != LatinSlot.ki || s.direct) &&
     s.person != LatinPerson.short &&
     s.person != LatinPerson.verbBase;
 
@@ -191,8 +192,9 @@ class _Boundary {
 class _Entry {
   final StripCandidate candidate;
   final bool aligned;
+  final List<int> slots;
 
-  _Entry(this.candidate, this.aligned);
+  _Entry(this.candidate, this.aligned, this.slots);
 }
 
 class _Step {
@@ -227,7 +229,10 @@ class _State {
     final outer = _outer;
     if (outer != null) {
       if (outer.needsPoss3 && !s.poss3) return false;
-      if (outer.slot == LatinSlot.ki && s.rule != 'loc' && s.rule != 'gen') {
+      if (outer.slot == LatinSlot.ki &&
+          !outer.direct &&
+          s.rule != 'loc' &&
+          s.rule != 'gen') {
         return false;
       }
       if (outer.person == LatinPerson.short && !s.shortBase) return false;
@@ -246,8 +251,11 @@ class _State {
       return false;
     }
     if (s.slot == LatinSlot.ki && kiUsed) return false;
+    if (outer != null && outer.direct) return false;
     if (s.slot == LatinSlot.tense && nominal) return false;
-    if (s.slot == LatinSlot.negation && steps.isNotEmpty && !verbal) {
+    if ((s.slot == LatinSlot.negation || s.slot == LatinSlot.voice) &&
+        steps.isNotEmpty &&
+        !verbal) {
       return false;
     }
     return true;
@@ -255,13 +263,14 @@ class _State {
 
   _State after(_Step step) {
     final s = step.suffix;
-    final end = LatinSlot.values.length;
     final nextMin = switch (s.slot) {
       LatinSlot.derivational => s.slot.index,
       LatinSlot.ki => LatinSlot.caseMarker.index,
       LatinSlot.nominalizer => LatinSlot.negation.index,
-      LatinSlot.tense => s.negIncluded ? end : LatinSlot.negation.index,
-      LatinSlot.negation => end,
+      LatinSlot.tense =>
+        s.negIncluded ? LatinSlot.voice.index : LatinSlot.negation.index,
+      LatinSlot.negation => LatinSlot.voice.index,
+      LatinSlot.voice => LatinSlot.voice.index,
       _ => s.slot.index + 1,
     };
     final isNominal = s.slot.index >= LatinSlot.caseMarker.index &&
@@ -360,6 +369,10 @@ int _compareEntries(_Entry x, _Entry y) {
   if (c != 0) return c;
   c = a.root.compareTo(b.root);
   if (c != 0) return c;
+  for (var i = 0; i < x.slots.length && i < y.slots.length; i++) {
+    c = y.slots[i].compareTo(x.slots[i]);
+    if (c != 0) return c;
+  }
   c = a.suffixes.join('+').compareTo(b.suffixes.join('+'));
   if (c != 0) return c;
   return a.rules.join('+').compareTo(b.rules.join('+'));
