@@ -1,1 +1,1 @@
-Offline Ottoman Turkish dictionary: search in Latin or Ottoman script.
+Ottoman Turkish spelling guide: search in Latin or Ottoman script, offline.

@@ -1,4 +1,4 @@
-Lügât is an offline dictionary for finding the spelling and meaning of Ottoman Turkish words. The whole dictionary is stored on your device; no internet connection is needed.
+Lügât is an Ottoman Turkish spelling guide. It helps you find the spelling and meaning of Ottoman Turkish words. The whole dictionary is stored on your device; no internet connection is needed.
 
 The app's interface and meanings are in Turkish.
 
@@ -16,7 +16,7 @@ Entry page
 • Light and dark theme
 
 Sources
-The dictionary has more than 70,000 headwords. Turkish meanings come from Wiktionary (CC BY-SA license, via kaikki.org). Most headwords come from the index of four public-domain works: Kâmûs-ı Türkî, Kâmûs-ı Osmânî, Kâmûsü'l-A'lâm and Lugat-ı Remzi; for these only the spelling is shown. All sources and licenses are listed on the license page inside the app.
+The dictionary has more than 70,000 headwords. Turkish meanings come from Wiktionary (CC BY-SA license, via kaikki.org). Most headwords come from the index of four public-domain works: Kâmûs-ı Türkî, Kâmûs-ı Osmânî, Kâmûsü'l-A'lâm and Lugat-ı Remzi; for these only the spelling is shown. All sources and licenses are listed at lugathome.pages.dev.
 
 Good to know
 • More than 11,000 entries have Turkish meanings; the others show only the spelling and transcription.

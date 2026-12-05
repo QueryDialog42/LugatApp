@@ -1,4 +1,4 @@
-Lügât, Osmanlı Türkçesi kelimelerin yazılışını ve anlamını bulmak için hazırlanmış çevrimdışı bir sözlüktür. Bütün sözlük cihazın içindedir; internet bağlantısı gerekmez.
+Lügât, Osmanlı Türkçesi imlâ kılavuzudur. Kelimelerin yazılışını ve anlamını bulmanızı sağlar. Bütün sözlük cihazın içindedir; internet bağlantısı gerekmez.
 
 Arama
 • Latin harfleriyle yazın: kalem, kitâb, kitap
@@ -14,7 +14,7 @@ Madde sayfası
 • Açık ve koyu tema
 
 Kaynaklar
-Sözlükte 70.000'den fazla madde başı vardır. Türkçe anlamlar Vikisözlük'ten (Wiktionary, CC BY-SA lisansı, kaikki.org aracılığıyla) alınmıştır. Madde başlarının çoğu kamu malı dört eserin dizininden gelir: Kâmûs-ı Türkî, Kâmûs-ı Osmânî, Kâmûsü'l-A'lâm ve Lugat-ı Remzi. Bu maddelerde yalnızca yazılış gösterilir. Kaynakların ve lisansların tamamı uygulamanın içindeki lisans sayfasında listelenmiştir.
+Sözlükte 70.000'den fazla madde başı vardır. Türkçe anlamlar Vikisözlük'ten (Wiktionary, CC BY-SA lisansı, kaikki.org aracılığıyla) alınmıştır. Madde başlarının çoğu kamu malı dört eserin dizininden gelir: Kâmûs-ı Türkî, Kâmûs-ı Osmânî, Kâmûsü'l-A'lâm ve Lugat-ı Remzi. Bu maddelerde yalnızca yazılış gösterilir. Kaynakların ve lisansların tamamı lugathome.pages.dev adresinde listelenmiştir.
 
 Bilinmesi gerekenler
 • 11.000'den fazla maddede Türkçe anlam vardır; diğer maddelerde yalnızca yazılış ve okunuş bulunur.
