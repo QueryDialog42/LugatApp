@@ -21,6 +21,15 @@ Between steps 15 and the next UI step, two data/search changes landed: compound 
 - Version: the user bumped pubspec to `0.1.1+1` (2026-12-06, uncommitted); the license page reads it at runtime, so it shows `Sürüm 0.1.1 (1)`.
 - Still missing for Play: feature graphic, screenshots, privacy policy URL, Data safety form, release signing key, AAB.
 
+## License and privacy website (2026-12-06, step 1 done, waiting for the user's review)
+- User request: move all licenses to a website, now `lugat-site/` in the repo root (the user moved it there from `../lugat-site` on 2026-12-06), same colors, two pages: licenses and privacy. Answers: TR + EN; the in-app license page is later replaced by a link to the site (step 2, not started); no developer name or contact on the pages (the user enters them in Play Console).
+- Plan: `/home/batug/.claude/plans/memory-bank-t-m-lisanslar-bul-smooth-minsky-of-1769b194-7870-4d31-ae0a-312228e9bd76.md`.
+- Site: static HTML/CSS, no JS, no external resources. `lisanslar.html`, `gizlilik.html`, `en/licenses.html`, `en/privacy.html`, `index.html` (redirect to lisanslar.html). Colors are the `LugatColors` light/dark tokens via `prefers-color-scheme`. No git repo there yet.
+- Generated assets: `tools/build_site_assets.py` (subset Commissioner/Crimson Pro WOFF, logo/favicons via `build_icons.py`, font OFL/FONTLOG copies, Flutter NOTICES from the release build as `licenses/third_party_notices.txt`). Needs a fresh `fvm flutter build apk --release` first; two runs give identical files.
+- The site adds the data attribution the app never showed (Wiktionary CC BY-SA, public-domain headwords, CHURRO CC BY 4.0 with the EMNLP 2025 citation from the HF card) and states the DB is CC BY-SA 4.0.
+- Privacy claims rest on: the release manifest requests no permissions (no INTERNET; checked 2026-12-06), settings.json holds only themeMode/ottomanFont, no search history, clipboard only on long press.
+- Step 2 needs the hosting URL (GitHub Pages under the user's account is likely, unconfirmed). Keep OFL/FONTLOG files in the APK when the page becomes a link.
+
 ## Sülüs font for the scripts dialog (2026-12-05, step 16, done)
 - Layla Thuluth (OFL) is the only free Thuluth font found. Its ی had no init/medi forms (8,393 entries broken). The user chose to patch it.
 - `tools/build_fonts.py` builds `Lugat Sulus`: the ی forms are added and the font is renamed under the OFL. The dialog shows `Sülüs · Lugat Sülüs` as the fourth sample.
