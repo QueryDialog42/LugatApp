@@ -6,6 +6,8 @@ export 'src/arabic_suffix_stripper.dart';
 export 'src/dictionary_search.dart';
 export 'src/latin_normalizer.dart';
 export 'src/latin_suffix_stripper.dart';
+export 'src/ottoman_form.dart';
 export 'src/search_keys.dart';
 export 'src/skeleton.dart';
+export 'src/skeleton_strip.dart';
 export 'src/suffix_types.dart';

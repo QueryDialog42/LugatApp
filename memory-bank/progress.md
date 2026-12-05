@@ -143,6 +143,48 @@
   - Aref Ruqaa lacks ڭ (13 of 16,577 entries); that letter falls back to Noto Naskh. Noto Nastaliq Urdu covers all tested Ottoman letters but is Urdu-styled.
 - App: 43 tests pass; `fvm flutter analyze` is clean; the debug APK builds.
 
+## Phase 5 step 5: result tiles follow the chosen Ottoman font (2026-12-05)
+- `lib/ui/components/ottoman_text_style.dart`: `ottomanTextStyle(context, base)` resolves `OttomanScriptsDialog.chosenFont(SettingsScope.of(context)?.ottomanFont)` and returns `base` in that family, falling back to Noto Naskh.
+- `EntryHeader` and the scaffold `_EntryBlock` in `search_screen.dart` both use it, so the Ottoman spelling and the vocalized forms in the result tiles match the header's font. The hardcoded `arabicFont` constant is gone.
+- `search_screen_test.dart`: a result tile keeps the chosen font (Aref Ruqaa) at 24 px and 20 px. 44 tests pass; `fvm dart analyze` is clean.
+
+## Phase 5 step 6: derived Ottoman spelling for stripped roots (2026-12-05)
+- `packages/lugat_core/lib/src/ottoman_form.dart` (new, exported from `lugat_core.dart`):
+  - `ottomanSuffix(rule, latinSurface)` picks the written variant of `arabicSuffixes` whose consonants best match the Latin surface (`dan` → `دن`, `ten` → `تن`, `ım` → `م`, `ları` → `لری`). No new spelling table: the surfaces are the ones measured from UD BOUN.
+  - `ottomanInflectedForm(rootArabic, candidate)` writes the root first, then every suffix; Arabic-script candidates are joined as written. An unmapped rule (`opt`, `conv-icek`, …) returns null, so no partial or invented word is shown.
+  - The Latin→Arabic consonant map used only for variant scoring carries a `needs human verification` flag.
+- `dictionary_search.dart`: `_Hit` carries the `StripCandidate`; `SearchResult.candidate` and `SearchResult.derivedOttoman` expose it. Only stripped hits have a candidate, so exact and skeleton results are unchanged.
+- App: `ResultView.derivedOttoman`; `EntryHeaderData.fromResult(result, query:)` puts the derived spelling in the header's Ottoman slot and the query as typed in its Latin slot. `_ResultTile` shows only the root entry.
+- Verified on the real DB: `kitabımdan` → root `kitâb`, derived `کتابمدن`. `kitabdan` → `کتابدن`.
+- Tests: `lugat_core` 201 pass, `lugatapp` 45 pass, both analyzers clean.
+
+## Phase 5 step 7: consonant-only queries reach the root (2026-12-05)
+- Reported by the user: typing `ktbmdn` showed nothing, because the Latin stripper needs vowels and the skeleton groups only match whole words.
+- `packages/lugat_core/lib/src/skeleton_strip.dart` (new, exported): `stripSkeleton(querySkeleton, exists:)` strips suffix skeletons from the query skeleton with the same slot rules as the Latin stripper, and keeps the analyses whose root skeleton is a `latinSkeletonFull` key. `minRootLength` is 3 so `klm` does not strip to `kl` + `-m`.
+- `latinSuffixSurfaces(suffix)` exposes the realized surfaces of a template, so the skeleton table is built from the same table the stripper uses.
+- `QueryPlanner(latinSkeletonRootExists:)` adds those lookups as `MatchSource.stripped` on `KeyKind.latinSkeletonFull`; `SqliteDictionaryIndex.search` passes the key set.
+- Ranking: skeleton-stripped hits skip the length gap and the sense-count tie-break, so the earliest entry wins (`kitâb` #229 before `aktâb` #797). Documented in `_compare`.
+- Verified on the real DB: `ktbmdn` → `kitâb` first, derived `کتابمدن`; `ktbdn` → `کتابدن`; `klm` and `kalem` unchanged.
+- Tests: `lugat_core` 204 pass, `lugatapp` 45 pass, both analyzers clean.
+
+## Phase 5 step 8: kaf-ı nuni for a word-final n (2026-12-05)
+- User rule: the final n of `kalemlerimin` must be kaf-ı nuni (ڭ), without dots.
+- `ottoman_form.dart`: `_finalNunRules` (`gen`, `poss2sg`, `pers2sg`) and `_finalNunSuffix`, which strips the dotted nun or kaf the table writes and appends `kafINuni`; the pronominal n is kept when the preceding form ends with a vowel (`قلمڭ`, `کتابینڭ`).
+- `bin/search.dart` now prints `→ derived form`, so the CLI shows what the app shows.
+- Verified on the real DB: `kalemlerimin` → `قلملرمڭ` (final letter ڭ), `kitabımdan` → `کتابمدن` unchanged.
+- Open: the poss1sg `-im` is written `م`, so the word is `قلملرمڭ`, not `قلملریمڭ`. Choosing `یم` needs a vowel/consonant rule for the variant (a length tie-break was tried and reverted: it broke `کتابمدن` into `کتابیمدن`). Awaiting the user's decision.
+- Tests: `lugat_core` 206 pass, `lugatapp` 45 pass, both analyzers clean.
+
+## Phase 5 step 9: ş is no longer folded to s (2026-12-05)
+- User rule: `ş` and `s` must not be treated as the same; `mahser` must not return `mhşur`.
+- Reproduced: `mahser` → `mûhiş` / `موحشور`, because `latinSkeleton` folded `ş` to `s` (`mahser` = `mhsr`, `mûhiş` = `mhş`), so the skeleton stripper read `mhs` + `-r`.
+- `skeleton.dart`: the `ş`→`s` fold is gone from `latinSkeleton` and from `_latinShapeFolds`. `ğ`→`g` was restored after an edit dropped it by accident (`skeleton_test` caught it).
+- `skeleton_test.dart`: `şeyh` is now `şyh`/`ş`, plus `şehr`/`seher` kept apart.
+- The DB's `match_keys` are built from these functions, so `03_keys` → `04_build_db` → `05_bundle_db` were re-run and `lugatapp/assets/db/lugat.db` re-bundled.
+- Verified: `mahser` → only `mahsus`; `mûhiş` gone. `şehr` → `şehr`, `şehîr`, `şehir`; `seher` → 0 results.
+- Open: `mahser` still reaches `mahsus` through a one-letter skeleton suffix (`mahsus` + `-r`, derived `مخصوصور`). Suppressing one-letter skeleton strips is not done; awaiting the user's decision.
+- Tests: `lugat_core` 206 pass, `lugatapp` 45 pass, both analyzers clean.
+
 ## Left to build
 - Phase 5: MatchCard ("öneriler" cards for the other results), overall layout polish, then the license/sources screen design. The hamburger drawer is no longer needed for the theme (the Dark mode switch replaced it); ask the user whether a drawer is still wanted.
 - Remove or hide the Debug mode switch before release.

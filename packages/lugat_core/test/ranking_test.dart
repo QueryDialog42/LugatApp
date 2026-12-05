@@ -67,8 +67,7 @@ void main() {
     });
 
     test('a Turkish meaning beats no meaning at equal length', () {
-      final s = searchOver([_e(1, 'kalem', senses: 0), _e(2, 'kilim')]);
-      expect(latins(s.search('klm')), ['kilim', 'kalem']);
+      final s = searchOver([_e(1, 'kalem', senses: 0), _e(2, 'kilim')]);      expect(latins(s.search('klm')), ['kilim', 'kalem']);
     });
 
     test('skeleton hits must be written like the query', () {
@@ -183,6 +182,27 @@ void main() {
       }
     });
 
+    test('kitabımdan spells the query from the kitâb root', () {
+      final r = search.search('kitabımdan').first;
+      expect(r.primary.latinDisplay, 'kitâb');
+      expect(r.group, MatchGroup.stripped);
+      expect(r.derivedOttoman, 'کتابمدن');
+    });
+
+    test('ktbmdn reaches the kitâb root through the skeletons', () {
+      final r = search.search('ktbmdn').first;
+      expect(r.primary.latinDisplay, 'kitâb');
+      expect(r.group, MatchGroup.stripped);
+      expect(r.candidate!.suffixes, ['im', 'dan']);
+      expect(r.derivedOttoman, 'کتابمدن');
+    });
+
+    test('ktbdn spells kitabdan', () {
+      final r = search.search('ktbdn').first;
+      expect(r.primary.latinDisplay, 'kitâb');
+      expect(r.derivedOttoman, 'کتابدن');
+    });
+
     test('kitabı and kalemden rank the stripped root first', () {
       expect(search.search('kitabı').first.primary.latinDisplay, 'kitâb');
       expect(search.search('kitabı').first.group, MatchGroup.stripped);
@@ -221,6 +241,40 @@ void main() {
         final groups = [for (final r in rs) r.group.index];
         expect(groups, orderedEquals([...groups]..sort()), reason: q);
       }
+    });
+  });
+
+  group('derived Ottoman spelling', () {
+    DictionarySearch searchOver(List<EntryFacts> entries) {
+      final index = _MemoryIndex();
+      entries.forEach(index.add);
+      final latin = <String>{
+        for (final e in entries)
+          for (final f in e.latinForms) latinVoicingKey(f),
+      };
+      return DictionarySearch(
+        index,
+        QueryPlanner(
+            latinRootExists: latin.contains, arabicRootExists: (_) => false),
+      );
+    }
+
+    test('a stripped root spells the query with Ottoman suffixes', () {
+      final s = searchOver([_e(1, 'kitâb', arabic: 'کتاب')]);
+      final r = s.search('kitabımdan').first;
+      expect(r.group, MatchGroup.stripped);
+      expect(r.candidate!.suffixes, ['ım', 'dan']);
+      expect(r.derivedOttoman, 'کتابمدن');
+    });
+
+    test('an exact hit has no derived spelling', () {
+      final s = searchOver([_e(1, 'kitâb', arabic: 'کتاب')]);
+      expect(s.search('kitâb').first.derivedOttoman, isNull);
+    });
+
+    test('a root without an Arabic spelling has no derived spelling', () {
+      final s = searchOver([_e(1, 'kitâb')]);
+      expect(s.search('kitabımdan').first.derivedOttoman, isNull);
     });
   });
 }

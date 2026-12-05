@@ -35,7 +35,8 @@ void main(List<String> args) {
       stdout.writeln('  ${r.group.name.padRight(18)} '
           '${e.latinDisplay ?? '—'}  ${e.arabic ?? '—'}  '
           'senses=${r.entries.fold<int>(0, (n, x) => n + x.senseCount)}  '
-          '$ids');
+          '$ids'
+          '${r.derivedOttoman == null ? '' : '  → ${r.derivedOttoman}'}');
     }
   }
   index.close();

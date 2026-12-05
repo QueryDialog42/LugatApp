@@ -6,8 +6,8 @@
   "enwikt": 8389
  },
  "entries_no_turkish_meaning": 8389,
- "run_at": "2026-12-05T10:55:10.427200+00:00",
- "size_bytes": 11124736,
+ "run_at": "2026-12-05T13:44:07.976305+00:00",
+ "size_bytes": 11128832,
  "schema_version": 1,
  "integrity_check": "ok",
  "foreign_key_violations": 0,
@@ -28,8 +28,8 @@
   "arabic_strict": 14873,
   "latin_accent": 15102,
   "latin_ascii": 14798,
-  "latin_skel_full": 8569,
-  "latin_skel_lean": 4925,
+  "latin_skel_full": 8835,
+  "latin_skel_lean": 5215,
   "latin_voicing": 15022
  },
  "counts": {
@@ -45,7 +45,7 @@
    "kind": "latin_skel_lean",
    "key": "klm",
    "hits": 13,
-   "avg_ms": 0.0103,
+   "avg_ms": 0.0096,
    "first_hits": [
     [
      "اقليم",
@@ -141,7 +141,7 @@
    "kind": "latin_voicing",
    "key": "kalem",
    "hits": 1,
-   "avg_ms": 0.0036,
+   "avg_ms": 0.0038,
    "first_hits": [
     [
      "قلم",
@@ -154,7 +154,7 @@
    "kind": "latin_accent",
    "key": "kitab",
    "hits": 2,
-   "avg_ms": 0.0046,
+   "avg_ms": 0.0038,
    "first_hits": [
     [
      "کتاب",
@@ -172,7 +172,7 @@
    "kind": "arabic_root",
    "key": "قلم",
    "hits": 1,
-   "avg_ms": 0.0039,
+   "avg_ms": 0.0037,
    "first_hits": [
     [
      "قلم",
@@ -185,7 +185,7 @@
    "kind": "arabic_skel_lean",
    "key": "قلم",
    "hits": 8,
-   "avg_ms": 0.0081,
+   "avg_ms": 0.0112,
    "first_hits": [
     [
      "اقليم",
@@ -233,7 +233,7 @@
    "kind": "latin_skel_lean",
    "key": "t",
    "hits": 268,
-   "avg_ms": 0.1448,
+   "avg_ms": 0.1658,
    "first_hits": [
     [
      "دو",

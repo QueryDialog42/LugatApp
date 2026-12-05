@@ -1,0 +1,79 @@
+import 'package:lugat_core/lugat_core.dart';
+import 'package:test/test.dart';
+
+StripCandidate _c(String root, List<String> suffixes, List<String> rules) =>
+    StripCandidate(root: root, suffixes: suffixes, rules: rules);
+
+void main() {
+  test('suffix variants follow the Latin surface', () {
+    expect(ottomanSuffix('abl', 'dan'), 'دن');
+    expect(ottomanSuffix('abl', 'ten'), 'تن');
+    expect(ottomanSuffix('loc', 'de'), 'ده');
+    expect(ottomanSuffix('loc', 'te'), 'ته');
+    expect(ottomanSuffix('poss1sg', 'ım'), 'م');
+    expect(ottomanSuffix('poss3pl', 'ları'), 'لری');
+    expect(ottomanSuffix('plural', 'lar'), 'لر');
+    expect(ottomanSuffix('dat', 'a'), 'ه');
+  });
+
+  test('a rule without an Ottoman counterpart has no spelling', () {
+    expect(ottomanSuffix('opt', 'a'), isNull);
+    expect(ottomanSuffix('conv-icek', 'ıcak'), isNull);
+  });
+
+  test('the root is written first, then the suffixes', () {
+    expect(
+      ottomanInflectedForm(
+        'کتاب',
+        _c('kitab', ['ım', 'dan'], ['poss1sg', 'abl']),
+      ),
+      'کتابمدن',
+    );
+    expect(
+      ottomanInflectedForm('کتاب', _c('kitab', ['dan'], ['abl'])),
+      'کتابدن',
+    );
+  });
+
+  test('an unmapped suffix yields no form', () {
+    expect(
+      ottomanInflectedForm('کتاب', _c('kitab', ['ıcak'], ['conv-icek'])),
+      isNull,
+    );
+  });
+
+  test('a word-final genitive n is written with kaf-ı nuni', () {
+    expect(
+      ottomanInflectedForm(
+        'قلم',
+        _c('kalem', ['ler', 'im', 'in'], ['plural', 'poss1sg', 'gen']),
+      ),
+      endsWith(kafINuni),
+    );
+    expect(
+      ottomanInflectedForm('قلم', _c('kalem', ['in'], ['gen'])),
+      'قلمڭ',
+    );
+    expect(
+      ottomanInflectedForm('قلم', _c('kalem', ['in'], ['poss2sg'])),
+      'قلمڭ',
+    );
+  });
+
+  test('a non-final n keeps its dots', () {
+    expect(
+      ottomanInflectedForm('قلم', _c('kalem', ['an'], ['part-an'])),
+      isNot(contains(kafINuni)),
+    );
+  });
+
+  test('Arabic-script suffixes are joined as written', () {
+    expect(
+      ottomanInflectedForm(
+        'کتاب',
+        _c('کتب', ['م', 'دن'], ['poss1sg', 'abl']),
+      ),
+      'کتابمدن',
+    );
+  });
+}

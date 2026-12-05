@@ -75,8 +75,6 @@ Skeleton latinSkeleton(String s) {
         mapped = 'ks';
       case 0x00E7:
         mapped = 'c';
-      case 0x015F:
-        mapped = 's';
       case 0x011F:
         full.add(0x67);
         continue;
@@ -112,7 +110,6 @@ const Map<String, String> _latinShapeFolds = {
   'w': 'v',
   'x': 'ks',
   'ç': 'c',
-  'ş': 's',
 };
 
 const String _latinShapeFillers = 'aeiou';

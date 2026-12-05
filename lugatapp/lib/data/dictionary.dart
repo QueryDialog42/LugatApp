@@ -78,8 +78,11 @@ class ResultView {
   /// Merged entries, best first.
   final List<EntryView> entries;
 
+  /// The query's Ottoman spelling when a stripped root was found.
+  final String? derivedOttoman;
+
   /// Creates a result view.
-  const ResultView(this.group, this.entries);
+  const ResultView(this.group, this.entries, {this.derivedOttoman});
 }
 
 /// Dictionary lookups used by the UI.
@@ -147,7 +150,11 @@ class SqliteDictionary implements Dictionary {
   @override
   List<ResultView> search(String query) => [
     for (final r in _search.search(query))
-      ResultView(r.group, [for (final e in r.entries) _view(e.id)]),
+      ResultView(
+        r.group,
+        [for (final e in r.entries) _view(e.id)],
+        derivedOttoman: r.derivedOttoman,
+      ),
   ];
 
   EntryView _view(int id) {

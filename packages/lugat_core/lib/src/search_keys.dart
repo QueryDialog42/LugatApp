@@ -3,6 +3,7 @@ import 'arabic_suffix_stripper.dart';
 import 'latin_normalizer.dart';
 import 'latin_suffix_stripper.dart';
 import 'skeleton.dart';
+import 'skeleton_strip.dart';
 import 'suffix_types.dart';
 
 /// A kind of match key, with the id stored in the dictionary DB.
@@ -128,15 +129,22 @@ class KeyLookup {
 class QueryPlanner {
   final LatinSuffixStripper _latin;
   final ArabicSuffixStripper _arabic;
+  final RootExists? _latinSkeleton;
 
   /// Creates a planner whose strippers validate roots with [latinRootExists]
   /// (in [KeyKind.latinVoicing] space) and [arabicRootExists] (in
   /// [KeyKind.arabicRoot] space).
+  ///
+  /// [latinSkeletonRootExists] validates root skeletons in
+  /// [KeyKind.latinSkeletonFull] space; when given, a consonant-only query
+  /// such as `ktbmdn` is stripped as skeletons too.
   QueryPlanner({
     required RootExists latinRootExists,
     required RootExists arabicRootExists,
+    RootExists? latinSkeletonRootExists,
   })  : _latin = LatinSuffixStripper(latinRootExists),
-        _arabic = ArabicSuffixStripper(arabicRootExists);
+        _arabic = ArabicSuffixStripper(arabicRootExists),
+        _latinSkeleton = latinSkeletonRootExists;
 
   /// Returns the lookups for [query]; empty if it has no usable characters.
   List<KeyLookup> plan(String query) {
@@ -144,6 +152,7 @@ class QueryPlanner {
     final keys = indexKeys(text);
     if (keys.isEmpty) return const [];
     final arabic = containsArabicScript(text);
+    final skeletonRoot = _latinSkeleton;
     final lookups = <KeyLookup>[
       for (final e in keys.entries)
         if (!e.key.skeleton) KeyLookup(e.key, e.value, MatchSource.exact),
@@ -154,6 +163,17 @@ class QueryPlanner {
           MatchSource.stripped,
           c,
         ),
+      if (!arabic && skeletonRoot != null)
+        for (final c in stripSkeleton(
+          latinSkeleton(text).full,
+          exists: skeletonRoot,
+        ))
+          KeyLookup(
+            KeyKind.latinSkeletonFull,
+            c.rootSkeleton,
+            MatchSource.stripped,
+            c.toStripCandidate(),
+          ),
       for (final e in keys.entries)
         if (e.key.skeleton) KeyLookup(e.key, e.value, MatchSource.skeleton),
     ];

@@ -1,10 +1,14 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lugat_core/lugat_core.dart';
 import 'package:lugatapp/data/dictionary.dart';
+import 'package:lugatapp/data/settings.dart';
 import 'package:lugatapp/ui/components/entry_header.dart';
 import 'package:lugatapp/ui/debug_mode.dart';
 import 'package:lugatapp/ui/search_screen.dart';
+import 'package:lugatapp/ui/settings_scope.dart';
 import 'package:lugatapp/ui/theme/app_theme.dart';
 import 'package:lugatapp/ui/theme/tokens.dart';
 
@@ -47,6 +51,70 @@ class _FakeDictionary implements Dictionary {
   }
 }
 
+class _FontDictionary implements Dictionary {
+  @override
+  List<ResultView> search(String query) => const [
+    ResultView(MatchGroup.skeletonCompatible, [
+      EntryView(
+        id: 1,
+        arabic: 'قلم',
+        arabicVocalized: [],
+        latin: 'kalem',
+        pos: 'noun',
+        etymology: [],
+        senses: [SenseView(['yazı aracı'], [])],
+        sources: [],
+      ),
+    ]),
+    ResultView(MatchGroup.skeletonCompatible, [
+      EntryView(
+        id: 2,
+        arabic: 'علم',
+        arabicVocalized: ['عِلْم'],
+        latin: 'ilim',
+        pos: 'noun',
+        etymology: [],
+        senses: [SenseView(['bilgi'], [])],
+        sources: [],
+      ),
+    ]),
+  ];
+}
+
+class _DerivedDictionary implements Dictionary {
+  @override
+  List<ResultView> search(String query) => const [
+    ResultView(
+      MatchGroup.stripped,
+      [
+        EntryView(
+          id: 1,
+          arabic: 'کتاب',
+          arabicVocalized: [],
+          latin: 'kitâb',
+          pos: 'noun',
+          etymology: [],
+          senses: [SenseView(['kitap'], [])],
+          sources: [],
+        ),
+      ],
+      derivedOttoman: 'کتابمدن',
+    ),
+    ResultView(MatchGroup.skeletonCompatible, [
+      EntryView(
+        id: 2,
+        arabic: 'كتب',
+        arabicVocalized: [],
+        latin: 'kütüb',
+        pos: 'noun',
+        etymology: [],
+        senses: [],
+        sources: [],
+      ),
+    ]),
+  ];
+}
+
 void main() {
   testWidgets('launch shows no entry; typing shows the best result on top', (
     t,
@@ -77,6 +145,75 @@ void main() {
     expect(find.text('Arapça • xyz'), findsOneWidget);
     expect(find.text('1. söz; kelime'), findsOneWidget);
     expect(find.text('2. ikinci (bkz. kelâm)'), findsOneWidget);
+  });
+
+  testWidgets('result tiles use the Ottoman font chosen in the dialog', (
+    t,
+  ) async {
+    final dir = Directory.systemTemp.createTempSync('lugat_result_font');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final settings = (await t.runAsync(
+      () => AppSettings.fromFile(File('${dir.path}/settings.json')),
+    ))!;
+    settings.ottomanFont = LugatFonts.ruqaaSample;
+    await t.pumpWidget(
+      SettingsScope(
+        notifier: settings,
+        child: MaterialApp(
+          theme: lugatTheme(Brightness.dark),
+          home: SearchScreen(dictionary: _FontDictionary()),
+        ),
+      ),
+    );
+    await t.enterText(find.byType(TextField), 'klm');
+    await t.pump();
+    final block = find.byWidgetPredicate(
+      (w) => w is DebugTag && w.name == 'Entry #2',
+    );
+    final arabic = t.widget<Text>(
+      find.descendant(of: block, matching: find.text('علم')),
+    );
+    expect(arabic.style!.fontFamily, LugatFonts.ruqaaSample);
+    expect(arabic.style!.fontSize, 24);
+    final vocalized = t.widget<Text>(
+      find.descendant(of: block, matching: find.text('عِلْم')),
+    );
+    expect(vocalized.style!.fontFamily, LugatFonts.ruqaaSample);
+    expect(vocalized.style!.fontSize, 20);
+  });
+
+  testWidgets('a derived query shows its Ottoman form in the header only', (
+    t,
+  ) async {
+    await t.pumpWidget(
+      MaterialApp(
+        theme: lugatTheme(Brightness.dark),
+        home: SearchScreen(dictionary: _DerivedDictionary()),
+      ),
+    );
+    await t.enterText(find.byType(TextField), 'ktbmdn');
+    await t.pump();
+    final header = find.byType(EntryHeader);
+    final derived = t.widget<Text>(
+      find.descendant(of: header, matching: find.text('کتابمدن')),
+    );
+    expect(derived.textDirection, TextDirection.rtl);
+    expect(derived.style!.fontFamily, LugatFonts.ottoman);
+    expect(
+      find.descendant(of: header, matching: find.text('ktbmdn')),
+      findsOneWidget,
+    );
+    final tile = find.byWidgetPredicate(
+      (w) => w is DebugTag && w.name == 'ResultTile 2 · skeletonCompatible',
+    );
+    expect(
+      find.descendant(of: tile, matching: find.text('کتابمدن')),
+      findsNothing,
+    );
+    expect(
+      find.descendant(of: tile, matching: find.text('kütüb')),
+      findsOneWidget,
+    );
   });
 
   testWidgets('an empty field shows only the prompt, in the middle', (t) async {

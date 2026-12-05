@@ -1,6 +1,6 @@
 {
  "script": "03_keys.py",
- "run_at": "2026-12-05T10:55:09.599223+00:00",
+ "run_at": "2026-12-05T13:44:07.044925+00:00",
  "counts": {
   "entries": 16763,
   "texts": 33567,
@@ -199,21 +199,13 @@
    ]
   },
   "latin_skel_full": {
-   "distinct_keys": 8569,
-   "keys_shared_by_entries": 2447,
-   "max_entries_per_key": 80,
+   "distinct_keys": 8835,
+   "keys_shared_by_entries": 2484,
+   "max_entries_per_key": 43,
    "top_keys": [
     [
      "sr",
-     80
-    ],
-    [
-     "sn",
-     46
-    ],
-    [
-     "s",
-     44
+     43
     ],
     [
      "d",
@@ -222,12 +214,20 @@
     [
      "l",
      39
+    ],
+    [
+     "kr",
+     39
+    ],
+    [
+     "şr",
+     37
     ]
    ]
   },
   "latin_skel_lean": {
-   "distinct_keys": 4925,
-   "keys_shared_by_entries": 1710,
+   "distinct_keys": 5215,
+   "keys_shared_by_entries": 1792,
    "max_entries_per_key": 268,
    "top_keys": [
     [
@@ -235,20 +235,20 @@
      268
     ],
     [
-     "sr",
-     155
-    ],
-    [
-     "s",
-     154
-    ],
-    [
      "l",
      147
     ],
     [
-     "st",
-     127
+     "tr",
+     123
+    ],
+    [
+     "n",
+     117
+    ],
+    [
+     "pt",
+     116
     ]
    ]
   },

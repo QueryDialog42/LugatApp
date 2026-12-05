@@ -2,14 +2,12 @@ import 'package:flutter/material.dart';
 
 import '../data/dictionary.dart';
 import 'components/entry_header.dart';
+import 'components/ottoman_text_style.dart';
 import 'components/search_bar.dart';
 import 'debug_mode.dart';
 import 'labels.dart';
 import 'licenses_screen.dart';
 import 'theme/tokens.dart';
-
-/// Font family of the bundled Noto Naskh Arabic.
-const String arabicFont = 'NotoNaskhArabic';
 
 /// Unstyled search screen for testing the dictionary.
 class SearchScreen extends StatefulWidget {
@@ -65,7 +63,7 @@ class _SearchScreenState extends State<SearchScreen> {
     final c = LugatColors.of(context);
     final rest = _results.skip(1).toList();
     final EntryHeaderData? header = _results.isNotEmpty
-        ? EntryHeaderData.fromResult(_results.first)
+        ? EntryHeaderData.fromResult(_results.first, query: _query)
         : _query.isNotEmpty
         ? EntryHeaderData.notFound(_query)
         : null;
@@ -226,19 +224,27 @@ class _EntryBlock extends StatelessWidget {
   Widget build(BuildContext context) {
     final e = entry;
     final etymology = e.etymology.isEmpty ? missing : e.etymology.join(', ');
+    final arabicStyle = ottomanTextStyle(
+      context,
+      const TextStyle(fontSize: 24),
+    );
+    final vocalizedStyle = ottomanTextStyle(
+      context,
+      const TextStyle(fontSize: 20),
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           e.arabic ?? missing,
           textDirection: TextDirection.rtl,
-          style: const TextStyle(fontFamily: arabicFont, fontSize: 24),
+          style: arabicStyle,
         ),
         for (final v in e.arabicVocalized)
           Text(
             v,
             textDirection: TextDirection.rtl,
-            style: const TextStyle(fontFamily: arabicFont, fontSize: 20),
+            style: vocalizedStyle,
           ),
         Text(e.latin ?? '$missing (çevrilemedi)'),
         Text('$etymology • ${posLabel(e.pos)}'),

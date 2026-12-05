@@ -1,7 +1,9 @@
 import 'arabic_normalizer.dart';
 import 'latin_normalizer.dart';
+import 'ottoman_form.dart';
 import 'search_keys.dart';
 import 'skeleton.dart';
+import 'suffix_types.dart';
 
 /// What ranking needs to know about one dictionary entry.
 class EntryFacts {
@@ -76,11 +78,24 @@ class SearchResult {
   /// The best group among [entries].
   final MatchGroup group;
 
+  /// The suffix analysis that found the root, for stripped results.
+  final StripCandidate? candidate;
+
   /// Creates a result.
-  const SearchResult(this.entries, this.group);
+  const SearchResult(this.entries, this.group, {this.candidate});
 
   /// The best entry.
   EntryFacts get primary => entries.first;
+
+  /// The query's Ottoman spelling, built from the root and the stripped
+  /// suffixes; null unless a stripped root has an Arabic spelling and every
+  /// suffix has an Ottoman counterpart.
+  String? get derivedOttoman {
+    final c = candidate;
+    final arabic = primary.arabic;
+    if (c == null || arabic == null) return null;
+    return ottomanInflectedForm(arabic, c);
+  }
 }
 
 /// Runs a query against a [DictionaryIndex] and ranks the hits.
@@ -140,7 +155,14 @@ class DictionarySearch {
         if (old == null ||
             group.index < old.group.index ||
             (group == old.group && order < old.strippedOrder)) {
-          best[id] = _Hit(facts, group, order);
+          best[id] = _Hit(
+            facts,
+            group,
+            order,
+            l.candidate,
+            l.source == MatchSource.stripped &&
+                l.kind == KeyKind.latinSkeletonFull,
+          );
         }
       }
     }
@@ -165,7 +187,11 @@ class DictionarySearch {
     }
     return [
       for (final group in merged.values.take(maxResults))
-        SearchResult([for (final h in group) h.facts], group.first.group),
+        SearchResult(
+          [for (final h in group) h.facts],
+          group.first.group,
+          candidate: group.first.candidate,
+        ),
     ];
   }
 
@@ -194,15 +220,19 @@ class DictionarySearch {
     if (byGroup != 0) return byGroup;
     final byOrder = a.strippedOrder.compareTo(b.strippedOrder);
     if (byOrder != 0) return byOrder;
-    final byLength = _lengthGap(a.facts, queryKey, arabicQuery)
-        .compareTo(_lengthGap(b.facts, queryKey, arabicQuery));
-    if (byLength != 0) return byLength;
+    final skeletonRoots = a.skeletonRoot && b.skeletonRoot;
+    if (!skeletonRoots) {
+      final byLength = _lengthGap(a.facts, queryKey, arabicQuery)
+          .compareTo(_lengthGap(b.facts, queryKey, arabicQuery));
+      if (byLength != 0) return byLength;
+    }
     final byMeaning =
         _bit(a.facts.senseCount == 0).compareTo(_bit(b.facts.senseCount == 0));
     if (byMeaning != 0) return byMeaning;
     final byForm =
         _bit(a.facts.formOrAltOf).compareTo(_bit(b.facts.formOrAltOf));
     if (byForm != 0) return byForm;
+    if (skeletonRoots) return a.facts.id.compareTo(b.facts.id);
     final bySenses = b.facts.senseCount.compareTo(a.facts.senseCount);
     if (bySenses != 0) return bySenses;
     return a.facts.id.compareTo(b.facts.id);
@@ -233,6 +263,9 @@ class _Hit {
   final EntryFacts facts;
   final MatchGroup group;
   final int strippedOrder;
+  final StripCandidate? candidate;
+  final bool skeletonRoot;
 
-  _Hit(this.facts, this.group, this.strippedOrder);
+  _Hit(this.facts, this.group, this.strippedOrder, [this.candidate,
+      this.skeletonRoot = false]);
 }

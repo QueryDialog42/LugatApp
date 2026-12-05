@@ -33,7 +33,7 @@ void main() {
     test('ğ, v, y, h handling', () {
       expect(latinSkeleton('ağız'), const Skeleton('gz', 'z'));
       expect(latinSkeleton('sabah'), const Skeleton('sbh', 'sp'));
-      expect(latinSkeleton('şeyh'), const Skeleton('syh', 's'));
+      expect(latinSkeleton('şeyh'), const Skeleton('şyh', 'ş'));
       expect(latinSkeleton('hâl'), const Skeleton('hl', 'l'));
     });
 
@@ -42,6 +42,8 @@ void main() {
       expect(latinSkeleton('watan'), const Skeleton('vtn', 'tn'));
       expect(latinSkeleton('x'), const Skeleton('ks', 'ks'));
       expect(latinSkeleton('çiçek'), const Skeleton('ck', 'ck'));
+      expect(latinSkeleton('şehr'), const Skeleton('şhr', 'şr'));
+      expect(latinSkeleton('seher'), const Skeleton('shr', 'sr'));
     });
 
     test('doubled consonants collapse', () {

@@ -463,6 +463,10 @@ String _realize(String template, String hint, bool voiceless, bool endsVowel) {
   return out.toString();
 }
 
+/// Every realized surface of [suffix]'s template.
+List<String> latinSuffixSurfaces(LatinSuffix suffix) =>
+    _allSurfaces(suffix.template);
+
 List<String> _allSurfaces(String template) {
   final set = <String>{};
   for (final endsVowel in [false, true]) {

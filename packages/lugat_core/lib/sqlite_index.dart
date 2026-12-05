@@ -39,10 +39,14 @@ class SqliteDictionaryIndex implements DictionaryIndex {
   DictionarySearch search({int maxResults = 50}) {
     final latin = keys(KeyKind.latinVoicing);
     final arabic = keys(KeyKind.arabicRoot);
+    final skeletons = keys(KeyKind.latinSkeletonFull);
     return DictionarySearch(
       this,
       QueryPlanner(
-          latinRootExists: latin.contains, arabicRootExists: arabic.contains),
+        latinRootExists: latin.contains,
+        arabicRootExists: arabic.contains,
+        latinSkeletonRootExists: skeletons.contains,
+      ),
       maxResults: maxResults,
     );
   }

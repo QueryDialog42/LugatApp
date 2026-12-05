@@ -5,8 +5,8 @@ import '../../data/dictionary.dart';
 import '../debug_mode.dart';
 import '../labels.dart';
 import '../theme/tokens.dart';
-import '../settings_scope.dart';
 import 'ottoman_scripts_dialog.dart';
+import 'ottoman_text_style.dart';
 
 /// One line under the meta line: a numbered sense or a word-class label that
 /// starts another merged entry's senses.
@@ -77,16 +77,25 @@ class EntryHeaderData {
 
   /// The best result. Merged entries that share the same meta line pool their
   /// senses; otherwise each further group starts with its own label.
-  factory EntryHeaderData.fromResult(ResultView result) {
+  ///
+  /// When [query] is given and the result was found by stripping suffixes,
+  /// the Ottoman spelling is the derived form of the query and the Latin
+  /// headword is the query as typed.
+  factory EntryHeaderData.fromResult(ResultView result, {String? query}) {
     final primary = result.entries.first;
+    final derived = result.derivedOttoman;
+    final latin = derived != null && query != null
+        ? query.trim()
+        : primary.latin ?? missing;
+    final ottoman = derived ?? primary.arabic ?? missing;
     final withSenses = [
       for (final e in result.entries)
         if (e.senses.isNotEmpty) e,
     ];
     if (withSenses.isEmpty) {
       return EntryHeaderData(
-        latin: primary.latin ?? missing,
-        ottoman: primary.arabic ?? missing,
+        latin: latin,
+        ottoman: ottoman,
         meta: _meta(primary),
         lines: const [EntryLine(noTurkishMeaning)],
       );
@@ -108,8 +117,8 @@ class EntryHeaderData {
       }
     }
     return EntryHeaderData(
-      latin: primary.latin ?? missing,
-      ottoman: primary.arabic ?? missing,
+      latin: latin,
+      ottoman: ottoman,
       meta: groups.keys.first,
       lines: lines,
     );
@@ -140,20 +149,10 @@ class EntryHeader extends StatelessWidget {
       color: c.primary,
       fontFamilyFallback: const [LugatFonts.ottoman],
     );
-    final font = OttomanScriptsDialog.chosenFont(
-      SettingsScope.of(context)?.ottomanFont,
+    final ottomanStyle = ottomanTextStyle(
+      context,
+      LugatType.displayLg.copyWith(color: c.primary, letterSpacing: 0),
     );
-    final ottomanStyle = font != LugatFonts.ottoman
-        ? TextStyle(
-            inherit: false,
-            fontFamily: font,
-            fontFamilyFallback: const [LugatFonts.ottoman],
-            fontSize: LugatType.displayLg.fontSize,
-            color: c.primary,
-            textBaseline: TextBaseline.alphabetic,
-          )
-        : LugatType.ottoman(LugatType.displayLg)
-              .copyWith(color: c.primary, letterSpacing: 0);
     final metaStyle = LugatType.labelSm.copyWith(
       color: c.explanation,
       fontFamilyFallback: const [LugatFonts.ottoman],
