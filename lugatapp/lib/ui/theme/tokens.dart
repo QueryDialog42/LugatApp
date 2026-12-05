@@ -15,11 +15,17 @@ abstract final class LugatFonts {
   /// Naskh (nesih) sample in the Ottoman scripts dialog.
   static const String naskhSample = 'Amiri';
 
-  /// Ruq'ah (rık'a) sample in the Ottoman scripts dialog.
+  /// Ruq'ah (rık'a) sample in the Ottoman scripts dialog: Aref Ruqaa with ڭ
+  /// drawn as a plain ك (`tools/build_fonts.py`).
   static const String ruqaaSample = 'ArefRuqaa';
 
   /// Nastaliq (ta'lik) sample in the Ottoman scripts dialog.
   static const String nastaliqSample = 'NotoNastaliqUrdu';
+
+  /// Thuluth (sülüs) sample in the Ottoman scripts dialog: Layla Thuluth,
+  /// renamed with its ی joining forms added and ڭ drawn as a plain ك
+  /// (`tools/build_fonts.py`).
+  static const String thuluthSample = 'LugatSulus';
 }
 
 /// Spacing scale (Tailwind `spacing`).

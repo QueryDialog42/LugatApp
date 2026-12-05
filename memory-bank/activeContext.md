@@ -1,9 +1,17 @@
 # Active Context (2026-12-05)
 
 ## Current focus
-Phase 5: translating the user's HTML design ("Top-Anchored with Recent") into Flutter. The user tests every change on their phone (SM-N950F, Android 9) and asks for changes. Done so far: tokens/theme, search bar, EntryHeader, search rule "written like the query", the step-4 changes (prompt, app bar, debug mode, dark mode, splash, back button, Ottoman scripts dialog with font choice), steps 5–12: the derived Ottoman spelling of an inflected query, shown in the header while the ResultTile keeps the root, and step 13: long press copies the Ottoman spelling with an accent-colored AppToast, and step 14: wide dialog samples shrink instead of wrapping, and step 15: the -dık participle is written with د. Details are in progress.md.
+Phase 5: translating the user's HTML design ("Top-Anchored with Recent") into Flutter. The user tests every change on their phone (SM-N950F, Android 9) and asks for changes. Done so far: tokens/theme, search bar, EntryHeader, search rule "written like the query", the step-4 changes (prompt, app bar, debug mode, dark mode, splash, back button, Ottoman scripts dialog with font choice), steps 5–12: the derived Ottoman spelling of an inflected query, shown in the header while the ResultTile keeps the root, and step 13: long press copies the Ottoman spelling with an accent-colored AppToast, and step 14: wide dialog samples shrink instead of wrapping, step 15: the -dık participle is written with د, and step 16: a sülüs sample (Lugat Sülüs, patched Layla Thuluth) in the scripts dialog. Details are in progress.md.
 
 Between steps 15 and the next UI step, two data/search changes landed: compound verbs (`yardım etmek`) are read as noun + auxiliary, and the DB grew from 16,763 to 73,082 entries with public-domain dictionary headwords. Both are described below and in progress.md.
+
+## Sülüs font for the scripts dialog (2026-12-05, step 16, done)
+- Layla Thuluth (OFL) is the only free Thuluth font found. Its ی had no init/medi forms (8,393 entries broken). The user chose to patch it.
+- `tools/build_fonts.py` builds `Lugat Sulus`: the ی forms are added and the font is renamed under the OFL. The dialog shows `Sülüs · Lugat Sülüs` as the fourth sample.
+- After the phone test, the user said ڭ is the only problem in sülüs: always draw it as a plain kef. The build now maps U+06AD to the kaf glyph (final form ك). The text keeps ڭ, and AGENTS.md records the rule.
+- Remaining glyph gaps fall back to Noto Naskh (3,083 entries; details in progress.md).
+- The user then asked for the same ڭ → ك mapping in Rık'a. `tools/build_fonts.py` now patches Aref Ruqaa too: same name, version `1.003-lugat1`, FONTLOG on the license page. All 252 ڭ entries shape like ك.
+- Waiting for the user's phone test of both ڭ changes.
 
 ## Meanings for EN-only entries (2026-12-05, in progress)
 - User: archaic words must have Turkish meanings; elsewhere do not say "Türkçe anlam yok". Plan: `/home/batug/.claude/plans/memory-bank-kelimelerin-o-unu-steady-reddy-of-890e5626-4679-484d-bc38-3f925b1092fd.md`.

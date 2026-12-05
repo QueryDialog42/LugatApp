@@ -19,9 +19,17 @@ Future<void> main() async {
       ('Amiri', 'amiri'),
       ('Aref Ruqaa', 'aref_ruqaa'),
       ('Noto Nastaliq Urdu', 'noto_nastaliq_urdu'),
+      ('Lugat Sülüs', 'lugat_sulus'),
     ]) {
       final ofl = await rootBundle.loadString('assets/fonts/$dir/OFL.txt');
       yield LicenseEntryWithLineBreaks([name], ofl);
+    }
+    for (final (name, dir) in const [
+      ('Aref Ruqaa', 'aref_ruqaa'),
+      ('Lugat Sülüs', 'lugat_sulus'),
+    ]) {
+      final log = await rootBundle.loadString('assets/fonts/$dir/FONTLOG.txt');
+      yield LicenseEntryWithLineBreaks([name], log);
     }
   });
   runApp(LugatApp(settings: await AppSettings.load()));

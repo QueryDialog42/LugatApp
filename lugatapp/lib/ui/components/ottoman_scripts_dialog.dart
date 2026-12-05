@@ -66,6 +66,7 @@ class OttomanScriptsDialog extends StatelessWidget {
       'Noto Nastaliq Urdu',
       'nastaliq',
     ),
+    ScriptSample('Sülüs', LugatFonts.thuluthSample, 'Lugat Sülüs', 'thuluth'),
   ];
 
   /// Notice at the top of the dialog.

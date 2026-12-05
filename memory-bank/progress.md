@@ -261,6 +261,36 @@
 - Tests updated for the larger DB: `klm`/`kalem` now have extra skeleton hits, `ktbdn` ranks İktibâd first, `haberleş-` strips to the verb `haberleşmek` (`verb-infinitive` first), `hak` returns Hâk/hak before hakk, `kitabı` is `strippedWeak` behind `Kitâbî`, and `xyzq` now matches, so the no-match test uses `vvvv`.
 - `lugat_core` 224 pass, `lugatapp` 48 pass, both analyzers clean, integrity ok, 0 FK violations.
 
+## Phase 5 step 16: Sülüs in the scripts dialog (2026-12-05)
+- User asked for a Thuluth (sülüs) font in `OttomanScriptsDialog`, if one exists. The only OFL Thuluth font found is Layla Thuluth (Mohammed Isam, Version 2.0, 2017). Katibeh is a Thuluth-flavoured Naskh and was not used; the other Thuluth fonts are commercial.
+- Source archive: `data/raw/fonts/layla-thuluth.zip` (gitignored, sha256 `1c009901…`). Download it from `https://fontlibrary.org/assets/downloads/layla-thuluth/51787362b708714d8a4b97fc9eff3c1d/layla-thuluth.zip`. It has no OFL.txt: the OFL 1.1 text, the copyright and the Reserved Font Names (incl. `LaylaThuluth`) are in name ID 13.
+- Defect, measured: U+06CC ی had no init/medi forms, so 8,393 of 72,026 Arabic spellings (11.7%) drew an isolated ی mid-word.
+  - The user chose to patch the font. `tools/build_sulus_font.py` (now `tools/build_fonts.py`) maps `farsiyeh` → `yehinitial` / `yehmedial` in the `init` / `medi` lookups. No outline was changed.
+  - It renames the font to `Lugat Sulus` (OFL: Reserved Font Name), keeps name ID 0 and appends the change to FONTLOG.
+  - Output: `lugatapp/assets/fonts/lugat_sulus/` (`LugatSulus-Regular.ttf`, `OFL.txt`, `FONTLOG.txt`). Reproducible: two runs give sha256 `6885ad4f…`. Afterwards 0 entries draw an unjoined ی.
+- ڭ, user decision after the phone test: ڭ was the only visible problem in sülüs (it fell back to Noto Naskh). The user wants it always drawn as a plain kef.
+  - The build maps U+06AD to the font's `arabickaf` glyph in the Unicode cmaps, so the isol/init/medi/fina lookups give `kafisolated` / `kafinitial` / `kafmedial` / `arabickaffinal`.
+  - The final form is ك, following the word-final kef rule. Initial and medial kaf and keheh have identical outlines.
+  - Text, DB, keys and copying keep ڭ. AGENTS.md records the rule.
+  - Measured: all 252 entries with ڭ draw it as kaf. Derived forms work too: `قلملرمڭ` ends in `arabickaffinal`.
+- Still missing in the font. These fall back to Noto Naskh, in 3,083 entries (3,274 before the ڭ mapping):
+  - combining marks: U+0653 maddah (1,216 entries), U+0656 (381), U+0654 (280)
+  - letters: ۏ (565), ۊ (402), ۀ (340)
+  - ى and ە have no joined forms; ى is joined in 3 entries and ە occurs in 10.
+  - There is no GPOS, so harakat are not positioned by anchors.
+- App changes:
+  - `LugatFonts.thuluthSample = 'LugatSulus'`.
+  - `OttomanScriptsDialog.samples` gets `Sülüs · Lugat Sülüs` (debug name `OttomanDialog.thuluth`) as the last sample, so the dialog now shows four samples.
+  - pubspec registers the font and its OFL/FONTLOG; `LicenseRegistry` lists `Lugat Sülüs` (OFL, then FONTLOG).
+- Rık'a ڭ, user request after the same phone test: Aref Ruqaa's ڭ also fell back to Noto Naskh and looked broken. It now gets the same treatment.
+  - The script is renamed `tools/build_fonts.py` and builds both fonts. The shared `_map_kaf_i_nuni` maps U+06AD to the glyph of U+0643, found through the cmap because Aref Ruqaa's glyph names are anonymous. The shared check requires every ڭ test word to shape exactly like the same word with ك.
+  - Source: `data/raw/fonts/ArefRuqaa-Regular.ttf` (gitignored). It is byte-identical to `https://github.com/google/fonts/raw/main/ofl/arefruqaa/ArefRuqaa-Regular.ttf` (sha256 `ceb786d8…`, checked 2026-12-05).
+  - Output: the same asset path. The family `ArefRuqaa`, the dialog label and saved settings are unchanged.
+  - Only name IDs 3 and 5 change (`1.003-lugat1`). The Reserved Font Name is `EURM10`, so the name may stay. A new `aref_ruqaa/FONTLOG.txt` documents the change and is shown on the license page.
+  - Reproducible: sha256 `192504ce…`. The Sülüs output did not change in the refactor (`6885ad4f…`).
+  - Measured: all 252 ڭ entries shape like their ك version. Entries with a char that falls back to Noto Naskh in Rık'a went from 2,954 to 2,719. The rest is mostly U+200C ZWNJ (2,329, not drawn) and ۊ (402).
+- Tests: the dialog tests expect four fonts, and long-pressing Sülüs sets the header font. App 55 pass; lugat_core 231 pass; both analyzers are clean. The integration test is unchanged (`.at(1)` is still Rık'a) and was not re-run.
+
 ## Left to build
 - Phase 5: MatchCard ("öneriler" cards for the other results), overall layout polish, then the license/sources screen design. The hamburger drawer is no longer needed for the theme (the Dark mode switch replaced it); ask the user whether a drawer is still wanted.
 - Remove or hide the Debug mode switch before release.

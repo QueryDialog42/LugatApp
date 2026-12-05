@@ -1,0 +1,12 @@
+FONTLOG for the Aref Ruqaa font bundled with the LÜGÂT app
+
+This is a Modified Version of Aref Ruqaa Version 1.003 by The Aref Ruqaa
+Project Authors (https://github.com/alif-type/aref-ruqaa), taken from
+https://github.com/google/fonts/raw/main/ofl/arefruqaa/ArefRuqaa-Regular.ttf
+It is licensed under the SIL Open Font License, Version 1.1 (OFL.txt).
+
+ChangeLog
+
+05 December 2026 (LÜGÂT app) Aref Ruqaa Version 1.003-lugat1
+- Mapped U+06AD ARABIC LETTER NG to the glyph of U+0643 ARABIC LETTER KAF, so
+  it is drawn as a plain kaf in every position; no outline was changed

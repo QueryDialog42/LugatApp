@@ -30,7 +30,7 @@ Widget _header(String? ottoman) => MaterialApp(
 );
 
 void main() {
-  testWidgets('tapping the Ottoman spelling shows it in three scripts', (
+  testWidgets('tapping the Ottoman spelling shows it in four scripts', (
     t,
   ) async {
     await t.pumpWidget(_header('قلم'));
@@ -51,6 +51,7 @@ void main() {
         LugatFonts.naskhSample,
         LugatFonts.ruqaaSample,
         LugatFonts.nastaliqSample,
+        LugatFonts.thuluthSample,
       ],
     );
     for (final s in samples) {
@@ -58,6 +59,7 @@ void main() {
       expect(s.textDirection, TextDirection.rtl);
     }
     expect(find.text("Rık'a · Aref Ruqaa"), findsOneWidget);
+    expect(find.text('Sülüs · Lugat Sülüs'), findsOneWidget);
     expect(
       find.descendant(of: dialog, matching: find.byType(ButtonStyleButton)),
       findsNothing,
@@ -133,6 +135,7 @@ void main() {
       LugatFonts.ottoman,
       LugatFonts.naskhSample,
       LugatFonts.nastaliqSample,
+      LugatFonts.thuluthSample,
     ]);
     expect(find.text('Nesih · Noto Naskh Arabic'), findsOneWidget);
 
@@ -151,9 +154,18 @@ void main() {
       LugatFonts.naskhSample,
       LugatFonts.ruqaaSample,
       LugatFonts.nastaliqSample,
+      LugatFonts.thuluthSample,
     ]);
-    await t.tapAt(const Offset(5, 5));
+    final thuluth = find
+        .descendant(of: dialog, matching: find.text('قلم'))
+        .last;
+    await t.ensureVisible(thuluth);
     await t.pumpAndSettle();
+    await t.longPress(thuluth);
+    await t.pumpAndSettle();
+    expect(dialog, findsNothing);
+    expect(settings.ottomanFont, LugatFonts.thuluthSample);
+    expect(headerStyle().fontFamily, LugatFonts.thuluthSample);
 
     settings.ottomanFont = 'NoSuchFont';
     await t.pump();
@@ -195,7 +207,7 @@ void main() {
       of: find.byType(OttomanScriptsDialog),
       matching: find.text(word),
     );
-    expect(samples, findsNWidgets(3));
+    expect(samples, findsNWidgets(4));
     for (final e in samples.evaluate()) {
       final text = e.widget as Text;
       expect(text.maxLines, 1);

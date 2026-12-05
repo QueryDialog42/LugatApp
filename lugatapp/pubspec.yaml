@@ -31,7 +31,10 @@ flutter:
     - assets/fonts/commissioner/OFL.txt
     - assets/fonts/amiri/OFL.txt
     - assets/fonts/aref_ruqaa/OFL.txt
+    - assets/fonts/aref_ruqaa/FONTLOG.txt
     - assets/fonts/noto_nastaliq_urdu/OFL.txt
+    - assets/fonts/lugat_sulus/OFL.txt
+    - assets/fonts/lugat_sulus/FONTLOG.txt
   fonts:
     - family: NotoNaskhArabic
       fonts:
@@ -51,3 +54,6 @@ flutter:
     - family: NotoNastaliqUrdu
       fonts:
         - asset: assets/fonts/noto_nastaliq_urdu/NotoNastaliqUrdu-VariableFont_wght.ttf
+    - family: LugatSulus
+      fonts:
+        - asset: assets/fonts/lugat_sulus/LugatSulus-Regular.ttf
