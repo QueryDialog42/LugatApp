@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../data/dictionary.dart';
@@ -14,8 +16,16 @@ class SearchScreen extends StatefulWidget {
   /// The searched dictionary.
   final Dictionary dictionary;
 
+  /// How long typing must pause before a live search runs; zero searches on
+  /// every change. Submitting always searches at once.
+  final Duration liveSearchDelay;
+
   /// Creates the search screen.
-  const SearchScreen({super.key, required this.dictionary});
+  const SearchScreen({
+    super.key,
+    required this.dictionary,
+    this.liveSearchDelay = Duration.zero,
+  });
 
   /// App bar title.
   static const String title = 'LÜGÂT';
@@ -33,12 +43,14 @@ class _SearchScreenState extends State<SearchScreen> {
   List<ResultView> _results = const [];
   final _controller = TextEditingController();
   final _scroll = ScrollController();
+  Timer? _liveSearch;
 
   /// Minimum trimmed length for searching while typing, as in the HTML.
   static const int _liveMinLength = 2;
 
   @override
   void dispose() {
+    _liveSearch?.cancel();
     _controller.dispose();
     _scroll.dispose();
     super.dispose();
@@ -52,12 +64,13 @@ class _SearchScreenState extends State<SearchScreen> {
       selection: TextSelection.collapsed(offset: term.length),
     );
     FocusScope.of(context).unfocus();
-    _fieldEmpty = false;
+    setState(() => _fieldEmpty = false);
     _search(term);
     if (_scroll.hasClients) _scroll.jumpTo(0);
   }
 
   void _search(String text) {
+    _liveSearch?.cancel();
     final query = text.trim();
     if (query.isEmpty) return;
     setState(() {
@@ -67,6 +80,7 @@ class _SearchScreenState extends State<SearchScreen> {
   }
 
   void _onChanged(String text) {
+    _liveSearch?.cancel();
     final query = text.trim();
     if (query.isEmpty) {
       setState(() {
@@ -77,7 +91,10 @@ class _SearchScreenState extends State<SearchScreen> {
       return;
     }
     if (_fieldEmpty) setState(() => _fieldEmpty = false);
-    if (query.length >= _liveMinLength) _search(text);
+    if (query.length < _liveMinLength) return;
+    final delay = widget.liveSearchDelay;
+    if (delay == Duration.zero) return _search(text);
+    _liveSearch = Timer(delay, () => _search(text));
   }
 
   @override

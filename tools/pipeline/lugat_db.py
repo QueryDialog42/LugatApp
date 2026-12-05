@@ -2,7 +2,7 @@
 import json, collections, datetime, re, sqlite3, time
 from pathlib import Path
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 ARABIC_CHAR = re.compile('[\u0600-\u06ff\u0750-\u077f\ufb50-\ufdff\ufe70-\ufeff]')
 ARABIC_LETTER = re.compile(
@@ -44,6 +44,7 @@ def broken_arabic_fields(entry):
 
 SCHEMA = """
 CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID;
+CREATE TABLE flag_sets (id INTEGER PRIMARY KEY, flags TEXT NOT NULL UNIQUE);
 CREATE TABLE entries (
   id INTEGER PRIMARY KEY,
   headword TEXT NOT NULL,
@@ -51,7 +52,7 @@ CREATE TABLE entries (
   latin_display TEXT,
   pos TEXT,
   etymology TEXT NOT NULL,
-  flags TEXT NOT NULL
+  flag_set INTEGER NOT NULL REFERENCES flag_sets(id)
 );
 CREATE TABLE latin_forms (
   entry_id INTEGER NOT NULL REFERENCES entries(id),
@@ -74,17 +75,22 @@ CREATE TABLE senses (
   alt_of TEXT,
   PRIMARY KEY (entry_id, ord)
 ) WITHOUT ROWID;
+CREATE TABLE sources (
+  id INTEGER PRIMARY KEY,
+  source TEXT NOT NULL,
+  license TEXT NOT NULL,
+  used_for TEXT
+);
 CREATE TABLE provenance (
   entry_id INTEGER NOT NULL REFERENCES entries(id),
   ord INTEGER NOT NULL,
-  source TEXT NOT NULL,
-  license TEXT NOT NULL,
+  source_id INTEGER NOT NULL REFERENCES sources(id),
   source_lines TEXT,
-  used_for TEXT,
   PRIMARY KEY (entry_id, ord)
 ) WITHOUT ROWID;
+CREATE TABLE key_kinds (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE);
 CREATE TABLE match_keys (
-  kind TEXT NOT NULL,
+  kind INTEGER NOT NULL REFERENCES key_kinds(id),
   key TEXT NOT NULL,
   entry_id INTEGER NOT NULL REFERENCES entries(id),
   PRIMARY KEY (kind, key, entry_id)
@@ -108,7 +114,7 @@ CREATE TABLE corpus_forms (
 LOOKUP = """
 SELECT e.id, e.headword, e.latin_display, e.pos
 FROM match_keys m JOIN entries e ON e.id = m.entry_id
-WHERE m.kind = ? AND m.key = ?
+WHERE m.kind = (SELECT id FROM key_kinds WHERE name = ?) AND m.key = ?
 """
 
 
@@ -118,6 +124,13 @@ def dumps(x):
 
 def read_jsonl(path):
     return [json.loads(l) for l in open(path, encoding='utf-8') if l.strip()]
+
+
+class _Interned(dict):
+    """Assigns ids 1, 2, ... to values in first-seen order."""
+
+    def id(self, value):
+        return self.setdefault(value, len(self) + 1)
 
 
 def build(entries, keys, out, meta, sample_queries):
@@ -131,12 +144,15 @@ def build(entries, keys, out, meta, sample_queries):
     db.executescript(SCHEMA)
 
     stats = collections.Counter()
+    flag_sets, sources, kinds = _Interned(), _Interned(), _Interned()
+    for name in sorted({kind for k in keys for t in k['texts'] for kind in t['keys']}):
+        kinds.id(name)
     for i, (e, k) in enumerate(zip(entries, keys), 1):
         assert k['entry'] == i
         db.execute(
             'INSERT INTO entries VALUES (?,?,?,?,?,?,?)',
             (i, e['headword'], e['arabic_script'], e['latin_display'], e['pos'],
-             dumps(e['etymology']), dumps(e['flags'])))
+             dumps(e['etymology']), flag_sets.id(dumps(e['flags']))))
         for o, t in enumerate(e['latin']):
             db.execute('INSERT INTO latin_forms VALUES (?,?,?)', (i, o, t))
         for o, t in enumerate(e.get('arabic_vocalized') or []):
@@ -149,8 +165,9 @@ def build(entries, keys, out, meta, sample_queries):
                  dumps(s['alt_of']) if s['alt_of'] else None))
         for o, p in enumerate(e['provenance']):
             db.execute(
-                'INSERT INTO provenance VALUES (?,?,?,?,?,?)',
-                (i, o, p['source'], p['license'], p.get('source_lines'), p.get('used_for')))
+                'INSERT INTO provenance VALUES (?,?,?,?)',
+                (i, o, sources.id((p['source'], p['license'], p.get('used_for'))),
+                 p.get('source_lines')))
         for o, g in enumerate(e['en_index_glosses']):
             db.execute('INSERT INTO en_index VALUES (?,?,?)', (i, o, g))
         for o, f in enumerate(k.get('corpus_forms') or []):
@@ -158,11 +175,19 @@ def build(entries, keys, out, meta, sample_queries):
                 'INSERT INTO corpus_forms VALUES (?,?,?,?,?)',
                 (i, o, f['form'], f['count'], 'churro'))
             stats['corpus_form_rows'] += 1
-        rows = {(kind, key, i) for t in k['texts'] for kind, key in t['keys'].items() if key}
+        rows = {(kinds[kind], key, i)
+                for t in k['texts'] for kind, key in t['keys'].items() if key}
         db.executemany('INSERT INTO match_keys VALUES (?,?,?)', sorted(rows))
         stats['match_key_rows'] += len(rows)
         if not rows:
             stats['entries_without_any_key'] += 1
+
+    db.executemany('INSERT INTO flag_sets VALUES (?,?)',
+                   [(n, flags) for flags, n in flag_sets.items()])
+    db.executemany('INSERT INTO sources VALUES (?,?,?,?)',
+                   [(n, *source) for source, n in sources.items()])
+    db.executemany('INSERT INTO key_kinds VALUES (?,?)',
+                   [(n, name) for name, n in kinds.items()])
 
     built_at = datetime.datetime.now(datetime.timezone.utc).isoformat()
     db.executemany('INSERT INTO meta VALUES (?,?)', [
@@ -173,10 +198,12 @@ def build(entries, keys, out, meta, sample_queries):
     db.commit()
 
     counts = {t: db.execute(f'SELECT COUNT(*) FROM {t}').fetchone()[0] for t in (
-        'entries', 'latin_forms', 'arabic_vocalized', 'senses', 'provenance',
-        'match_keys', 'en_index', 'corpus_forms')}
+        'entries', 'flag_sets', 'latin_forms', 'arabic_vocalized', 'senses',
+        'sources', 'provenance', 'key_kinds', 'match_keys', 'en_index',
+        'corpus_forms')}
     per_kind = dict(db.execute(
-        'SELECT kind, COUNT(DISTINCT key) FROM match_keys GROUP BY kind').fetchall())
+        'SELECT k.name, COUNT(DISTINCT m.key) FROM match_keys m '
+        'JOIN key_kinds k ON k.id = m.kind GROUP BY k.name').fetchall())
     integrity = db.execute('PRAGMA integrity_check').fetchone()[0]
     fk = db.execute('PRAGMA foreign_key_check').fetchall()
     db.execute('VACUUM')

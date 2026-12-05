@@ -196,6 +196,8 @@ class QueryPlanner {
 
   static final _vowel = RegExp('[aeıioöuü]');
 
+  static final _space = RegExp(r'\s');
+
   static bool _consonantOnly(String text) =>
-      !text.contains(RegExp(r'\s')) && !latinAccentKey(text).contains(_vowel);
+      !text.contains(_space) && !latinAccentKey(text).contains(_vowel);
 }

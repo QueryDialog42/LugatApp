@@ -116,6 +116,10 @@ const String _latinShapeFillers = 'aeiou';
 
 const String _latinLeanShapeFillers = 'aeiouvyhğ';
 
+/// Tests whether a spelling is written like a fixed query; built by
+/// [latinShapeMatcher] and [arabicShapeMatcher].
+typedef ShapeMatcher = bool Function(String spelling);
+
 /// Whether the Latin [spelling] is written like the [query]: the query's
 /// letters in the same order, with only vowels added between them, never
 /// before its first or after its last letter.
@@ -126,11 +130,16 @@ const String _latinLeanShapeFillers = 'aeiouvyhğ';
 /// compared as the lean skeleton compares them (b as p, d as t, g as k) and
 /// v, y, h and ğ may also be added.
 bool latinSameShape(String query, String spelling, {bool lean = false}) =>
-    _sameShape(
-      _latinShape(query, lean),
-      _latinShape(spelling, lean),
-      lean ? _latinLeanShapeFillers : _latinShapeFillers,
-    );
+    latinShapeMatcher(query, lean: lean)(spelling);
+
+/// Returns the [latinSameShape] test for [query], compiled once so it can be
+/// run against many spellings.
+ShapeMatcher latinShapeMatcher(String query, {bool lean = false}) {
+  final pattern = _shapePattern(_latinShape(query, lean),
+      lean ? _latinLeanShapeFillers : _latinShapeFillers);
+  if (pattern == null) return _never;
+  return (spelling) => pattern.hasMatch(_latinShape(spelling, lean));
+}
 
 /// Whether the Arabic-script [spelling] is written like the [query]: the
 /// query's letters in the same order, with only alif added between them,
@@ -138,11 +147,20 @@ bool latinSameShape(String query, String spelling, {bool lean = false}) =>
 /// once. With [lean], letters are compared as the lean skeleton compares them
 /// and every letter the lean skeleton drops may also be added.
 bool arabicSameShape(String query, String spelling, {bool lean = false}) =>
-    _sameShape(
-      _arabicShape(query, lean),
-      _arabicShape(spelling, lean),
-      String.fromCharCodes(lean ? _arabicLeanDropped : const {0x0627}),
-    );
+    arabicShapeMatcher(query, lean: lean)(spelling);
+
+/// Returns the [arabicSameShape] test for [query], compiled once so it can be
+/// run against many spellings.
+ShapeMatcher arabicShapeMatcher(String query, {bool lean = false}) {
+  final pattern = _shapePattern(
+    _arabicShape(query, lean),
+    String.fromCharCodes(lean ? _arabicLeanDropped : const {0x0627}),
+  );
+  if (pattern == null) return _never;
+  return (spelling) => pattern.hasMatch(_arabicShape(spelling, lean));
+}
+
+bool _never(String spelling) => false;
 
 String _latinShape(String s, bool lean) {
   final runes = <int>[];
@@ -166,11 +184,11 @@ String _arabicShape(String s, bool lean) => _collapse([
           lean ? (_arabicLeanMerged[rune] ?? rune) : rune,
     ]);
 
-bool _sameShape(String query, String spelling, String fillers) {
-  if (query.isEmpty) return false;
+RegExp? _shapePattern(String query, String fillers) {
+  if (query.isEmpty) return null;
   final gap = '[$fillers]*';
   final pattern = [
     for (final rune in query.runes) RegExp.escape(String.fromCharCode(rune)),
   ].join(gap);
-  return RegExp('^$pattern\$', unicode: true).hasMatch(spelling);
+  return RegExp('^$pattern\$', unicode: true);
 }

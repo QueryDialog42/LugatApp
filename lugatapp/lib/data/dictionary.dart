@@ -1,3 +1,4 @@
+import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
 
@@ -122,6 +123,10 @@ class SqliteDictionary implements Dictionary {
   final PreparedStatement _senses;
   final PreparedStatement _vocalized;
   final PreparedStatement _sources;
+  final LinkedHashMap<int, EntryView> _views = LinkedHashMap();
+
+  /// Maximum number of entry views kept between queries.
+  static const int viewCacheSize = 512;
 
   /// Wraps an open dictionary [db]; closing this dictionary closes [db].
   factory SqliteDictionary(Database db) {
@@ -141,7 +146,9 @@ class SqliteDictionary implements Dictionary {
         'SELECT text FROM arabic_vocalized WHERE entry_id = ? ORDER BY ord',
       ),
       _sources = _db.prepare(
-        'SELECT source, license FROM provenance WHERE entry_id = ? ORDER BY ord',
+        'SELECT s.source, s.license FROM provenance p '
+        'JOIN sources s ON s.id = p.source_id '
+        'WHERE p.entry_id = ? ORDER BY p.ord',
       );
 
   /// Copies the bundled DB to app storage when missing or outdated, then
@@ -176,6 +183,15 @@ class SqliteDictionary implements Dictionary {
   ];
 
   EntryView _view(int id) {
+    final cached = _views.remove(id);
+    if (cached != null) return _views[id] = cached;
+    final view = _load(id);
+    _views[id] = view;
+    if (_views.length > viewCacheSize) _views.remove(_views.keys.first);
+    return view;
+  }
+
+  EntryView _load(int id) {
     final e = _entry.select([id]).single;
     return EntryView(
       id: id,

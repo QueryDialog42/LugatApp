@@ -169,8 +169,10 @@ class DictionarySearch {
     ].take(maxResults).toList();
   }
 
+  static final RegExp _space = RegExp(r'\s');
+
   List<SearchResult> _compound(String text) {
-    final split = text.lastIndexOf(RegExp(r'\s'));
+    final split = text.lastIndexOf(_space);
     if (split <= 0) return const [];
     final head = text.substring(0, split).trim();
     final tail = text.substring(split + 1).trim();
@@ -210,6 +212,7 @@ class DictionarySearch {
 
     final lean =
         arabicQuery ? KeyKind.arabicSkeletonLean : KeyKind.latinSkeletonLean;
+    ShapeMatcher? fullShape;
     final best = <int, _Hit>{};
     var strippedOrder = 0;
     var hasExact = false;
@@ -219,7 +222,10 @@ class DictionarySearch {
       for (final id in index.lookup(l.kind, l.key)) {
         final facts = best[id]?.facts ?? index.entry(id);
         if (l.source == MatchSource.skeleton &&
-            !_sameShape(text, facts, arabicQuery, lean: false)) {
+            !_sameShape(
+                facts,
+                fullShape ??= _shapeMatcher(text, arabicQuery, lean: false),
+                arabicQuery)) {
           continue;
         }
         var group = _group(l);
@@ -245,19 +251,23 @@ class DictionarySearch {
       }
     }
     if (best.isEmpty) {
+      final leanShape = _shapeMatcher(text, arabicQuery, lean: true);
       for (final l in lookups.where((l) => l.kind == lean)) {
         for (final id in index.lookup(l.kind, l.key)) {
           if (best.containsKey(id)) continue;
           final facts = index.entry(id);
-          if (_sameShape(text, facts, arabicQuery, lean: true)) {
+          if (_sameShape(facts, leanShape, arabicQuery)) {
             best[id] = _Hit(facts, MatchGroup.skeletonLoose, 0);
           }
         }
       }
     }
 
-    final hits = best.values.toList()
-      ..sort((a, b) => _compare(a, b, queryKey, arabicQuery));
+    final gaps = {
+      for (final h in best.values)
+        h.facts.id: _lengthGap(h.facts, queryKey, arabicQuery),
+    };
+    final hits = best.values.toList()..sort((a, b) => _compare(a, b, gaps));
 
     final merged = <String, List<_Hit>>{};
     for (final h in hits) {
@@ -282,26 +292,28 @@ class DictionarySearch {
         MatchSource.skeleton => MatchGroup.skeletonCompatible,
       };
 
-  static bool _sameShape(String query, EntryFacts f, bool arabicQuery,
-      {required bool lean}) {
-    if (arabicQuery) {
-      return f.arabic != null && arabicSameShape(query, f.arabic!, lean: lean);
-    }
-    return f.latinForms.any((l) => latinSameShape(query, l, lean: lean));
+  static ShapeMatcher _shapeMatcher(String query, bool arabicQuery,
+          {required bool lean}) =>
+      arabicQuery
+          ? arabicShapeMatcher(query, lean: lean)
+          : latinShapeMatcher(query, lean: lean);
+
+  static bool _sameShape(EntryFacts f, ShapeMatcher shape, bool arabicQuery) {
+    if (arabicQuery) return f.arabic != null && shape(f.arabic!);
+    return f.latinForms.any(shape);
   }
 
   static int _suffixLetters(KeyLookup l) =>
       l.candidate?.suffixes.fold<int>(0, (n, s) => n + s.runes.length) ?? 0;
 
-  static int _compare(_Hit a, _Hit b, String queryKey, bool arabicQuery) {
+  static int _compare(_Hit a, _Hit b, Map<int, int> gaps) {
     final byGroup = a.group.index.compareTo(b.group.index);
     if (byGroup != 0) return byGroup;
     final byOrder = a.strippedOrder.compareTo(b.strippedOrder);
     if (byOrder != 0) return byOrder;
     final skeletonRoots = a.skeletonRoot && b.skeletonRoot;
     if (!skeletonRoots) {
-      final byLength = _lengthGap(a.facts, queryKey, arabicQuery)
-          .compareTo(_lengthGap(b.facts, queryKey, arabicQuery));
+      final byLength = gaps[a.facts.id]!.compareTo(gaps[b.facts.id]!);
       if (byLength != 0) return byLength;
     }
     final byMeaning =

@@ -1,6 +1,7 @@
 /// A [DictionaryIndex] over the SQLite DB built by `tools/pipeline/04_build_db.py`.
 library;
 
+import 'dart:collection';
 import 'dart:convert';
 
 import 'package:sqlite3/sqlite3.dart';
@@ -12,73 +13,102 @@ class SqliteDictionaryIndex implements DictionaryIndex {
   /// The open dictionary DB; the caller owns and closes it.
   final Database db;
 
+  /// Maximum number of entries whose facts are kept between queries.
+  final int cacheSize;
+
+  final Map<String, int> _kinds;
   final PreparedStatement _lookup;
   final PreparedStatement _entry;
-  final PreparedStatement _latinForms;
-  final Map<int, EntryFacts> _cache = {};
+  final PreparedStatement _exists;
+  final LinkedHashMap<int, EntryFacts> _cache = LinkedHashMap();
 
-  /// Prepares statements on [db].
-  SqliteDictionaryIndex(this.db)
-      : _lookup = db.prepare(
-            'SELECT entry_id FROM match_keys WHERE kind = ? AND key = ?'),
-        _entry = db.prepare('SELECT e.arabic, e.latin_display, e.flags, '
-            '(SELECT COUNT(*) FROM senses s WHERE s.entry_id = e.id '
-            'AND s.tags NOT LIKE \'%"en-pivot"%\') AS senses '
-            'FROM entries e WHERE e.id = ?'),
-        _latinForms = db.prepare(
-            'SELECT text FROM latin_forms WHERE entry_id = ? ORDER BY ord');
+  static const _facts = 'e.id, e.arabic, e.latin_display, '
+      '(SELECT f.flags LIKE \'%"form_or_alt_of"%\' FROM flag_sets f '
+      'WHERE f.id = e.flag_set) AS form_or_alt_of, '
+      '(SELECT COUNT(*) FROM senses s WHERE s.entry_id = e.id '
+      'AND s.tags NOT LIKE \'%"en-pivot"%\') AS senses, '
+      '(SELECT json_group_array(text) FROM (SELECT text FROM latin_forms l '
+      'WHERE l.entry_id = e.id ORDER BY l.ord)) AS forms';
+
+  /// Prepares statements on [db]; keeps the facts of at most [cacheSize]
+  /// entries.
+  SqliteDictionaryIndex(this.db, {this.cacheSize = 4096})
+      : _kinds = {
+          for (final r in db.select('SELECT id, name FROM key_kinds'))
+            r['name'] as String: r['id'] as int,
+        },
+        _lookup = db.prepare('SELECT $_facts FROM match_keys m '
+            'JOIN entries e ON e.id = m.entry_id '
+            'WHERE m.kind = ? AND m.key = ?'),
+        _entry = db.prepare('SELECT $_facts FROM entries e WHERE e.id = ?'),
+        _exists = db.prepare(
+            'SELECT 1 FROM match_keys WHERE kind = ? AND key = ? LIMIT 1');
 
   /// Returns every distinct key of [kind], e.g. a stripper's root set.
   Set<String> keys(KeyKind kind) => {
         for (final r in db.select(
-            'SELECT DISTINCT key FROM match_keys WHERE kind = ?', [kind.id]))
+            'SELECT DISTINCT key FROM match_keys WHERE kind = ?',
+            [_kinds[kind.id]]))
           r['key'] as String,
       };
 
-  /// Creates a [DictionarySearch] whose strippers validate roots against
-  /// this DB's [KeyKind.latinVoicing] and [KeyKind.arabicRoot] keys.
-  DictionarySearch search({int maxResults = 50}) {
-    final latin = keys(KeyKind.latinVoicing);
-    final arabic = keys(KeyKind.arabicRoot);
-    final skeletons = keys(KeyKind.latinSkeletonFull);
-    return DictionarySearch(
-      this,
-      QueryPlanner(
-        latinRootExists: latin.contains,
-        arabicRootExists: arabic.contains,
-        latinSkeletonRootExists: skeletons.contains,
-      ),
-      maxResults: maxResults,
-    );
-  }
+  /// Whether [key] of [kind] is in the DB.
+  bool contains(KeyKind kind, String key) =>
+      _exists.select([_kinds[kind.id], key]).isNotEmpty;
 
+  /// Creates a [DictionarySearch] whose strippers validate roots against
+  /// this DB's [KeyKind.latinVoicing], [KeyKind.arabicRoot] and
+  /// [KeyKind.latinSkeletonFull] keys, read with [contains].
+  DictionarySearch search({int maxResults = 50}) => DictionarySearch(
+        this,
+        QueryPlanner(
+          latinRootExists: (k) => contains(KeyKind.latinVoicing, k),
+          arabicRootExists: (k) => contains(KeyKind.arabicRoot, k),
+          latinSkeletonRootExists: (k) =>
+              contains(KeyKind.latinSkeletonFull, k),
+        ),
+        maxResults: maxResults,
+      );
+
+  /// Returns the ids of entries under [key] of [kind], and caches their
+  /// facts from the same query.
   @override
   Iterable<int> lookup(KeyKind kind, String key) => [
-        for (final r in _lookup.select([kind.id, key])) r['entry_id'] as int,
+        for (final r in _lookup.select([_kinds[kind.id], key])) _remember(r).id,
       ];
 
   @override
-  EntryFacts entry(int id) => _cache.putIfAbsent(id, () {
-        final r = _entry.select([id]).single;
-        final display = r['latin_display'] as String?;
-        final flags = (jsonDecode(r['flags'] as String) as List).cast<String>();
-        return EntryFacts(
-          id: id,
-          arabic: r['arabic'] as String?,
-          latinDisplay: display,
-          latinForms: {
-            for (final f in _latinForms.select([id])) f['text'] as String,
-            if (display != null) display,
-          }.toList(),
-          senseCount: r['senses'] as int,
-          formOrAltOf: flags.contains('form_or_alt_of'),
-        );
-      });
+  EntryFacts entry(int id) {
+    final cached = _cache.remove(id);
+    if (cached != null) return _cache[id] = cached;
+    return _remember(_entry.select([id]).single);
+  }
+
+  EntryFacts _remember(Row r) {
+    final id = r['id'] as int;
+    final cached = _cache.remove(id);
+    if (cached != null) return _cache[id] = cached;
+    final display = r['latin_display'] as String?;
+    final facts = EntryFacts(
+      id: id,
+      arabic: r['arabic'] as String?,
+      latinDisplay: display,
+      latinForms: {
+        ...(jsonDecode(r['forms'] as String) as List).cast<String>(),
+        if (display != null) display,
+      }.toList(),
+      senseCount: r['senses'] as int,
+      formOrAltOf: r['form_or_alt_of'] == 1,
+    );
+    _cache[id] = facts;
+    if (_cache.length > cacheSize) _cache.remove(_cache.keys.first);
+    return facts;
+  }
 
   /// Releases the prepared statements; does not close [db].
   void close() {
     _lookup.close();
     _entry.close();
-    _latinForms.close();
+    _exists.close();
   }
 }

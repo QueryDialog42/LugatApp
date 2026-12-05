@@ -46,7 +46,8 @@ void main() {
       final rows = db.select(
         'SELECT e.id, e.headword, e.latin_display FROM match_keys m '
         'JOIN entries e ON e.id = m.entry_id '
-        'WHERE m.kind = ? AND m.key = ? ORDER BY e.id',
+        'JOIN key_kinds k ON k.id = m.kind '
+        'WHERE k.name = ? AND m.key = ? ORDER BY e.id',
         [l.kind.id, l.key],
       );
       for (final r in rows) {

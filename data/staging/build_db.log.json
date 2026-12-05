@@ -7,17 +7,20 @@
   "osmanlica_index": 55452
  },
  "entries_no_turkish_meaning": 59268,
- "run_at": "2026-12-05T17:54:37.011062+00:00",
- "size_bytes": 47243264,
- "schema_version": 1,
+ "run_at": "2026-12-05T19:05:44.858010+00:00",
+ "size_bytes": 21848064,
+ "schema_version": 2,
  "integrity_check": "ok",
  "foreign_key_violations": 0,
  "table_rows": {
   "entries": 72212,
+  "flag_sets": 62,
   "latin_forms": 72216,
   "arabic_vocalized": 55,
   "senses": 16488,
+  "sources": 8,
   "provenance": 85550,
+  "key_kinds": 11,
   "match_keys": 724595,
   "en_index": 15289,
   "corpus_forms": 4769
@@ -42,6 +45,8 @@
  },
  "query_plan": [
   "SEARCH m USING PRIMARY KEY (kind=? AND key=?)",
+  "SCALAR SUBQUERY 1",
+  "SEARCH key_kinds USING COVERING INDEX sqlite_autoindex_key_kinds_1 (name=?)",
   "SEARCH e USING INTEGER PRIMARY KEY (rowid=?)"
  ],
  "sample_queries": [
@@ -49,7 +54,7 @@
    "kind": "latin_skel_lean",
    "key": "klm",
    "hits": 46,
-   "avg_ms": 0.0258,
+   "avg_ms": 0.0288,
    "first_hits": [
     [
      "اقليم",
@@ -145,7 +150,7 @@
    "kind": "latin_voicing",
    "key": "kalem",
    "hits": 1,
-   "avg_ms": 0.004,
+   "avg_ms": 0.0039,
    "first_hits": [
     [
      "قلم",
@@ -158,7 +163,7 @@
    "kind": "latin_accent",
    "key": "kitab",
    "hits": 2,
-   "avg_ms": 0.0044,
+   "avg_ms": 0.004,
    "first_hits": [
     [
      "کتاب",
@@ -176,7 +181,7 @@
    "kind": "arabic_root",
    "key": "قلم",
    "hits": 1,
-   "avg_ms": 0.0037,
+   "avg_ms": 0.0035,
    "first_hits": [
     [
      "قلم",
@@ -189,7 +194,7 @@
    "kind": "arabic_skel_lean",
    "key": "قلم",
    "hits": 24,
-   "avg_ms": 0.0157,
+   "avg_ms": 0.0142,
    "first_hits": [
     [
      "اقليم",
@@ -237,7 +242,7 @@
    "kind": "latin_skel_lean",
    "key": "t",
    "hits": 945,
-   "avg_ms": 0.5184,
+   "avg_ms": 0.4726,
    "first_hits": [
     [
      "دو",
