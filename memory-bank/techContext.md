@@ -26,3 +26,6 @@
 - Bundled fonts, all SIL OFL 1.1 with their license text in `LicenseRegistry`: Noto Naskh Arabic, Crimson Pro, Commissioner, Amiri, Aref Ruqaa (Reserved Font Name EURM10; ڭ mapped to ك by `tools/build_fonts.py`, name kept, version `1.003-lugat1`, FONTLOG on the license page), Noto Nastaliq Urdu, Lugat Sülüs.
 - Lugat Sülüs is a Modified Version of Layla Thuluth 2.0 (Mohammed Isam), built by `tools/build_fonts.py`. It is renamed because `LaylaThuluth` is a Reserved Font Name. It also draws ڭ as ك (user rule). FONTLOG ships with it and is shown on the license page.
 - Zemberek: Apache 2.0 (tests only).
+
+## Website hosting
+- `lugat-site/` is deployed to Cloudflare Pages (`lugathome`) with `wrangler pages deploy lugat-site --project-name lugathome --branch main --commit-dirty=true`. Direct upload, no git integration. Claude deploys only when the user says "deploy et".

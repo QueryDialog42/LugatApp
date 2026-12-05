@@ -24,10 +24,12 @@ Between steps 15 and the next UI step, two data/search changes landed: compound 
 ## License and privacy website (2026-12-06, step 1 done, waiting for the user's review)
 - User request: move all licenses to a website, now `lugat-site/` in the repo root (the user moved it there from `../lugat-site` on 2026-12-06), same colors, two pages: licenses and privacy. Answers: TR + EN; the in-app license page is later replaced by a link to the site (step 2, done the same day, see below); no developer name or contact on the pages (the user enters them in Play Console).
 - Plan: `/home/batug/.claude/plans/memory-bank-t-m-lisanslar-bul-smooth-minsky-of-1769b194-7870-4d31-ae0a-312228e9bd76.md`.
-- Site: static HTML/CSS, no JS, no external resources. `lisanslar.html`, `gizlilik.html`, `en/licenses.html`, `en/privacy.html`, `index.html` (redirect to lisanslar.html). Colors are the `LugatColors` light/dark tokens via `prefers-color-scheme`. No git repo there yet.
+- Site: static HTML/CSS, no JS, no external resources. Turkish `licenses-tur.html` and `privacy.html`, English `en/licenses.html` and `en/privacy.html`, `index.html` (redirect to licenses-tur.html). Colors are the `LugatColors` light/dark tokens via `prefers-color-scheme`.
+- User rule (2026-12-06): site file names are English. The Turkish pages were renamed from `lisanslar.html`/`gizlilik.html`; `_redirects` sends the old URLs (with and without `.html`) to the new ones with 301.
 - Generated assets: `tools/build_site_assets.py` (subset Commissioner/Crimson Pro WOFF, logo/favicons via `build_icons.py`, font OFL/FONTLOG copies, Flutter NOTICES from the release build as `licenses/third_party_notices.txt`). Needs a fresh `fvm flutter build apk --release` first; two runs give identical files.
 - The site adds the data attribution the app never showed (Wiktionary CC BY-SA, public-domain headwords, CHURRO CC BY 4.0 with the EMNLP 2025 citation from the HF card) and states the DB is CC BY-SA 4.0.
 - Privacy claims rest on: the release manifest requests no permissions (no INTERNET; checked 2026-12-06), settings.json holds only themeMode/ottomanFont, no search history, clipboard only on long press.
+- User rule (2026-12-06): the site shows no app version anywhere (removed from all four pages); the privacy pages keep only the last-updated date.
 - Step 2 needs the hosting URL (GitHub Pages under the user's account is likely, unconfirmed). Keep OFL/FONTLOG files in the APK when the page becomes a link.
 
 ## License page → site link (2026-12-06, step 2 done, waiting for the phone test)
@@ -36,6 +38,13 @@ Between steps 15 and the next UI step, two data/search changes landed: compound 
 - `LicensesScreen` no longer uses Flutter's `LicensePage`: an empty AppBar (back arrow), then `LÜGÂT`, `Sürüm …`, `Powered by Flutter`, the underlined primary-colored link `lugathome.pages.dev` (`LicensesScreen.siteLink`), then the Debug/Dark mode switches. `openUrl` is injectable for tests.
 - `main.dart` no longer registers the font OFL/FONTLOG texts; the files stay bundled as assets (OFL needs the license with each copy).
 - Release manifest still requests no permissions (checked after adding url_launcher); the `https` VIEW intent is in `<queries>`. The site's privacy pages mention the link; `third_party_notices.txt` was regenerated with url_launcher.
+
+## Site deploy (user rule, 2026-12-06)
+- Hosting: Cloudflare Pages project `lugathome` (`https://lugathome.pages.dev`), direct upload, not connected to git. A commit or push does not update the site.
+- Deploy command, run from the repo root: `wrangler pages deploy lugat-site --project-name lugathome --branch main --commit-dirty=true` (`--branch main` is production). Wrangler is installed and logged in on this machine.
+- When the user says "deploy et", Claude runs the deploy itself. Do not deploy without that instruction. If the app version changed, run `tools/build_site_assets.py` first.
+- Deploys by Claude: 2026-12-06 `59587952` (old Turkish file names), then `6816235d` (English file names + `_redirects`).
+- curl from Claude's shell to pages.dev gets "connection reset", so the live site cannot be checked from here.
 
 ## Sülüs font for the scripts dialog (2026-12-05, step 16, done)
 - Layla Thuluth (OFL) is the only free Thuluth font found. Its ی had no init/medi forms (8,393 entries broken). The user chose to patch it.
