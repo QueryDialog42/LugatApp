@@ -19,7 +19,9 @@ class EntryFacts {
   /// Every Latin spelling of the entry, including [latinDisplay].
   final List<String> latinForms;
 
-  /// Number of Turkish senses; zero when the entry has no Turkish meaning.
+  /// Number of Turkish senses from the source; zero when the entry has none.
+  /// Unverified senses mapped through the Wiktionary translation tables
+  /// (tag `en-pivot`) are not counted, so they do not change the ranking.
   final int senseCount;
 
   /// Whether the source marks the entry as a form or alternative of another.

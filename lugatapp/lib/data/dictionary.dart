@@ -15,8 +15,27 @@ class SenseView {
   /// Headwords this sense refers to as a form or alternative of.
   final List<String> seeAlso;
 
+  /// Source tags of the sense, e.g. `en-pivot`.
+  final List<String> tags;
+
   /// Creates a sense view.
-  const SenseView(this.glosses, this.seeAlso);
+  const SenseView(this.glosses, this.seeAlso, {this.tags = const []});
+
+  /// Tag of senses whose Turkish glosses were mapped from English glosses
+  /// through the Wiktionary translation tables.
+  static const String pivotTag = 'en-pivot';
+
+  /// Whether the Turkish glosses were mapped through the translation tables
+  /// and still need human verification.
+  bool get isPivotMeaning => glosses.isNotEmpty && tags.contains(pivotTag);
+
+  /// The displayed text: glosses, then `(bkz. …)`; a sense with only a
+  /// reference reads `bkz. …`.
+  String get text {
+    final see = seeAlso.join(', ');
+    if (glosses.isEmpty) return see.isEmpty ? '' : 'bkz. $see';
+    return [glosses.join('; '), if (see.isNotEmpty) '(bkz. $see)'].join(' ');
+  }
 }
 
 /// One source attribution of an entry.
@@ -115,7 +134,8 @@ class SqliteDictionary implements Dictionary {
         'SELECT arabic, latin_display, pos, etymology FROM entries WHERE id = ?',
       ),
       _senses = _db.prepare(
-        'SELECT glosses, form_of, alt_of FROM senses WHERE entry_id = ? ORDER BY ord',
+        'SELECT glosses, tags, form_of, alt_of FROM senses '
+        'WHERE entry_id = ? ORDER BY ord',
       ),
       _vocalized = _db.prepare(
         'SELECT text FROM arabic_vocalized WHERE entry_id = ? ORDER BY ord',
@@ -150,30 +170,39 @@ class SqliteDictionary implements Dictionary {
   @override
   List<ResultView> search(String query) => [
     for (final r in _search.search(query))
-      ResultView(
-        r.group,
-        [for (final e in r.entries) _view(e.id)],
-        derivedOttoman: r.derivedOttoman,
-      ),
+      ResultView(r.group, [
+        for (final e in r.entries) _view(e.id),
+      ], derivedOttoman: _display(r.derivedOttoman)),
   ];
 
   EntryView _view(int id) {
     final e = _entry.select([id]).single;
     return EntryView(
       id: id,
-      arabic: e['arabic'] as String?,
+      arabic: _display(e['arabic'] as String?),
       arabicVocalized: [
-        for (final r in _vocalized.select([id])) r['text'] as String,
+        for (final r in _vocalized.select([id]))
+          ottomanDisplay(r['text'] as String),
       ],
       latin: e['latin_display'] as String?,
       pos: e['pos'] as String?,
       etymology: _strings(e['etymology'] as String?),
       senses: [
         for (final s in _senses.select([id]))
-          SenseView(_strings(s['glosses'] as String?), [
-            ..._words(s['form_of'] as String?),
-            ..._words(s['alt_of'] as String?),
-          ]),
+          SenseView(
+            [
+              for (final g in _strings(s['glosses'] as String?))
+                ottomanDisplay(g),
+            ],
+            [
+              for (final w in [
+                ..._words(s['form_of'] as String?),
+                ..._words(s['alt_of'] as String?),
+              ])
+                ottomanDisplay(w),
+            ],
+            tags: _strings(s['tags'] as String?),
+          ),
       ],
       sources: [
         for (final s in _sources.select([id]))
@@ -181,6 +210,9 @@ class SqliteDictionary implements Dictionary {
       ],
     );
   }
+
+  static String? _display(String? text) =>
+      text == null ? null : ottomanDisplay(text);
 
   static List<String> _strings(String? json) =>
       json == null ? const [] : (jsonDecode(json) as List).cast<String>();

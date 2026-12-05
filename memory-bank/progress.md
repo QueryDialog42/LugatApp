@@ -126,7 +126,7 @@
 ## Phase 5 step 4: changes the user asked for after testing on the phone (2026-12-05)
 - Search screen:
   - While the field is empty: no results, and the prompt `Kelime ara (kalem, klm, قلم)` alone in the middle of the screen. The search bar stays at the bottom with the placeholder `Buradan aratın`.
-  - App bar: Flutter `SliverAppBar(floating: true)` (scrolls away going down, returns going up); centered bold `LÜGAT` in primary.
+  - App bar: Flutter `SliverAppBar(floating: true)` (scrolls away going down, returns going up); centered bold `LÜGÂT` in primary.
   - Page padding moved inside `SliverFillRemaining` (the page used to scroll by 32 px even when empty).
 - Debug mode (`lib/ui/debug_mode.dart`): a `Debug mode` switch on the license page. `DebugTag` outlines each part with a reference name (e.g. `EntryHeader.ottoman`, `ResultTile 2 · skeletonCompatible`, `SearchBar.button`); match groups and entry ids show only there. Painted in the foreground, so layout and baselines do not change. Not persisted.
 - License page (`lib/ui/licenses_screen.dart`): Flutter `LicensePage` with the Debug mode and Dark mode switches below it.
@@ -135,7 +135,7 @@
 - Sources in the scaffold result list are inside a closed "Kaynaklar" expansion tile.
 - Android:
   - `MainActivity.popSystemNavigator` → `moveTaskToBack(true)`: back on the root screen sends the app to the background instead of finishing the activity, so it resumes where it was (Android 9 used to restart and re-open the DB).
-  - Splash: design background (#FCF9F8 / #2B2C2E) with a bold LÜGAT in primary, centered. `tools/splash_title.py` (uharfbuzz + fonttools, in tools/.venv) writes the title as vector drawables from Commissioner 700. `drawable/` and `drawable-night/launch_background.xml` follow the phone; `MainActivity.onCreate` switches to the app's saved theme. NormalTheme also uses the splash, so it stays until Flutter's first frame. Limit: the system preview window before the process starts can only follow the phone's theme.
+  - Splash: design background (#FCF9F8 / #2B2C2E) with a bold LÜGÂT in primary, centered. `tools/splash_title.py` (uharfbuzz + fonttools, in tools/.venv) writes the title as vector drawables from Commissioner 700. `drawable/` and `drawable-night/launch_background.xml` follow the phone; `MainActivity.onCreate` switches to the app's saved theme. NormalTheme also uses the splash, so it stays until Flutter's first frame. Limit: the system preview window before the process starts can only follow the phone's theme.
   - `android/gradle.properties`: Gradle heap 8G → 1G and in-process Kotlin compiler, so builds fit the 3 GB cap.
 - Ottoman scripts dialog (`lib/ui/components/ottoman_scripts_dialog.dart`): tapping `EntryHeader.ottoman` shows the spelling at 56 px.
   - Fonts (google/fonts, OFL, bundled, licenses registered): Noto Naskh Arabic (default), Amiri (Nesih), Aref Ruqaa (Rık'a, required by the user), Noto Nastaliq Urdu (Ta'lik). About 1.2 MB.
@@ -182,7 +182,7 @@
 - `skeleton_test.dart`: `şeyh` is now `şyh`/`ş`, plus `şehr`/`seher` kept apart.
 - The DB's `match_keys` are built from these functions, so `03_keys` → `04_build_db` → `05_bundle_db` were re-run and `lugatapp/assets/db/lugat.db` re-bundled.
 - Verified: `mahser` → only `mahsus`; `mûhiş` gone. `şehr` → `şehr`, `şehîr`, `şehir`; `seher` → 0 results.
-- Open: `mahser` still reaches `mahsus` through a one-letter skeleton suffix (`mahsus` + `-r`, derived `مخصوصور`). Suppressing one-letter skeleton strips is not done; awaiting the user's decision.
+- Resolved 2026-12-05: `mahser` no longer reaches `mahsus`; the skeleton strip now runs only for consonant-only queries (see the `manyak` item).
 - Tests: `lugat_core` 206 pass, `lugatapp` 45 pass, both analyzers clean.
 
 ## Phase 5 step 10: verbs are written from the stem (2026-12-05)
@@ -313,3 +313,21 @@
   - CHURRO Ottoman subset (CC BY 4.0) is the only new source that passed the license check; see `docs/sources.md` §12.
   - `corpus_forms` + `arabic_corpus` keys link attested spellings to roots: 1.705 keys, 757 entries, 3.270 rows.
   - 144 staged headwords in `data/staging/corpus_candidates.jsonl` are not in the DB; they need human review.
+- 2026-12-05, meanings for EN-only entries (`docs/sources.md` §13):
+  - App: entries without senses show no meaning line at all (user decision; "Türkçe anlam yok" and the short-lived `Kaynak:` line are gone).
+  - `tools/research/fetch_wikt_translations.py` → `data/raw/wikt_pivot/` (en→tr 28.997 rows, tr→en 15.515 rows). `tools/pipeline/02c_en_pivot.py` (strict rule, idempotent) runs after 02/02a/02b: 3.479 entries got 4.283 Turkish senses, 1.139 form-of entries got `bkz.` senses, 3.813 unchanged.
+  - Mapped senses carry tag `en-pivot` and `needs_human_verification`; the app adds `Vikisözlük çevirisinden eşlendi, doğrulanmadı`. They do not count in ranking (`SqliteDictionaryIndex` sense count skips `en-pivot`).
+  - DB: 47.755.264 B, 16.494 senses, 60.132 entries without Turkish meaning. Tests: lugat_core 224, app 53 pass.
+- 2026-12-05, word-final kef: `ottomanDisplay` in lugat_core shows a word-final keheh as ك (106 entries, e.g. semek سمک → سمك); applied in the app's data layer. Tests: lugat_core 230, app 53 pass.
+- 2026-12-05, broken Arabic spellings (user report: `kelime` listed `كلمh`, shown as "h لمه"):
+  - Cause: the osmanlica index writes 890 Arabic keys with a stray Latin letter or a digit next to letters (`كلمh` kelime, `بوw` boğ, `استغاث١`). The letters are no fixed code (`w` = ع or غ, `c` = ج or چ), so the rows are dropped, not repaired.
+  - Same class elsewhere: 3 tr.wiktionary headwords (`بiنهوا`, `بiر گûنا`, `اندازه cm`; dropped by user decision; bînevâ `بينوا` and Endâze `اندازه` remain), 1 vocalized form (`ذنب` → `plural veya ذنوب`), 4 English `bkz.` targets in 02c (`ـی`, `ٔ`, `اركك` lose their sense; `سل` keeps `سیل`, drops `flood`).
+  - Rule `is_broken_arabic` / `is_arabic_target` / `broken_arabic_fields` in `tools/pipeline/lugat_db.py`, used by 01, 02b, 02c; `04_build_db.py` asserts no broken field is left.
+  - Kept as the source writes them: `،` variant lists (607), 3 `.`-separated pairs, `◌ِ` izafet entries, numerals `٤ ٥ ٦`.
+  - Rebuilt 01 → 05: 72,212 entries (−870), 724,595 match keys, 16,488 senses, 47,243,264 B. `merged.jsonl` diff contains only these changes; row order kept, so only IDs after the dropped rows shift. Tests: lugat_core 230, app 55 pass (new: `kelime` → `كلمه`, no Latin in spellings; `sel` → `bkz. سیل`).
+- 2026-12-05, `manyak` (user asked to verify its Ottoman spelling):
+  - No source in the repo has `manyak`: not in tr/en Wiktionary Ottoman, not in the osmanlica index (closest: `مانيا` manya, Kâmûs-ı Türkî), and the archive.org Kâmûs-ı Türkî OCR has no Arabic text. Zemberek and the tr.wiktionary Turkish dump list it only as modern Turkish.
+  - The app showed `امنيهکه`: the Latin skeleton stripper read `manyak` as `mny` (Ümniye `امنيه`) + `-k`, ignoring the query's vowels. Same cause as the open `mahser` → `mahsus` / `مخصوصور` item.
+  - Fix: `QueryPlanner` runs `stripSkeleton` only for consonant-only queries (no vowel in `latinAccentKey`, no space), as its docs said. `manyak` → 0 results; `mahser` → Mahser, Mahşer only; `ktbmdn`, `klm` and inflected queries unchanged. New test in `ranking_test.dart`. Tests: lugat_core 231, app 55 pass.
+  - No spelling for `manyak` was added: none is attested and AGENTS.md forbids spellings from model memory.
+- 2026-12-05, title renamed `LÜGAT` → `LÜGÂT` (user): `SearchScreen.title`, the app bar test name, `tools/splash_title.py` `TITLE`; splash drawables regenerated (128.5 × 39.2 dp, was 38.2 dp tall). The window title `Lügat` (`main.dart`) and the Android label `lugatapp` are unchanged.

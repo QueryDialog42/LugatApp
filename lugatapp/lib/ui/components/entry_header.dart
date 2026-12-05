@@ -63,8 +63,10 @@ class EntryHeaderData {
       'Aradığınız kelime sözlükte yer almıyor. '
       'Başka bir Osmanlıca veya Latin harfli kelime deneyin.';
 
-  /// Shown when no merged entry has a Turkish sense.
-  static const String noTurkishMeaning = 'Türkçe anlam yok';
+  /// Shown after the senses when some of them were mapped through the
+  /// Wiktionary translation tables.
+  static const String pivotNote =
+      'Vikisözlük çevirisinden eşlendi, doğrulanmadı';
 
   /// Marks an entry without a Latin transliteration.
   static const String notTransliterated = 'çevrilemedi';
@@ -99,7 +101,7 @@ class EntryHeaderData {
         latin: latin,
         ottoman: ottoman,
         meta: _meta(primary),
-        lines: const [EntryLine(noTurkishMeaning)],
+        lines: const [],
       );
     }
     final groups = <String, List<SenseView>>{};
@@ -111,12 +113,13 @@ class EntryHeaderData {
         in groups.entries.indexed) {
       if (i > 0) lines.add(EntryLine(meta, isLabel: true));
       for (final (n, s) in senses.indexed) {
-        final text = [
-          s.glosses.join('; '),
-          if (s.seeAlso.isNotEmpty) '(bkz. ${s.seeAlso.join(', ')})',
-        ].join(' ');
-        lines.add(EntryLine(senses.length > 1 ? '${n + 1}. $text' : text));
+        lines.add(
+          EntryLine(senses.length > 1 ? '${n + 1}. ${s.text}' : s.text),
+        );
       }
+    }
+    if (withSenses.any((e) => e.senses.any((s) => s.isPivotMeaning))) {
+      lines.add(const EntryLine(pivotNote, isLabel: true));
     }
     return EntryHeaderData(
       latin: latin,
@@ -185,24 +188,29 @@ class EntryHeader extends StatelessWidget {
             name: 'EntryHeader.meta',
             child: Text(data.meta, style: metaStyle),
           ),
-          const SizedBox(height: LugatSpacing.gutterMd),
-          DebugTag(
-            name: 'EntryHeader.senses',
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (final (i, line) in data.lines.indexed) ...[
-                  if (i > 0)
-                    SizedBox(
-                      height: line.isLabel
-                          ? LugatSpacing.gutterMd
-                          : LugatSpacing.gutterSm,
+          if (data.lines.isNotEmpty) ...[
+            const SizedBox(height: LugatSpacing.gutterMd),
+            DebugTag(
+              name: 'EntryHeader.senses',
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final (i, line) in data.lines.indexed) ...[
+                    if (i > 0)
+                      SizedBox(
+                        height: line.isLabel
+                            ? LugatSpacing.gutterMd
+                            : LugatSpacing.gutterSm,
+                      ),
+                    Text(
+                      line.text,
+                      style: line.isLabel ? metaStyle : bodyStyle,
                     ),
-                  Text(line.text, style: line.isLabel ? metaStyle : bodyStyle),
+                  ],
                 ],
-              ],
+              ),
             ),
-          ),
+          ],
         ],
       ),
     );

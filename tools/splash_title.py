@@ -17,7 +17,7 @@ from fontTools.pens.transformPen import TransformPen
 ROOT = Path(__file__).resolve().parent.parent
 FONT = ROOT / "lugatapp/assets/fonts/commissioner/Commissioner-VariableFont.ttf"
 RES = ROOT / "lugatapp/android/app/src/main/res/drawable"
-TITLE = "LÜGAT"
+TITLE = "LÜGÂT"
 WEIGHT = 700
 SIZE_DP = 40
 THEMES = {"light": "@color/splash_title_light", "dark": "@color/splash_title_dark"}

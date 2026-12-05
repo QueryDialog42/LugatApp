@@ -18,7 +18,7 @@ class SearchScreen extends StatefulWidget {
   const SearchScreen({super.key, required this.dictionary});
 
   /// App bar title.
-  static const String title = 'LÜGAT';
+  static const String title = 'LÜGÂT';
 
   /// Shown in the middle of the screen while the search field is empty.
   static const String prompt = 'Kelime ara (kalem, klm, قلم)';
@@ -241,21 +241,12 @@ class _EntryBlock extends StatelessWidget {
           style: arabicStyle,
         ),
         for (final v in e.arabicVocalized)
-          Text(
-            v,
-            textDirection: TextDirection.rtl,
-            style: vocalizedStyle,
-          ),
+          Text(v, textDirection: TextDirection.rtl, style: vocalizedStyle),
         Text(e.latin ?? '$missing (çevrilemedi)'),
         Text('$etymology • ${posLabel(e.pos)}'),
-        if (e.senses.isEmpty) const Text('Türkçe anlam yok'),
-        for (final (i, s) in e.senses.indexed)
-          Text(
-            [
-              '${i + 1}. ${s.glosses.join('; ')}',
-              if (s.seeAlso.isNotEmpty) '(bkz. ${s.seeAlso.join(', ')})',
-            ].join(' '),
-          ),
+        for (final (i, s) in e.senses.indexed) Text('${i + 1}. ${s.text}'),
+        if (e.senses.any((s) => s.isPivotMeaning))
+          const Text(EntryHeaderData.pivotNote),
         if (e.sources.isNotEmpty)
           DebugTag(name: 'Entry.sources', child: _Sources(e.sources)),
       ],

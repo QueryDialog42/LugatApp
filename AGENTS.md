@@ -7,6 +7,7 @@
 - Do not use TDK, ottomanlexicons/LexiQamus, Kubbealtı or OpenITI OCR_GS_Data as data sources. Zemberek, the UD treebank and LATOC are for tests and reference only.
 - Never add generated inflected forms or invented entries to the DB. The DB stores roots; `lugat_core` stemmers derive inflections at query time.
 - Display spellings exactly as the source writes them (Arabic script and Latin with diacritics, e.g. `kitâb`). Normalized keys are for matching only.
+  - One user rule overrides this: a word-final kef is always displayed as `ك` (U+0643), never keheh `ک`. Apply it only at display time via `ottomanDisplay` in `lugat_core`; the DB and keys keep the source spelling.
 - The app must be 100% offline: no network calls, analytics, ads or `google_fonts` runtime download. Bundle Noto Naskh Arabic (OFL) as an asset.
 - Use `sqlite3` 3.x only (no drift, no sqflite). Do not add `sqlite3_flutter_libs`: it is end-of-life, and `sqlite3` 3.x bundles SQLite through build hooks.
 - Do not design UI. Keep the Flutter app an unstyled scaffold until the user supplies the HTML design.

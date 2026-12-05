@@ -144,10 +144,10 @@ int _nextMinSlot(LatinSuffix s) => switch (s.slot) {
       SuffixSlot.tense => SuffixSlot.derivational.index,
       SuffixSlot.negation => SuffixSlot.voice.index,
       SuffixSlot.voice => switch (s.rule) {
-        'abil' => SuffixSlot.negation.index,
-        'voice-caus' || 'pot' => SuffixSlot.derivational.index,
-        _ => SuffixSlot.voice.index,
-      },
+          'abil' => SuffixSlot.negation.index,
+          'voice-caus' || 'pot' => SuffixSlot.derivational.index,
+          _ => SuffixSlot.voice.index,
+        },
       _ => s.slot.index + 1,
     };
 

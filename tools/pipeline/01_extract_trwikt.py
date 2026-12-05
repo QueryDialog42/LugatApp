@@ -1,6 +1,8 @@
 import json, re, collections, datetime, sys
 from pathlib import Path
 
+from lugat_db import is_broken_arabic
+
 ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT / 'data/raw/kaikki_tr/ota_tr.jsonl'
 OUT = ROOT / 'data/staging/trwikt.jsonl'
@@ -23,6 +25,9 @@ with open(SRC, encoding='utf-8') as fin, open(OUT, 'w', encoding='utf-8') as fou
         r = json.loads(line)
         stats['read'] += 1
         word = r['word']
+        if ARABIC.search(word) and is_broken_arabic(word):
+            stats['skipped_latin_in_arabic_headword'] += 1
+            continue
         forms = r.get('forms', [])
         latin = []
         vocalized = []
@@ -33,6 +38,9 @@ with open(SRC, encoding='utf-8') as fin, open(OUT, 'w', encoding='utf-8') as fou
                 stats['dropped_translit_placeholder'] += 1
                 continue
             if ARABIC.search(f['form']):
+                if is_broken_arabic(f['form']):
+                    stats['dropped_latin_in_vocalized'] += 1
+                    continue
                 if f['form'] not in vocalized:
                     vocalized.append(f['form'])
                 continue

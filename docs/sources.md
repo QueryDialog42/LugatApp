@@ -31,8 +31,8 @@ Faz 1 ölçümleri tamamlandı (2026-12-04). Ölçüm betikleri: `tools/research
 - Karar: **KULLAN** (Arapça yazı + Latin için omurga). Anlamlar için Bölüm 2 ile birleştirilecek.
 - 2026-12-05 kullanıcı kararı: Türkçe Vikisözlük'te karşılığı olmayan başlıklar da (8.389 girdi) DB'ye alındı.
   - Alınanlar: başlık, Arapça yazı, Latin çeviriyazı ve sözcük türü.
-  - Anlam gösterilmez; uygulama "Türkçe anlam yok" yazar.
-  - İngilizce anlamlar yalnızca gizli arama dizinine girer.
+  - İngilizce anlamlar yalnızca gizli arama dizinine girer, hiçbir zaman gösterilmez.
+  - 2026-12-05: Bu girişlerin bir kısmı Vikisözlük çeviri tablolarından Türkçe karşılık aldı (Bölüm 13). Anlamı olmayan girişlerde uygulama anlam yerine hiçbir şey yazmaz (kullanıcı kararı; önceki "Türkçe anlam yok" kaldırıldı).
 
 ## 2. Türkçe Vikisözlük — kaikki.org trwiktionary "Osmanlı Türkçesi"
 
@@ -199,7 +199,8 @@ Amaç: arkaik/az kullanılan Osmanlıca başlıkların Arap harfli yazılışın
 - Kaynaklar: Kâmûs-ı Türkî (1899-1900), Kâmûs-ı Osmânî (1889-1890), Kâmûsü'l-A'lâm (1889-1898), Lugat-ı Remzi (1888), İngilizce-Osmanlıca lügat. Hepsi kamu malı.
 - Tekilleştirme `lugat_core` anahtarlarıyla yapılır (`bin/keys.dart --batch`), Python'da normalizasyon yok.
 - Sonuç: 56.319 yeni giriş; 19.752 çift zaten kapsanmış olduğu için atlandı. DB 16.763 → 73.082 giriş.
-- Bu girişlerde anlam yok (`no_turkish_meaning`, `index_headword`, `needs_human_verification`); yalnızca yazılış gösterilir.
+- Bozuk yazılışlar (2026-12-05): kaynakta 890 satırın Arapça yazılışında Latin harf ya da harf yanında rakam var (`كلمh` = kelime, `بوw` = boğ, `استغاث١`). Harfler sabit bir kod değil (`w` hem ع hem غ, `c` hem ج hem چ), tahminle onarılamaz; bu satırlar atlanır (`skipped_latin_in_arabic`). Kural `lugat_db.is_broken_arabic`; `04_build_db.py` böyle bir alan kalırsa durur. Yeni sonuç: 55.452 yeni giriş, 19.744 kapsanmış; DB 72.212 giriş.
+- Bu girişlerde anlam yok (`no_turkish_meaning`, `index_headword`, `needs_human_verification`); yalnızca yazılış gösterilir; anlam satırı yoktur.
 
 ---
 
@@ -211,6 +212,26 @@ Amaç: arkaik/az kullanılan Osmanlıca başlıkların Arap harfli yazılışın
 - Sonuç: 497 kök, 1.930 form. DB'de `corpus_forms` 3.270 satır (homograflar formu çoğaltıyor), 757 giriş, `arabic_corpus` 1.705 anahtar.
 - `arabic_corpus` anahtarı, korpustaki yazımla aranan bir kelimenin köke ulaşmasını sağlar; 1.705 anahtarın bir kısmı `arabic_root` ile erişilemeyen yazımlardır.
 - 144 aday başlık (`corpus_candidates.jsonl`) DB'ye **girmedi**: örneklemde yaklaşık yarısı özel ad, OCR hatası veya çekimli biçim. İnsan doğrulaması bekliyor.
+
+---
+
+## 13. Vikisözlük çeviri tabloları (2026-12-05) — EN-only girişlere Türkçe karşılık
+
+Amaç: yalnızca İngilizce anlamı olan 8.389 EN-only girişe (Bölüm 1) Türkçe anlam vermek. Kullanıcı kararı: yapay zekâ çevirisi yok; en.wiktionary ve tr.wiktionary'nin en↔tr çeviri tabloları birbirine indekslenir.
+
+- Lisans: CC BY-SA 4.0 / GFDL (kaikki.org sayfaları, RAPORLANDI). Mevcut DB lisansıyla aynı; atıf lisans ekranında.
+- `tools/research/fetch_wikt_translations.py` iki kaikki çıkarımını akışla okur, tamamını saklamaz (**ÖLÇÜLDÜ**, sha256 `data/raw/wikt_pivot/fetch.log.json`'da):
+  - en.wiktionary English: 3.431.211.190 bayt, 1.499.161 satır → Türkçe çevirisi olan 28.997 satır (50.969 çeviri) → `data/raw/wikt_pivot/en_tr.jsonl`.
+  - tr.wiktionary Türkçe: 334.752.130 bayt, 323.796 satır → İngilizce çevirisi olan 15.515 satır (21.460 çeviri) → `data/raw/wikt_pivot/tr_en.jsonl`.
+- `tools/research/measure_en_pivot.py` kapsamı ölçer. Gevşek kural 4.860 giriş kapsadı ama anlamlar arası yanlış seçimler yaptı (semere "crop" → kursak, hâl "state" → devlet). Kullanıcı katı kuralı seçti.
+- Katı kural (`tools/pipeline/02c_en_pivot.py`), her İngilizce anlam için:
+  - Baş terimler: ilk `,` `;` öncesi kısa parçalar, parantez içi atılır; bir tanım başlayınca (a, an, the, any …) durur; fiillerde `to ` atılır. Sözcük türü eşleşmeli.
+  - Kabul: (1) terimin Türkçe çevirileri tek anlam grubunda ve tr→en indeksi bir kısmını doğruluyor; ya da İngilizce kelimenin tek anlamı var; (2) çeviri tablosunda tam bir anlam notu gloss metniyle örtüşüyor; (3) en az iki eş anlamlı terim aynı Türkçe kelimeye çıkıyor. Aksi halde atlanır; tahmin yok.
+  - Form-of/alt-of anlamlar çevrilmez; `bkz. <Arapça yazılış>` olur (kaikki `extra` alanı İngilizce olduğu için alınmaz).
+- **ÖLÇÜLDÜ** (`data/staging/en_pivot.log.json`): 11.654 İngilizce anlamdan 4.367'si kabul edildi (3.123 belirsiz, 2.427 çevirisiz, 1.737 baş terimsiz). 3.479 giriş 4.283 Türkçe anlam aldı; 1.136 giriş `bkz.` aldı (Arapça olmayan hedefler düşürülür: `ـی`, `ٔ` ve `اركك` için İngilizce metin, `سل` için `flood`); 3.816 giriş değişmedi (ör. `kalem`: pen/pencil/reed belirsiz).
+- Kalite: 50 girişlik örnekte 2–3 yanlış seçim görüldü (iğne "style" → biçem/üslup, dalgınlık "abstraction" → soyutlama). Bu yüzden her eşlenmiş anlam `en-pivot` etiketi ve `needs_human_verification` bayrağı taşır; uygulama altına `Vikisözlük çevirisinden eşlendi, doğrulanmadı` yazar. Kanıt (İngilizce anlam, kural, kaynak satırları) `data/staging/en_pivot.jsonl`'da; bu dosya yalnızca doğrulama içindir.
+- Sıralama (kullanıcı kararı): eşlenmiş anlamlar "Türkçe anlamı olan önce" kuralında sayılmaz.
+- Karar: **KULLAN** (yalnızca EN-only girişler için, doğrulanmadı işaretiyle).
 
 ---
 

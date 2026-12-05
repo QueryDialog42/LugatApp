@@ -29,7 +29,7 @@ class _FakeDictionary implements Dictionary {
           pos: 'noun',
           etymology: [],
           senses: [],
-          sources: [SourceView('src', 'CC BY-SA 4.0')],
+          sources: [SourceView('Lugat-ı Remzi (1888)', 'public domain')],
         ),
       ]),
       ResultView(MatchGroup.skeletonCompatible, [
@@ -62,7 +62,9 @@ class _FontDictionary implements Dictionary {
         latin: 'kalem',
         pos: 'noun',
         etymology: [],
-        senses: [SenseView(['yazı aracı'], [])],
+        senses: [
+          SenseView(['yazı aracı'], []),
+        ],
         sources: [],
       ),
     ]),
@@ -74,32 +76,55 @@ class _FontDictionary implements Dictionary {
         latin: 'ilim',
         pos: 'noun',
         etymology: [],
-        senses: [SenseView(['bilgi'], [])],
+        senses: [
+          SenseView(['bilgi'], []),
+        ],
         sources: [],
       ),
     ]),
   ];
 }
 
+class _ScrollDictionary implements Dictionary {
+  @override
+  List<ResultView> search(String query) => [
+    for (final (i, r) in _FakeDictionary().search('klm').indexed)
+      i == 0
+          ? ResultView(r.group, [
+              EntryView(
+                id: r.entries.single.id,
+                arabic: r.entries.single.arabic,
+                arabicVocalized: const [],
+                latin: r.entries.single.latin,
+                pos: r.entries.single.pos,
+                etymology: const [],
+                senses: const [
+                  SenseView(['yazı aracı'], []),
+                ],
+                sources: const [],
+              ),
+            ])
+          : r,
+  ];
+}
+
 class _DerivedDictionary implements Dictionary {
   @override
   List<ResultView> search(String query) => const [
-    ResultView(
-      MatchGroup.stripped,
-      [
-        EntryView(
-          id: 1,
-          arabic: 'کتاب',
-          arabicVocalized: [],
-          latin: 'kitâb',
-          pos: 'noun',
-          etymology: [],
-          senses: [SenseView(['kitap'], [])],
-          sources: [],
-        ),
-      ],
-      derivedOttoman: 'کتابمدن',
-    ),
+    ResultView(MatchGroup.stripped, [
+      EntryView(
+        id: 1,
+        arabic: 'کتاب',
+        arabicVocalized: [],
+        latin: 'kitâb',
+        pos: 'noun',
+        etymology: [],
+        senses: [
+          SenseView(['kitap'], []),
+        ],
+        sources: [],
+      ),
+    ], derivedOttoman: 'کتابمدن'),
     ResultView(MatchGroup.skeletonCompatible, [
       EntryView(
         id: 2,
@@ -139,7 +164,17 @@ void main() {
     expect(inHeader('kalem'), findsOneWidget);
     expect(inHeader('قلم'), findsOneWidget);
     expect(inHeader('— • İsim'), findsOneWidget);
-    expect(inHeader('Türkçe anlam yok'), findsOneWidget);
+    expect(find.textContaining('Kaynak:'), findsNothing);
+    expect(find.textContaining('anlam yok'), findsNothing);
+    expect(
+      find.descendant(
+        of: header,
+        matching: find.byWidgetPredicate(
+          (w) => w is DebugTag && w.name == 'EntryHeader.senses',
+        ),
+      ),
+      findsNothing,
+    );
     expect(find.text('—'), findsOneWidget);
     expect(find.text('— (çevrilemedi)'), findsOneWidget);
     expect(find.text('Arapça • xyz'), findsOneWidget);
@@ -301,7 +336,6 @@ void main() {
         'EntryHeader.latin',
         'EntryHeader.ottoman',
         'EntryHeader.meta',
-        'EntryHeader.senses',
         'ResultTile 2 · skeletonCompatible',
         'Entry #2',
         'SearchBar',
@@ -317,7 +351,7 @@ void main() {
     expect(t.getSize(find.byType(EntryHeader)), size);
   });
 
-  testWidgets('the app bar shows a centered bold LÜGAT and scrolls away', (
+  testWidgets('the app bar shows a centered bold LÜGÂT and scrolls away', (
     t,
   ) async {
     await t.pumpWidget(
@@ -345,7 +379,7 @@ void main() {
     await t.pumpWidget(
       MaterialApp(
         theme: lugatTheme(Brightness.dark),
-        home: SearchScreen(dictionary: _FakeDictionary()),
+        home: SearchScreen(dictionary: _ScrollDictionary()),
       ),
     );
     await t.enterText(find.byType(TextField), 'klm');

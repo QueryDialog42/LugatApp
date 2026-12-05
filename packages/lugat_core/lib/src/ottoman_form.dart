@@ -132,8 +132,8 @@ String? ottomanInflectedForm(String rootArabic, StripCandidate candidate) {
     final written = last && _finalNunRules.contains(rules[i])
         ? _finalNunSuffix(rules[i], surface, buffer.toString())
         : rules[i] == 'pot'
-        ? _potSurface(surface, candidate.rules.contains('buffer-y'))
-        : ottomanSuffix(rules[i], surface, beforeProg: beforeProg);
+            ? _potSurface(surface, candidate.rules.contains('buffer-y'))
+            : ottomanSuffix(rules[i], surface, beforeProg: beforeProg);
     if (written == null) return null;
     buffer.write(_join(buffer.toString(), written));
   }

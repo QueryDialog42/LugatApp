@@ -13,6 +13,7 @@ EntryView _e({
   String? pos = 'noun',
   List<String> etymology = const [],
   List<SenseView> senses = const [],
+  List<SourceView> sources = const [],
 }) => EntryView(
   id: 1,
   arabic: arabic,
@@ -21,7 +22,7 @@ EntryView _e({
   pos: pos,
   etymology: etymology,
   senses: senses,
-  sources: const [],
+  sources: sources,
 );
 
 ResultView _r(List<EntryView> es) => ResultView(MatchGroup.exactSpelling, es);
@@ -106,9 +107,50 @@ void main() {
       ]);
     });
 
-    test('entries without senses say there is no Turkish meaning', () {
-      final d = EntryHeaderData.fromResult(_r([_e(), _e()]));
-      expect(d.lines, [const EntryLine(EntryHeaderData.noTurkishMeaning)]);
+    test('entries without senses show no lines', () {
+      final d = EntryHeaderData.fromResult(
+        _r([
+          _e(
+            sources: const [
+              SourceView('Lugat-ı Remzi (1888)', 'public domain'),
+            ],
+          ),
+          _e(),
+        ]),
+      );
+      expect(d.meta, '— • İsim');
+      expect(d.lines, isEmpty);
+    });
+
+    test('senses mapped through translation tables end with a note', () {
+      final d = EntryHeaderData.fromResult(
+        _r([
+          _e(
+            senses: [
+              const SenseView(['inci'], [], tags: [SenseView.pivotTag]),
+              const SenseView([], ['بن'], tags: [SenseView.pivotTag]),
+            ],
+          ),
+        ]),
+      );
+      expect(d.lines, [
+        const EntryLine('1. inci'),
+        const EntryLine('2. bkz. بن'),
+        const EntryLine(EntryHeaderData.pivotNote, isLabel: true),
+      ]);
+    });
+
+    test('a reference-only sense adds no note', () {
+      final d = EntryHeaderData.fromResult(
+        _r([
+          _e(
+            senses: [
+              const SenseView([], ['بن'], tags: [SenseView.pivotTag]),
+            ],
+          ),
+        ]),
+      );
+      expect(d.lines, [const EntryLine('bkz. بن')]);
     });
 
     test('missing fields show placeholders', () {

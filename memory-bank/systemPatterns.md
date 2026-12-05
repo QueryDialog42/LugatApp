@@ -58,7 +58,7 @@ DB keys and query keys must both come from `lugat_core`. The Python pipeline mus
 - The Latin→Arabic consonant map used only for variant scoring carries a `needs human verification` flag.
 
 ## Skeleton stripping (`lib/src/skeleton_strip.dart`)
-- `stripSkeleton(querySkeleton, exists:)` strips suffix skeletons with the same slot rules, so a consonant-only query (`ktbmdn`) reaches `ktb` and spells `کتابمدن`.
+- `stripSkeleton(querySkeleton, exists:)` strips suffix skeletons with the same slot rules, so a consonant-only query (`ktbmdn`) reaches `ktb` and spells `کتابمدن`. `QueryPlanner` runs it only for consonant-only queries (no vowel, no space): on a query with vowels it ignored them (`manyak` → Ümniye + `-k`).
 - `latinSuffixSurfaces(suffix)` exposes the realized surfaces, so the skeleton table comes from the same table the stripper uses.
 - `minRootLength` is 3, so `klm` does not strip to `kl` + `-m`.
 - `QueryPlanner(latinSkeletonRootExists:)` adds these as `MatchSource.stripped` on `KeyKind.latinSkeletonFull`; skeleton-stripped hits skip the length gap and the sense-count tie-break.
@@ -68,3 +68,6 @@ DB keys and query keys must both come from `lugat_core`. The Python pipeline mus
 - Repairs: `softening-reversal` (د→ت غ→ق ج→چ ب→پ), `final-he-restore` (ا→ه), `singular-restore` (-ات → +ه/+ت), `progressive-narrowing` (+ه/ا before -یور).
 - Ranking: Turkish before foreign > fewer suffixes > longer root > alphabetical > fewer repairs > innermost slot > text.
 - Details and limits: `docs/suffix_stripper.md`.
+
+## Display rules (`lib/src/ottoman_display.dart`)
+- `ottomanDisplay(text)`: a word-final keheh ک is shown as ك (user rule). A kef is word-final when no Arabic letter follows it (diacritics are skipped). Display only; DB spellings and keys are unchanged. The app applies it in `SqliteDictionary` to every Ottoman-script string it shows.

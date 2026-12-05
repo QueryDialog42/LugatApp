@@ -2,41 +2,41 @@
  "script": "04_build_db.py",
  "output": "data/build/lugat.db",
  "entries_by_source": {
-  "trwikt": 8374,
+  "trwikt": 8371,
   "enwikt": 8389,
-  "osmanlica_index": 56319
+  "osmanlica_index": 55452
  },
- "entries_no_turkish_meaning": 64708,
- "run_at": "2026-12-05T16:54:59.610553+00:00",
- "size_bytes": 45838336,
+ "entries_no_turkish_meaning": 59268,
+ "run_at": "2026-12-05T17:54:37.011062+00:00",
+ "size_bytes": 47243264,
  "schema_version": 1,
  "integrity_check": "ok",
  "foreign_key_violations": 0,
  "table_rows": {
-  "entries": 73082,
-  "latin_forms": 73086,
-  "arabic_vocalized": 56,
-  "senses": 11069,
-  "provenance": 80440,
-  "match_keys": 733280,
+  "entries": 72212,
+  "latin_forms": 72216,
+  "arabic_vocalized": 55,
+  "senses": 16488,
+  "provenance": 85550,
+  "match_keys": 724595,
   "en_index": 15289,
   "corpus_forms": 4769
  },
  "distinct_keys_per_kind": {
   "arabic_corpus": 1705,
-  "arabic_loose": 59089,
-  "arabic_root": 58903,
-  "arabic_skel_full": 46612,
-  "arabic_skel_lean": 23520,
-  "arabic_strict": 60411,
-  "latin_accent": 63931,
-  "latin_ascii": 59716,
-  "latin_skel_full": 26616,
-  "latin_skel_lean": 13808,
-  "latin_voicing": 63320
+  "arabic_loose": 58240,
+  "arabic_root": 58054,
+  "arabic_skel_full": 46379,
+  "arabic_skel_lean": 23472,
+  "arabic_strict": 59561,
+  "latin_accent": 63659,
+  "latin_ascii": 59538,
+  "latin_skel_full": 26565,
+  "latin_skel_lean": 13786,
+  "latin_voicing": 63059
  },
  "counts": {
-  "match_key_rows": 733280,
+  "match_key_rows": 724595,
   "corpus_form_rows": 4769,
   "entries_without_any_key": 2
  },
@@ -48,8 +48,8 @@
   {
    "kind": "latin_skel_lean",
    "key": "klm",
-   "hits": 47,
-   "avg_ms": 0.0411,
+   "hits": 46,
+   "avg_ms": 0.0258,
    "first_hits": [
     [
      "اقليم",
@@ -96,8 +96,8 @@
   {
    "kind": "latin_skel_full",
    "key": "klm",
-   "hits": 28,
-   "avg_ms": 0.0259,
+   "hits": 27,
+   "avg_ms": 0.018,
    "first_hits": [
     [
      "اقليم",
@@ -145,7 +145,7 @@
    "kind": "latin_voicing",
    "key": "kalem",
    "hits": 1,
-   "avg_ms": 0.0056,
+   "avg_ms": 0.004,
    "first_hits": [
     [
      "قلم",
@@ -158,7 +158,7 @@
    "kind": "latin_accent",
    "key": "kitab",
    "hits": 2,
-   "avg_ms": 0.0065,
+   "avg_ms": 0.0044,
    "first_hits": [
     [
      "کتاب",
@@ -176,7 +176,7 @@
    "kind": "arabic_root",
    "key": "قلم",
    "hits": 1,
-   "avg_ms": 0.0055,
+   "avg_ms": 0.0037,
    "first_hits": [
     [
      "قلم",
@@ -189,7 +189,7 @@
    "kind": "arabic_skel_lean",
    "key": "قلم",
    "hits": 24,
-   "avg_ms": 0.0228,
+   "avg_ms": 0.0157,
    "first_hits": [
     [
      "اقليم",
@@ -236,8 +236,8 @@
   {
    "kind": "latin_skel_lean",
    "key": "t",
-   "hits": 952,
-   "avg_ms": 0.814,
+   "hits": 945,
+   "avg_ms": 0.5184,
    "first_hits": [
     [
      "دو",

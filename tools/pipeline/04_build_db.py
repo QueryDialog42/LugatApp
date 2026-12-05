@@ -1,7 +1,7 @@
 import json, collections
 from pathlib import Path
 
-from lugat_db import build, dumps, read_jsonl
+from lugat_db import broken_arabic_fields, build, dumps, read_jsonl
 
 ROOT = Path(__file__).resolve().parents[2]
 MERGED = ROOT / 'data/staging/merged.jsonl'
@@ -24,12 +24,16 @@ entries = read_jsonl(MERGED)
 keys = read_jsonl(KEYS)
 sources = collections.Counter(e['source'] for e in entries)
 assert set(sources) <= PRODUCTION_SOURCES, sources
+broken = [(n, field, text) for n, e in enumerate(entries, 1)
+          for field, text in broken_arabic_fields(e)]
+assert not broken, f'{len(broken)} broken Arabic-script fields, e.g. {broken[:10]}'
 
 report = build(entries, keys, OUT, {
     'data_license': 'CC BY-SA 4.0 / GFDL; public-domain dictionary headwords',
     'sources': dumps([
         'tr.wiktionary.org via kaikki.org (wiktextract)',
         'en.wiktionary.org via kaikki.org (wiktextract): headword, Arabic script, transliteration and word class; English glosses are a hidden search index only',
+        'en.wiktionary.org and tr.wiktionary.org translation tables via kaikki.org (wiktextract): Turkish equivalents of English glosses for EN-only entries (02c_en_pivot.py), flagged needs_human_verification',
         'Kâmûs-ı Türkî (1899-1900), Kâmûs-ı Osmânî (1889-1890), Kâmûsü\'l-A\'lâm (1889-1898) and Lugat-ı Remzi (1888) headwords via the osmanlica.github.io index: public domain, spelling only, no meaning displayed',
         'CHURRO Ottoman Turkish subset (CC BY 4.0): attested corpus spellings, search keys only',
     ]),

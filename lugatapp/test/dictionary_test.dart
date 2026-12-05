@@ -48,6 +48,60 @@ void main() {
       expect(kitab.entries.first.pos, 'noun');
     });
 
+    test('EN-only entries carry senses mapped through translation tables', () {
+      final mervarid = dictionary
+          .search('mervarid')
+          .expand((r) => r.entries)
+          .firstWhere((e) => e.arabic == 'مروارید');
+      expect(mervarid.senses.single.glosses, ['inci']);
+      expect(mervarid.senses.single.isPivotMeaning, isTrue);
+      expect(
+        mervarid.sources.map((s) => s.source),
+        contains(startsWith('tr.wiktionary.org translation tables')),
+      );
+    });
+
+    test('form-of EN-only entries refer to their headword only', () {
+      final men = dictionary
+          .search('من')
+          .expand((r) => r.entries)
+          .firstWhere((e) => e.latin == 'men');
+      expect(men.senses.single.glosses, isEmpty);
+      expect(men.senses.single.seeAlso, ['بن']);
+      expect(men.senses.single.isPivotMeaning, isFalse);
+      expect(men.senses.single.text, 'bkz. بن');
+    });
+
+    test('no Arabic spelling carries a stray Latin letter', () {
+      final results = dictionary.search('kelime');
+      expect(results.first.entries.first.arabic, 'كلمه');
+      final spellings = results
+          .expand((r) => r.entries)
+          .map((e) => e.arabic ?? '');
+      expect(spellings, everyElement(isNot(matches(RegExp('[A-Za-z]')))));
+    });
+
+    test('bkz. links never show English text', () {
+      final sel = dictionary
+          .search('sel')
+          .expand((r) => r.entries)
+          .firstWhere((e) => e.arabic == 'سل' && e.senses.isNotEmpty);
+      expect(sel.senses.single.seeAlso, ['سیل']);
+      final ezafe = dictionary
+          .search('ـی')
+          .expand((r) => r.entries)
+          .where((e) => e.arabic == 'ـی');
+      expect(ezafe.expand((e) => e.senses), isEmpty);
+    });
+
+    test('a word-final kef is shown as the Arabic kaf', () {
+      final semek = dictionary
+          .search('semek')
+          .expand((r) => r.entries)
+          .firstWhere((e) => e.latin == 'semek');
+      expect(semek.arabic, 'سمك');
+    });
+
     test('entries without a transliteration keep vocalized Arabic', () {
       final hits = dictionary.search('وكيل');
       final vekil = hits

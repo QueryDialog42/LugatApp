@@ -22,7 +22,8 @@ class SqliteDictionaryIndex implements DictionaryIndex {
       : _lookup = db.prepare(
             'SELECT entry_id FROM match_keys WHERE kind = ? AND key = ?'),
         _entry = db.prepare('SELECT e.arabic, e.latin_display, e.flags, '
-            '(SELECT COUNT(*) FROM senses s WHERE s.entry_id = e.id) AS senses '
+            '(SELECT COUNT(*) FROM senses s WHERE s.entry_id = e.id '
+            'AND s.tags NOT LIKE \'%"en-pivot"%\') AS senses '
             'FROM entries e WHERE e.id = ?'),
         _latinForms = db.prepare(
             'SELECT text FROM latin_forms WHERE entry_id = ? ORDER BY ord');

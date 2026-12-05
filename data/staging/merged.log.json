@@ -1,11 +1,11 @@
 {
  "script": "02_merge.py",
- "run_at": "2026-12-05T10:43:58.740489+00:00",
+ "run_at": "2026-12-05T17:54:19.522485+00:00",
  "counts": {
   "duplicate_groups_merged": 49,
   "duplicate_rows_absorbed": 50,
   "en_rows_read": 10016,
-  "tr_no_en_candidate": 6546,
+  "tr_no_en_candidate": 6543,
   "arabic_filled_folded": 11,
   "en_attached_folded_latin": 552,
   "en_attached_exact_latin": 764,
@@ -22,7 +22,7 @@
   "en_only_flag:no_latin_transliteration": 57,
   "en_only_entries_imported": 8389,
   "en_only_rows_imported": 8503,
-  "entries_out": 16763,
+  "entries_out": 16760,
   "entries_with_en_index": 9703
  },
  "merged_duplicate_groups": [

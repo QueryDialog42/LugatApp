@@ -1,0 +1,33 @@
+{
+ "script": "02c_en_pivot.py",
+ "run_at": "2026-12-05T17:54:29+00:00",
+ "inputs": {
+  "tr_en": {
+   "sha256": "e39604ae582c3ea1df5273b4ed48efb86a2a26b8f65835763f0caacd927f4297",
+   "url": "https://kaikki.org/trwiktionary/T%C3%BCrk%C3%A7e/kaikki.org-dictionary-T%C3%BCrk%C3%A7e.jsonl"
+  },
+  "en_tr": {
+   "sha256": "ce2b80e5ad1132f14cedd2f531a606e1f0c6aeab422d50515e88db13a16a59a7",
+   "url": "https://kaikki.org/dictionary/English/kaikki.org-dictionary-English.jsonl"
+  }
+ },
+ "counts": {
+  "entries": 8389,
+  "entries_unchanged": 3816,
+  "entries_with_meaning": 3479,
+  "entries_with_see_also": 1136,
+  "gloss:accepted": 4367,
+  "gloss:ambiguous": 3123,
+  "gloss:no_head_term": 1737,
+  "gloss:no_translation": 2427,
+  "glosses": 11654,
+  "meaning_senses": 4283,
+  "rule:monosemous": 921,
+  "rule:sense_overlap": 1127,
+  "rule:single_sense_confirmed": 2240,
+  "rule:synonym_consensus": 745,
+  "see_also_dropped_non_arabic": 3,
+  "see_also_senses": 1139,
+  "see_also_targets_dropped_non_arabic": 1
+ }
+}

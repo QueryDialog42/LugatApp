@@ -5,6 +5,31 @@ Phase 5: translating the user's HTML design ("Top-Anchored with Recent") into Fl
 
 Between steps 15 and the next UI step, two data/search changes landed: compound verbs (`yardım etmek`) are read as noun + auxiliary, and the DB grew from 16,763 to 73,082 entries with public-domain dictionary headwords. Both are described below and in progress.md.
 
+## Meanings for EN-only entries (2026-12-05, in progress)
+- User: archaic words must have Turkish meanings; elsewhere do not say "Türkçe anlam yok". Plan: `/home/batug/.claude/plans/memory-bank-kelimelerin-o-unu-steady-reddy-of-890e5626-4679-484d-bc38-3f925b1092fd.md`.
+- Decisions: meanings come from Wiktionary en↔tr translation tables (no AI translation), for all 8,389 EN-only entries; form-of entries become `bkz.`; mapped senses carry `needs_human_verification`. Source-tag "archaic" was rejected: only 125 meaning-less entries carry such tags, mostly on spellings.
+- Step 1: entries without senses first showed `Kaynak: <name>`; superseded by the user the same day: an entry without a translation shows no meaning line at all (no "Türkçe anlam yok", no source line). `EntryHeaderData.lines` is empty and the header omits the `EntryHeader.senses` section; the result tile shows nothing. Attribution stays on the license screen only.
+- Correction: `kalem` (#8480) is an `enwikt` entry, not an index headword, so the pivot step can give it a meaning.
+- Step 2 done (measured 2026-12-05): `tools/research/fetch_wikt_translations.py` streamed kaikki English (3,431,211,190 B, 1,499,161 rows → 28,997 rows with tr translations) and kaikki tr.wiktionary Türkçe (334,752,130 B, 323,796 rows → 15,515 with en translations) into `data/raw/wikt_pivot/` (sha256 in `fetch.log.json`). `tools/research/measure_en_pivot.py` measures coverage on the 7,250 non-form-of EN-only entries:
+  - loose rules: 4,860 covered, but visibly wrong picks across senses (semere crop → kursak, hâl state → devlet, rabıta tie → senet).
+  - `--strict` (head terms stop at determiners; a sense is chosen only if monosemous, confirmed by the tr→en index, or the translation-sense text overlaps the gloss; synonym consensus across ≥2 head terms): 3,437 covered (47%), 4,314 of 11,497 glosses. Remaining errors seen in a 50-entry sample: iğne style → biçem/üslup, dalgınlık abstraction → soyutlama.
+  - `kalem` stays uncovered (pen/pencil/reed are ambiguous); mervarid → inci, mahi → balık, çerağ → kandil, ışık.
+- User picked the strict rule (2026-12-05).
+- Step 3 done: `tools/pipeline/02c_en_pivot.py` (run after 02/02a/02b) rewrites EN-only rows of `merged.jsonl` in place; idempotent (two runs give identical sha256 for `merged.jsonl` and `en_pivot.jsonl`).
+  - 3,479 entries got Turkish senses (4,283 senses, tag `en-pivot`, flags `en_pivot_meaning` + `needs_human_verification`, `no_turkish_meaning` removed). Rules: single_sense_confirmed 2,240, sense_overlap 1,127, monosemous 921, synonym_consensus 745.
+  - 1,139 form-of/alt-of entries got `bkz.` senses (1,142; empty glosses, `form_of`/`alt_of` = Arabic word only; kaikki `extra` is English and is dropped). Flag `en_pivot_see_also`.
+  - 3,813 entries unchanged (still `no_turkish_meaning`, e.g. `kalem`).
+  - Provenance adds the en/tr translation tables with line numbers of the original kaikki extracts. Evidence per gloss in `data/staging/en_pivot.jsonl` (contains English glosses; staging only, never displayed). Counts in `en_pivot.log.json`.
+  - Checked: the 153 English-looking mapped words are Turkish homographs (kale, hat, yurt).
+- Step 4 done (2026-12-05):
+  - `04_build_db.py` `meta.sources` lists the translation tables. DB rebuilt and bundled: 47,755,264 B, integrity ok, 0 FK violations, 16,494 senses (5,425 `en-pivot`), 60,132 entries still `no_turkish_meaning`. Run our own pipeline scripts without `python -I` (it drops the script dir, so `04` cannot import `lugat_db`).
+  - Checked in the DB: the 20 mapped senses equal to an English gloss are Turkish homographs/loanwords (park, opera, bulgur, Madrid).
+  - App: `SenseView.tags`, `isPivotMeaning`, `text` (a reference-only sense reads `bkz. X`). Header and result tiles add `Vikisözlük çevirisinden eşlendi, doğrulanmadı` (`EntryHeaderData.pivotNote`, label style) after the senses when any sense is mapped.
+  - User decision: mapped senses do not count in ranking. `SqliteDictionaryIndex` counts only senses whose tags lack `"en-pivot"`, so `klm` stays kalem, kelam, kilim, kelim (kilim would otherwise jump first with its mapped `halı`).
+  - Tests: lugat_core 224 pass; app 53 pass (new: pivot note, bkz-only sense, real-DB mervarid → inci and من → bkz. بن). Linux integration test not re-run.
+- Step 5 done: `docs/sources.md` §13 and progress.md. The plan is complete; waiting for the user's phone test.
+- Test finding (2026-12-05, resolved: the user confirmed the app bar comes back on the phone, so it is a test artifact): `search_screen_test` "scrolling long results down hides the app bar, up shows it" never exercised `floating`: its fixture scrolls at most 68 px, so the 56 px app bar is back without floating. With 8 results the app bar did not return after scrolling up 60 or 120 px in the test. Not checked whether this is a test artifact or a real bug; ask the user what they see on the phone. The test now uses `_ScrollDictionary` (old layout height).
+
 ## Data expansion (2026-12-05)
 - `osmanlica.github.io` `words.js` indexes four public-domain dictionaries: Kâmûs-ı Türkî (1899-1900), Kâmûs-ı Osmânî (1889-1890), Kâmûsü'l-A'lâm (1889-1898), Lugat-ı Remzi (1888), plus an English-Ottoman lexicon.
 - `tools/research/fetch_osmanlica_index.py` → `data/raw/osmanlica_index/words.js` (13,152,297 bytes, sha256 `be6b2e13…`).
@@ -24,6 +49,9 @@ Between steps 15 and the next UI step, two data/search changes landed: compound 
 - Open: `ediyorum` is spelled `ایتیورم`; the t/d alternation of etmek before a vowel is not handled.
 
 ## Latest user decisions (2026-12-05)
+- `manyak` was shown as `امنيهکه` (Ümniye + -k, a skeleton strip that ignored vowels). Skeleton stripping now runs only for consonant-only queries; `manyak` returns nothing because no source attests it. Details in progress.md.
+- Arabic spellings must never contain Latin letters (`كلمh` for kelime was reported). Broken source rows are dropped, never repaired by guessing; `04_build_db.py` fails if one slips through. Details in progress.md. Waiting for the user's phone check of `kelime`.
+- A word-final kef is always shown as `ك` (U+0643). Reported with `semek`: the DB spells it `سمک` (keheh U+06A9), which the font draws like a joining form. `ottomanDisplay` (`packages/lugat_core/lib/src/ottoman_display.dart`) rewrites word-final keheh at display time; `SqliteDictionary` applies it to the spelling, vocalized forms, glosses, `bkz.` targets and the derived form, so copying gives the displayed spelling. DB and keys unchanged. 106 entries end in keheh (3,780 already end in ك). AGENTS.md records the exception. `bin/search.dart` still prints the stored spelling.
 - `ş` and `s` are never the same: `mahser` must not return `mûhiş`. The `ş`→`s` fold is gone and the DB keys were rebuilt.
 - `maxSuffixes` is 15 in both strippers, the suffix count of `muvaffakiyetsizleştiricileştireveremeyeceklerimizdenmişcesine`.
 - Verb derivation uses the stem without the infinitive.
@@ -31,11 +59,11 @@ Between steps 15 and the next UI step, two data/search changes landed: compound 
 - A word-final n of the genitive and the personal endings is written ڭ.
 - `klm` must not list kelime / kalemi / aklâm: skeleton hits must be written like the query.
 - The search bar placeholder is `Buradan aratın`. While the field is empty, `Kelime ara (kalem, klm, قلم)` shows alone in the middle of the screen and no results are shown.
-- App bar: `LÜGAT`, centered, bold, primary; scrolls away (`SliverAppBar(floating: true)`).
+- App bar: `LÜGÂT` (renamed from `LÜGAT` on 2026-12-05 by the user), centered, bold, primary; scrolls away (`SliverAppBar(floating: true)`).
 - Debug mode switch on the license page; each part gets a reference name in debug mode. The user uses these names to point at parts of the screen.
 - Dark mode switch under it, persisted; it replaces the drawer theme toggle.
 - Back on the root screen must not close the app.
-- Splash: theme background with a centered bold LÜGAT, following the app's saved theme.
+- Splash: theme background with a centered bold LÜGÂT, following the app's saved theme.
 - Ottoman scripts dialog: shows every font except the one in use (Noto Naskh, Amiri, Aref Ruqaa, Noto Nastaliq Urdu); long press chooses the header font; no close button; ⓘ notice. The current choice does not need a marker.
 
 ## Open questions for the user
@@ -70,7 +98,7 @@ Between steps 15 and the next UI step, two data/search changes landed: compound 
 
 ## Observations from real data
 - Latin stripping works where the root exists: kitâbı/kitabı/kitapta/Kitâb'dan → kitap, ağzı → ağız, rengi → renk, hakkı → hakk.
-- `kalem` used to be absent; the public-domain index added it (#8480, `قلم`, no senses). `قلمدن` still gives a wrong but grammatical parse (`قل` gûl + م + دن) because the stripper prefers the longer root; skeleton search covers the rest.
+- `kalem` used to be absent; it is EN-only entry #8480 (`قلم`, no Turkish senses; corrected 2026-12-05). `قلمدن` still gives a wrong but grammatical parse (`قل` gûl + م + دن) because the stripper prefers the longer root; skeleton search covers the rest.
 - `hak` now returns Hâk/hak (index headwords, no senses) before hakk (15 senses): meaning-less exact matches outrank meaningful skeleton matches. Group order is unchanged; whether this is wanted is an open question.
 - `ktbdn` now ranks İktibâd above kitâb, because the stripper prefers the longer root and İktibâd now exists.
 - Data error in the source: the entry `م` has transliteration `lam`, but it should be "mim" (unverified from memory). Put it on the human verification list. Do not fix it from memory.

@@ -197,6 +197,19 @@ void main() {
       expect(r.derivedOttoman, 'کتابمدن');
     });
 
+    test('a query with vowels is not stripped as skeletons', () {
+      final results = search.search('manyak');
+      expect(
+        results.map((r) => r.primary.latinDisplay),
+        isNot(contains('Ümniye')),
+      );
+      expect(results.where((r) => r.derivedOttoman != null), isEmpty);
+      expect(
+        search.search('mahser').map((r) => r.primary.latinDisplay),
+        isNot(contains('mahsus')),
+      );
+    });
+
     test('ktbdn spells kitabdan', () {
       final kitab = search
           .search('ktbdn')

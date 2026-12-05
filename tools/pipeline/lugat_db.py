@@ -1,8 +1,46 @@
 """SQLite dictionary schema and builder shared by the production and HF prototype DB scripts."""
-import json, collections, datetime, sqlite3, time
+import json, collections, datetime, re, sqlite3, time
 from pathlib import Path
 
 SCHEMA_VERSION = 1
+
+ARABIC_CHAR = re.compile('[\u0600-\u06ff\u0750-\u077f\ufb50-\ufdff\ufe70-\ufeff]')
+ARABIC_LETTER = re.compile(
+    '[\u0621-\u064a\u0671-\u06d3\u06fa-\u06ff\u0750-\u077f\ufb50-\ufdff\ufe70-\ufeff]')
+LATIN_LETTER = re.compile('[A-Za-z\u00c0-\u024f]')
+DIGIT = re.compile('[0-9\u0660-\u0669\u06f0-\u06f9]')
+
+
+def is_broken_arabic(text):
+    """True if an Arabic-script spelling carries a Latin letter, or a digit
+    next to Arabic letters (`كلمh`, `استغاث١`). A digit-only numeral is kept."""
+    return bool(LATIN_LETTER.search(text)) or bool(
+        DIGIT.search(text) and ARABIC_LETTER.search(text))
+
+
+def is_arabic_target(text):
+    """True if a form-of/alt-of target is an Arabic-script word, not English text."""
+    return bool(ARABIC_CHAR.search(text)) and not is_broken_arabic(text)
+
+
+def broken_arabic_fields(entry):
+    """Lists the Arabic-script fields of a merged entry that fail [is_broken_arabic]."""
+    found = []
+    if entry.get('arabic_script') and is_broken_arabic(entry['arabic_script']):
+        found.append(('arabic_script', entry['arabic_script']))
+    head = entry.get('headword') or ''
+    if ARABIC_CHAR.search(head) and is_broken_arabic(head):
+        found.append(('headword', head))
+    for v in entry.get('arabic_vocalized') or []:
+        if is_broken_arabic(v):
+            found.append(('arabic_vocalized', v))
+    for s in entry.get('senses') or []:
+        for kind in ('form_of', 'alt_of'):
+            for t in s.get(kind) or []:
+                if t.get('word') and not is_arabic_target(t['word']):
+                    found.append((kind, t['word']))
+    return found
+
 
 SCHEMA = """
 CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID;

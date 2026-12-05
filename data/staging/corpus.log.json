@@ -1,6 +1,6 @@
 {
  "script": "02a_corpus.py",
- "run_at": "2026-12-05T15:13:11.723517+00:00",
+ "run_at": "2026-12-05T17:54:21.418702+00:00",
  "input": "data/raw/churro/churro_ota.jsonl",
  "license": "CC BY 4.0",
  "counts": {

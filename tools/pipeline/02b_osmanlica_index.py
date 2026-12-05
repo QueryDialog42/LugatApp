@@ -13,6 +13,8 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+from lugat_db import is_broken_arabic
+
 ROOT = Path(__file__).resolve().parents[2]
 CORE = ROOT / 'packages/lugat_core'
 SRC = ROOT / 'data/raw/osmanlica_index/words.js'
@@ -78,6 +80,9 @@ for row in rows:
     name = row.get('DictName') or ''
     if not ARABIC.search(arabic):
         stats['skipped_no_arabic'] += 1
+        continue
+    if is_broken_arabic(arabic):
+        stats['skipped_latin_in_arabic'] += 1
         continue
     if not latin or not re.search(r'[A-Za-zÂâÎîÛûÇçĞğİıÖöŞşÜü]', latin):
         stats['skipped_no_latin'] += 1

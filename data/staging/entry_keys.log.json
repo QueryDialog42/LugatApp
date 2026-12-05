@@ -1,9 +1,9 @@
 {
  "script": "03_keys.py",
- "run_at": "2026-12-05T16:54:37.411500+00:00",
+ "run_at": "2026-12-05T17:54:33.774178+00:00",
  "counts": {
-  "entries": 73082,
-  "texts": 150974,
+  "entries": 72212,
+  "texts": 149234,
   "corpus_forms": 4769,
   "entries_with_corpus_forms": 1145,
   "entries_without_latin_key": 516,
@@ -39,8 +39,8 @@
    ]
   },
   "arabic_loose": {
-   "distinct_keys": 59089,
-   "keys_shared_by_entries": 10281,
+   "distinct_keys": 58240,
+   "keys_shared_by_entries": 10261,
    "max_entries_per_key": 10,
    "top_keys": [
     [
@@ -66,8 +66,8 @@
    ]
   },
   "arabic_root": {
-   "distinct_keys": 58903,
-   "keys_shared_by_entries": 10444,
+   "distinct_keys": 58054,
+   "keys_shared_by_entries": 10424,
    "max_entries_per_key": 10,
    "top_keys": [
     [
@@ -93,62 +93,62 @@
    ]
   },
   "arabic_skel_full": {
-   "distinct_keys": 46612,
-   "keys_shared_by_entries": 12195,
-   "max_entries_per_key": 36,
+   "distinct_keys": 46379,
+   "keys_shared_by_entries": 12085,
+   "max_entries_per_key": 34,
    "top_keys": [
     [
      "بر",
-     36
+     34
     ],
     [
      "مل",
-     32
+     29
     ],
     [
-     "مر",
-     31
+     "جل",
+     28
     ],
     [
      "سر",
-     30
+     28
     ],
     [
-     "ک",
-     29
+     "مر",
+     27
     ]
    ]
   },
   "arabic_skel_lean": {
-   "distinct_keys": 23520,
-   "keys_shared_by_entries": 8653,
-   "max_entries_per_key": 349,
+   "distinct_keys": 23472,
+   "keys_shared_by_entries": 8635,
+   "max_entries_per_key": 338,
    "top_keys": [
     [
      "ل",
-     349
-    ],
-    [
-     "م",
-     315
+     338
     ],
     [
      "د",
-     300
-    ],
-    [
-     "ن",
      296
     ],
     [
+     "م",
+     283
+    ],
+    [
+     "ن",
+     280
+    ],
+    [
      "من",
-     255
+     245
     ]
    ]
   },
   "arabic_strict": {
-   "distinct_keys": 60411,
-   "keys_shared_by_entries": 9661,
+   "distinct_keys": 59561,
+   "keys_shared_by_entries": 9642,
    "max_entries_per_key": 9,
    "top_keys": [
     [
@@ -174,17 +174,13 @@
    ]
   },
   "latin_accent": {
-   "distinct_keys": 63931,
-   "keys_shared_by_entries": 7507,
+   "distinct_keys": 63659,
+   "keys_shared_by_entries": 7064,
    "max_entries_per_key": 12,
    "top_keys": [
     [
      "isar",
      12
-    ],
-    [
-     "sad",
-     9
     ],
     [
      "porsuk",
@@ -197,12 +193,16 @@
     [
      "kulavuz",
      8
+    ],
+    [
+     "ala",
+     7
     ]
    ]
   },
   "latin_ascii": {
-   "distinct_keys": 59716,
-   "keys_shared_by_entries": 9958,
+   "distinct_keys": 59538,
+   "keys_shared_by_entries": 9515,
    "max_entries_per_key": 16,
    "top_keys": [
     [
@@ -215,75 +215,75 @@
     ],
     [
      "kis",
-     11
-    ],
-    [
-     "sad",
      10
     ],
     [
      "isa",
      10
+    ],
+    [
+     "kisa",
+     10
     ]
    ]
   },
   "latin_skel_full": {
-   "distinct_keys": 26616,
-   "keys_shared_by_entries": 9888,
-   "max_entries_per_key": 184,
+   "distinct_keys": 26565,
+   "keys_shared_by_entries": 9807,
+   "max_entries_per_key": 182,
    "top_keys": [
     [
      "sr",
-     184
+     182
     ],
     [
      "kl",
-     128
-    ],
-    [
-     "mr",
      126
     ],
     [
+     "mr",
+     117
+    ],
+    [
      "kr",
-     113
+     111
     ],
     [
      "d",
-     107
+     106
     ]
    ]
   },
   "latin_skel_lean": {
-   "distinct_keys": 13808,
-   "keys_shared_by_entries": 5694,
-   "max_entries_per_key": 952,
+   "distinct_keys": 13786,
+   "keys_shared_by_entries": 5653,
+   "max_entries_per_key": 945,
    "top_keys": [
     [
      "t",
-     952
+     945
     ],
     [
      "mt",
-     567
+     553
     ],
     [
      "l",
-     529
+     528
     ],
     [
      "tr",
-     493
+     486
     ],
     [
      "n",
-     419
+     417
     ]
    ]
   },
   "latin_voicing": {
-   "distinct_keys": 63320,
-   "keys_shared_by_entries": 7829,
+   "distinct_keys": 63059,
+   "keys_shared_by_entries": 7389,
    "max_entries_per_key": 12,
    "top_keys": [
     [
@@ -291,12 +291,12 @@
      12
     ],
     [
-     "sat",
-     10
-    ],
-    [
      "porsuk",
      9
+    ],
+    [
+     "sat",
+     8
     ],
     [
      "kısa",

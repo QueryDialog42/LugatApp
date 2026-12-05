@@ -135,11 +135,11 @@ class LatinSuffixStripper {
     final roots = verbRoot
         ? _verbRoots(st.form, first, vowelSuffix)
         : st.verbal
-        ? [
-            ..._nounRoots(st.form, first, vowelSuffix),
-            ..._verbRoots(st.form, first, vowelSuffix),
-          ]
-        : _nounRoots(st.form, first, vowelSuffix);
+            ? [
+                ..._nounRoots(st.form, first, vowelSuffix),
+                ..._verbRoots(st.form, first, vowelSuffix),
+              ]
+            : _nounRoots(st.form, first, vowelSuffix);
     for (final (stem, rawRoot, repairs) in roots) {
       if (stem.runes.length < minRootLength || _lastVowel(stem) == null) {
         continue;
@@ -312,10 +312,10 @@ class _State {
       SuffixSlot.tense => SuffixSlot.derivational.index,
       SuffixSlot.negation => SuffixSlot.voice.index,
       SuffixSlot.voice => switch (s.rule) {
-        'abil' => SuffixSlot.negation.index,
-        'voice-caus' || 'pot' => SuffixSlot.derivational.index,
-        _ => SuffixSlot.voice.index,
-      },
+          'abil' => SuffixSlot.negation.index,
+          'voice-caus' || 'pot' => SuffixSlot.derivational.index,
+          _ => SuffixSlot.voice.index,
+        },
       _ => s.slot.index + 1,
     };
     final isNominal = s.slot.index >= SuffixSlot.caseMarker.index &&

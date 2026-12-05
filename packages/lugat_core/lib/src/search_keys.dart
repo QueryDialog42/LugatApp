@@ -173,7 +173,7 @@ class QueryPlanner {
           arabicRootKey(text),
           MatchSource.stripped,
         ),
-      if (!arabic && skeletonRoot != null && !text.contains(RegExp(r'\s')))
+      if (!arabic && skeletonRoot != null && _consonantOnly(text))
         for (final c in stripSkeleton(
           latinSkeleton(text).full,
           exists: skeletonRoot,
@@ -193,4 +193,9 @@ class QueryPlanner {
         if (seen.add('${l.kind.id}\u0000${l.key}')) l,
     ];
   }
+
+  static final _vowel = RegExp('[aeıioöuü]');
+
+  static bool _consonantOnly(String text) =>
+      !text.contains(RegExp(r'\s')) && !latinAccentKey(text).contains(_vowel);
 }

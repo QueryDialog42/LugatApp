@@ -1,0 +1,20 @@
+/// Display rules for Ottoman-script text. They change only how a spelling is
+/// shown, never the stored spelling or its search keys.
+library;
+
+const String _keheh = 'ک';
+const String _arabicKaf = 'ك';
+
+final RegExp _wordFinalKeheh = RegExp(
+  '$_keheh(?=[ً-ٰٟ]*'
+  '(?:[^ء-يٮ-ۓەۺ-ۿ]|\$))',
+);
+
+/// Returns [text] with every word-final keheh (ک, U+06A9) written as the
+/// Arabic kaf (ك, U+0643), so a final kef always shows its isolated/final
+/// form with the inner mark (user rule).
+///
+/// A kef is word-final when no Arabic letter follows it; diacritics after it
+/// do not count. Medial and initial kefs, and Latin text, are unchanged.
+String ottomanDisplay(String text) =>
+    text.replaceAll(_wordFinalKeheh, _arabicKaf);
