@@ -1,4 +1,4 @@
-package com.example.lugatapp
+package com.gencoproducts.lugatapp
 
 import android.os.Bundle
 import io.flutter.embedding.android.FlutterActivity
