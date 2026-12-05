@@ -151,9 +151,9 @@ class LatinSuffixStripper {
 
 bool _canEmit(LatinSuffix s) =>
     !s.needsPoss3 &&
-    (s.slot != LatinSlot.ki || s.direct) &&
-    s.person != LatinPerson.short &&
-    s.person != LatinPerson.verbBase;
+    (s.slot != SuffixSlot.ki || s.direct) &&
+    s.person != PersonKind.short &&
+    s.person != PersonKind.verbBase;
 
 List<(String, String, List<String>)> _nounRoots(
     String stem, _Step first, bool vowelSuffix) {
@@ -172,6 +172,14 @@ List<(String, String, List<String>)> _verbRoots(
     final narrowed = first.surface[0];
     final wide = narrowed == 'ı' || narrowed == 'u' ? 'a' : 'e';
     variants.add(('$stem$wide', const ['progressive-narrowing']));
+  }
+  final last = stem[stem.length - 1];
+  if (first.suffix.rule == 'prog' && !vowelSuffix && 'ıiuü'.contains(last)) {
+    final wide = last == 'ı' || last == 'u' ? 'a' : 'e';
+    variants.add((
+      '${stem.substring(0, stem.length - 1)}$wide',
+      const ['progressive-narrowing'],
+    ));
   }
   return [
     for (final (verb, rules) in variants)
@@ -223,12 +231,16 @@ class _State {
   final bool kiUsed;
   final bool nominal;
   final bool verbal;
+  final bool foreign;
 
   _State(this.form, this.minSlot, this.steps,
-      {required this.kiUsed, required this.nominal, required this.verbal});
+      {required this.kiUsed,
+      required this.nominal,
+      required this.verbal,
+      required this.foreign});
 
-  factory _State.initial(String form) =>
-      _State(form, 0, const [], kiUsed: false, nominal: false, verbal: false);
+  factory _State.initial(String form) => _State(form, 0, const [],
+      kiUsed: false, nominal: false, verbal: false, foreign: false);
 
   LatinSuffix? get _outer => steps.isEmpty ? null : steps.last.suffix;
 
@@ -237,31 +249,35 @@ class _State {
     final outer = _outer;
     if (outer != null) {
       if (outer.needsPoss3 && !s.poss3) return false;
-      if (outer.slot == LatinSlot.ki &&
+      if (outer.slot == SuffixSlot.ki &&
           !outer.direct &&
           s.rule != 'loc' &&
           s.rule != 'gen') {
         return false;
       }
-      if (outer.person == LatinPerson.short && !s.shortBase) return false;
-      if (outer.person == LatinPerson.long && s.shortBase) return false;
-      if (outer.person == LatinPerson.verbBase &&
-          s.slot != LatinSlot.copTense &&
-          s.slot != LatinSlot.tense) {
+      if (outer.person == PersonKind.short && !s.shortBase) return false;
+      if (outer.person == PersonKind.long && s.shortBase) return false;
+      if (outer.person == PersonKind.verbBase &&
+          s.slot != SuffixSlot.copTense &&
+          s.slot != SuffixSlot.tense) {
         return false;
       }
       if (s.beforeProg && outer.rule != 'prog') return false;
-    } else if (s.beforeProg) {
+      if (s.needsOuterNeg && outer.rule != 'neg' && outer.rule != 'neg-aor') {
+        return false;
+      }
+    } else if (s.beforeProg || s.needsOuterNeg) {
       return false;
     }
     if (s.vowelFollows &&
         (steps.isEmpty || !_vowels.contains(steps.last.surface[0]))) {
       return false;
     }
-    if (s.slot == LatinSlot.ki && kiUsed) return false;
+    if (s.slot == SuffixSlot.ki && kiUsed) return false;
     if (outer != null && outer.direct) return false;
-    if (s.slot == LatinSlot.tense && nominal) return false;
-    if ((s.slot == LatinSlot.negation || s.slot == LatinSlot.voice) &&
+    if (s.slot == SuffixSlot.tense && nominal) return false;
+    if (foreign && s.slot.index >= SuffixSlot.nominalizer.index) return false;
+    if ((s.slot == SuffixSlot.negation || s.slot == SuffixSlot.voice) &&
         steps.isNotEmpty &&
         !verbal) {
       return false;
@@ -272,21 +288,22 @@ class _State {
   _State after(_Step step) {
     final s = step.suffix;
     final nextMin = switch (s.slot) {
-      LatinSlot.derivational => s.slot.index,
-      LatinSlot.ki => LatinSlot.caseMarker.index,
-      LatinSlot.nominalizer => LatinSlot.negation.index,
-      LatinSlot.tense =>
-        s.negIncluded ? LatinSlot.voice.index : LatinSlot.negation.index,
-      LatinSlot.negation => LatinSlot.voice.index,
-      LatinSlot.voice => LatinSlot.voice.index,
+      SuffixSlot.derivational => s.slot.index,
+      SuffixSlot.ki => SuffixSlot.caseMarker.index,
+      SuffixSlot.nominalizer => SuffixSlot.negation.index,
+      SuffixSlot.tense =>
+        s.negIncluded ? SuffixSlot.voice.index : SuffixSlot.negation.index,
+      SuffixSlot.negation => SuffixSlot.voice.index,
+      SuffixSlot.voice => SuffixSlot.voice.index,
       _ => s.slot.index + 1,
     };
-    final isNominal = s.slot.index >= LatinSlot.caseMarker.index &&
-        s.slot.index <= LatinSlot.derivational.index;
+    final isNominal = s.slot.index >= SuffixSlot.caseMarker.index &&
+        s.slot.index <= SuffixSlot.derivational.index;
     return _State(step.stem, nextMin, [...steps, step],
-        kiUsed: kiUsed || s.slot == LatinSlot.ki,
+        kiUsed: kiUsed || s.slot == SuffixSlot.ki,
         nominal: nominal || isNominal,
-        verbal: verbal || s.slot.index >= LatinSlot.nominalizer.index);
+        verbal: verbal || s.slot.index >= SuffixSlot.nominalizer.index,
+        foreign: foreign || s.foreign);
   }
 }
 
@@ -326,6 +343,9 @@ List<(String, List<String>)> _rootVariants(String stem, bool vowelSuffix) {
     addWithHardening(reinserted, const ['vowel-drop-reinsert']);
   }
   final n = stem.length;
+  if (n >= 3 && stem[n - 1] == 'y' && _vowels.contains(stem[n - 2])) {
+    out.add((stem.substring(0, n - 1), const ['buffer-y-root']));
+  }
   if (n >= 3 && stem[n - 1] == stem[n - 2] && !_vowels.contains(stem[n - 1])) {
     addWithHardening(stem.substring(0, n - 1), const ['geminate-reduction']);
   }
@@ -377,6 +397,8 @@ int _compareEntries(_Entry x, _Entry y) {
   if (c != 0) return c;
   c = a.root.compareTo(b.root);
   if (c != 0) return c;
+  c = _repairCount(a).compareTo(_repairCount(b));
+  if (c != 0) return c;
   for (var i = 0; i < x.slots.length && i < y.slots.length; i++) {
     c = y.slots[i].compareTo(x.slots[i]);
     if (c != 0) return c;
@@ -385,6 +407,18 @@ int _compareEntries(_Entry x, _Entry y) {
   if (c != 0) return c;
   return a.rules.join('+').compareTo(b.rules.join('+'));
 }
+
+const Set<String> _repairRules = {
+  'softening-reversal',
+  'vowel-drop-reinsert',
+  'geminate-reduction',
+  'buffer-y-root',
+  'singular-restore',
+  'progressive-narrowing',
+};
+
+int _repairCount(StripCandidate c) =>
+    c.rules.where(_repairRules.contains).length;
 
 String? _lastVowel(String s) {
   for (var i = s.length - 1; i >= 0; i--) {

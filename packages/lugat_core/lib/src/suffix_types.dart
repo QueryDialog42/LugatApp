@@ -1,3 +1,35 @@
+/// Suffix slots, outermost first.
+enum SuffixSlot {
+  conj,
+  person,
+  copTense,
+  innerPerson,
+  caseMarker,
+  possessive,
+  plural,
+  ki,
+  derivational,
+  nominalizer,
+  tense,
+  negation,
+  voice,
+}
+
+/// Personal ending type.
+enum PersonKind {
+  /// Not a personal ending.
+  none,
+
+  /// Short set (-m, -n, -k, -nIz) that must follow past or conditional.
+  short,
+
+  /// Long set (-(y)Im, -sIn, -(y)Iz, -sInIz) that must not follow them.
+  long,
+
+  /// Third-person plural -lAr that must follow a tense or copula.
+  verbBase,
+}
+
 /// Returns whether [key] is a known dictionary root in the stripper's key space.
 typedef RootExists = bool Function(String key);
 

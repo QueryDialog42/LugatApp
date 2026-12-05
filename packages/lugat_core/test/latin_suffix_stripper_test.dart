@@ -85,6 +85,12 @@ void main() {
       expect(stripper.analyze('kalem'), isEmpty);
     });
 
+    test('foreign suffix never wraps verbal morphology: gelmeât', () {
+      final s = _stripper({'kelime', 'gelmek'});
+      expect(s.analyze('gelmeât'), isEmpty);
+      expect(s.analyze('kelimât').map((c) => c.root), ['kelime']);
+    });
+
     test('nonsense returns empty list', () {
       expect(stripper.analyze('xqzzt'), isEmpty);
       expect(stripper.analyze('kalemxyz'), isEmpty);
@@ -316,10 +322,10 @@ void main() {
       expect(verbs.analyze('yazmışk'), isEmpty);
     });
 
-    test('gidiyor -> gitmek via softening reversal', () {
+    test('gidiyor -> gitmek through the voicing key', () {
       final c = first('gidiyor');
       expect(c.root, 'gitmek');
-      expect(c.rules, ['softening-reversal', 'verb-infinitive', 'prog']);
+      expect(c.rules, ['verb-infinitive', 'prog']);
     });
 
     test('anlıyor, bekliyor, söylüyor -> progressive narrowing', () {
@@ -449,7 +455,6 @@ void main() {
       expect(s.analyze('cezb etti').single.root, 'cezbetmek');
       final c = s.analyze('cezb ediyor').single;
       expect(c.root, 'cezbetmek');
-      expect(c.rules.first, 'softening-reversal');
     });
 
     test('voice: passive, causative, reciprocal', () {
@@ -545,6 +550,38 @@ void main() {
           isNot(contains('okumak')));
       expect(verbs.analyze('bekletti').map((c) => c.root),
           isNot(contains('beklemek')));
+    });
+  });
+
+  group('cases found in the UD Ottoman treebanks', () {
+    test('izafet after a vowel: manzara-i, icma-ı', () {
+      expect(
+          _stripper({'manzara'}).analyze('manzara-i').single.rules, ['izafet']);
+      expect(_stripper({'icma'}).analyze('icma-ı').single.root,
+          latinVoicingKey('icma'));
+    });
+
+    test('potential and abilitative: olabilir, olamaz, olamayacağı', () {
+      final s = _stripper({'olmak'});
+      expect(s.analyze('olabilir').first.root, 'olmak');
+      expect(s.analyze('olamaz').first.rules,
+          ['verb-infinitive', 'pot', 'neg-aor']);
+      expect(s.analyze('olamayacağı').first.root, 'olmak');
+      expect(s.analyze('olaydı').map((c) => c.rules),
+          everyElement(isNot(contains('pot'))));
+    });
+
+    test('old Ottoman forms: işidicek, itdügi, iderlerdi', () {
+      expect(_stripper({'işitmek'}).analyze('işidicek').first.root, 'işitmek');
+      final it = _stripper({'itmek'});
+      expect(it.analyze('itdügi').first.root, 'itmek');
+      expect(it.analyze('iderlerdi').first.suffixes, ['er', 'ler', 'di']);
+    });
+
+    test('irregular stems: suyunu, diyor, yiyor', () {
+      expect(_stripper({'su'}).analyze('suyunu').first.root, 'su');
+      expect(_stripper({'demek'}).analyze('diyor').first.root, 'demek');
+      expect(_stripper({'yemek'}).analyze('yiyorlar').first.root, 'yemek');
     });
   });
 }

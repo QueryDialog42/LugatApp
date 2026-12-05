@@ -97,6 +97,12 @@ const Set<int> _whitespace = {
 /// Normalizes Arabic-script text into a loose comparison key.
 String normalizeArabicLoose(String s) => _normalize(s, loose: true);
 
+/// Loose key with spaces removed, used to look up Arabic-script roots.
+///
+/// Ottoman texts often write suffixes and the copula as separate words
+/// (ويرمه دن, قلم ایدی), so lookups ignore spaces.
+String arabicRootKey(String s) => normalizeArabicLoose(s).replaceAll(' ', '');
+
 /// Normalizes Arabic-script text into a strict comparison key.
 String normalizeArabicStrict(String s) => _normalize(s, loose: false);
 

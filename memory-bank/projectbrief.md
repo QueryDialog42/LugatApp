@@ -1,0 +1,20 @@
+# Project Brief — Lügat
+
+Free, fully offline Ottoman Turkish → Turkish dictionary app for ordinary Turkish speakers.
+
+## Scope
+- Flutter/Dart; Android first (min SDK as low as Flutter allows); iOS optional later.
+- UI language: Turkish only. UI design comes from the user as HTML later. Until then, build only an unstyled scaffold.
+- 100% offline: no server, no runtime network, no runtime AI, no analytics, ads, accounts or IAP.
+- Distribution: private GitHub repo, GitHub releases / F-Droid APK, optionally Google Play (personal dev account).
+
+## Core requirements
+1. Search accepts Arabic-script Ottoman, Latin with vowels (`kalem`), and Latin consonants only (`klm`). Consonant-only search is the most important feature. Limit: 50 results.
+2. Each result shows: Arabic-script spelling, Latin transcription with diacritics, Turkish meanings, word class/etymology if available, and source attribution. Entries without a Latin form get a "çevrilemedi" warning.
+3. Accent-insensitive (`lazım` finds `lâzım`); voicing-insensitive at syllable ends (`kitap` finds `kitâb`). Display always keeps the source spelling.
+4. Suffix-aware search: rule-based, validated against DB roots, never blind truncation.
+5. SQLite asset, copied to the documents directory on first run; `sqlite3` + `sqlite3_flutter_libs`.
+6. Ranking by orthographic closeness, not meaning. The exact order must be confirmed with the user before it is locked.
+
+## Delivery phases
+0 questions ✅ · 1 source research ✅ · 2 data pipeline (in progress) · 3 Dart core package (3a ✅, 3b in progress) · 4 Flutter scaffold + DB + search · 5 HTML design → Flutter · 6 performance, APK size, offline check, license screen, release docs.
