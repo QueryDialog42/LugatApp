@@ -3,18 +3,54 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:path_provider/path_provider.dart';
 
-/// User settings kept in a small JSON file in app storage. Every change is
-/// saved and reported to listeners. Android's MainActivity reads `themeMode`
-/// from the same file to pick the splash theme.
+import 'settings_store.dart';
+
+/// Where [AppSettings] keeps its JSON.
+abstract interface class SettingsStore {
+  /// Returns the saved JSON, or null when nothing is saved.
+  Future<String?> read();
+
+  /// Replaces the saved JSON with [json].
+  Future<void> write(String json);
+}
+
+/// A [SettingsStore] in a file, replaced in one step on every write.
+class FileSettingsStore implements SettingsStore {
+  /// The settings file.
+  final File file;
+
+  /// Creates a store in [file].
+  const FileSettingsStore(this.file);
+
+  @override
+  Future<String?> read() async {
+    try {
+      return await file.readAsString();
+    } on FileSystemException {
+      return null;
+    }
+  }
+
+  @override
+  Future<void> write(String json) async {
+    final tmp = File('${file.path}.tmp');
+    await tmp.writeAsString(json, flush: true);
+    await tmp.rename(file.path);
+  }
+}
+
+/// User settings kept as a small JSON document: a file in app storage on
+/// native platforms, local storage on the web. Every change is saved and
+/// reported to listeners. Android's MainActivity reads `themeMode` from the
+/// same file to pick the splash theme.
 class AppSettings extends ChangeNotifier {
-  final File _file;
+  final SettingsStore _store;
   Future<void> _lastSave = Future.value();
   ThemeMode _themeMode;
   String? _ottomanFont;
 
-  AppSettings._(this._file, this._themeMode, this._ottomanFont);
+  AppSettings._(this._store, this._themeMode, this._ottomanFont);
 
   /// The chosen theme mode; [ThemeMode.system] until the user picks one.
   ThemeMode get themeMode => _themeMode;
@@ -42,12 +78,16 @@ class AppSettings extends ChangeNotifier {
 
   /// Reads the settings from [file]; missing or unreadable values fall back
   /// to their defaults.
-  static Future<AppSettings> fromFile(File file) async {
+  static Future<AppSettings> fromFile(File file) =>
+      fromStore(FileSettingsStore(file));
+
+  /// Reads the settings from [store]; missing or unreadable values fall back
+  /// to their defaults.
+  static Future<AppSettings> fromStore(SettingsStore store) async {
     Object? json;
     try {
-      json = jsonDecode(await file.readAsString());
-    } on FileSystemException {
-      json = null;
+      final text = await store.read();
+      json = text == null ? null : jsonDecode(text);
     } on FormatException {
       json = null;
     }
@@ -57,28 +97,22 @@ class AppSettings extends ChangeNotifier {
       orElse: () => ThemeMode.system,
     );
     final font = map['ottomanFont'];
-    return AppSettings._(file, mode, font is String ? font : null);
+    return AppSettings._(store, mode, font is String ? font : null);
   }
 
-  /// Reads the settings from [dir] (default: the app support directory).
-  static Future<AppSettings> load([Directory? dir]) async {
-    dir ??= await getApplicationSupportDirectory();
-    return fromFile(File('${dir.path}/settings.json'));
-  }
+  /// Reads the settings from the platform's default store; on native
+  /// platforms a file in [dir] (default: the app support directory).
+  static Future<AppSettings> load([Directory? dir]) async =>
+      fromStore(await defaultSettingsStore(dir));
 
   /// Writes the settings, replacing the file in one step. Saves run one
   /// after another, each writing the values current when it starts.
   Future<void> save() => _lastSave = _lastSave.then((_) => _write());
 
-  Future<void> _write() async {
-    final tmp = File('${_file.path}.tmp');
-    await tmp.writeAsString(
-      jsonEncode({
-        'themeMode': _themeMode.name,
-        if (_ottomanFont != null) 'ottomanFont': _ottomanFont,
-      }),
-      flush: true,
-    );
-    await tmp.rename(_file.path);
-  }
+  Future<void> _write() => _store.write(
+    jsonEncode({
+      'themeMode': _themeMode.name,
+      if (_ottomanFont != null) 'ottomanFont': _ottomanFont,
+    }),
+  );
 }

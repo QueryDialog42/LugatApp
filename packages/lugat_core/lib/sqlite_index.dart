@@ -4,22 +4,22 @@ library;
 import 'dart:collection';
 import 'dart:convert';
 
-import 'package:sqlite3/sqlite3.dart';
+import 'package:sqlite3/common.dart';
 
 import 'lugat_core.dart';
 
-/// Reads match keys and entry facts from an open dictionary [Database].
+/// Reads match keys and entry facts from an open dictionary [CommonDatabase].
 class SqliteDictionaryIndex implements DictionaryIndex {
   /// The open dictionary DB; the caller owns and closes it.
-  final Database db;
+  final CommonDatabase db;
 
   /// Maximum number of entries whose facts are kept between queries.
   final int cacheSize;
 
   final Map<String, int> _kinds;
-  final PreparedStatement _lookup;
-  final PreparedStatement _entry;
-  final PreparedStatement _exists;
+  final CommonPreparedStatement _lookup;
+  final CommonPreparedStatement _entry;
+  final CommonPreparedStatement _exists;
   final LinkedHashMap<int, EntryFacts> _cache = LinkedHashMap();
 
   static const _facts = 'e.id, e.arabic, e.latin_display, '

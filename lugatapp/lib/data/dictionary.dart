@@ -2,11 +2,11 @@ import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/services.dart';
 import 'package:lugat_core/lugat_core.dart';
 import 'package:lugat_core/sqlite_index.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:sqlite3/sqlite3.dart';
+import 'package:sqlite3/common.dart';
+
+import 'db_open.dart';
 
 /// One sense of an entry, as displayed.
 class SenseView {
@@ -179,23 +179,20 @@ abstract interface class SentenceTranslator {
 
 /// A [Dictionary] backed by the bundled SQLite DB.
 class SqliteDictionary implements Dictionary, SentenceTranslator {
-  static const _dbAsset = 'assets/db/lugat.db';
-  static const _versionAsset = 'assets/db/lugat.db.version';
-
-  final Database _db;
+  final CommonDatabase _db;
   final SqliteDictionaryIndex _index;
   final DictionarySearch _search;
-  final PreparedStatement _entry;
-  final PreparedStatement _senses;
-  final PreparedStatement _vocalized;
-  final PreparedStatement _sources;
+  final CommonPreparedStatement _entry;
+  final CommonPreparedStatement _senses;
+  final CommonPreparedStatement _vocalized;
+  final CommonPreparedStatement _sources;
   final LinkedHashMap<int, EntryView> _views = LinkedHashMap();
 
   /// Maximum number of entry views kept between queries.
   static const int viewCacheSize = 512;
 
   /// Wraps an open dictionary [db]; closing this dictionary closes [db].
-  factory SqliteDictionary(Database db) {
+  factory SqliteDictionary(CommonDatabase db) {
     final index = SqliteDictionaryIndex(db);
     return SqliteDictionary._(db, index, index.search());
   }
@@ -217,28 +214,11 @@ class SqliteDictionary implements Dictionary, SentenceTranslator {
         'WHERE p.entry_id = ? ORDER BY p.ord',
       );
 
-  /// Copies the bundled DB to [dir] (default: the app support directory)
-  /// when missing or outdated, then opens it read-only.
-  static Future<SqliteDictionary> open([Directory? dir]) async {
-    dir ??= await getApplicationSupportDirectory();
-    final dbFile = File('${dir.path}/lugat.db');
-    final versionFile = File('${dir.path}/lugat.db.version');
-    final bundled = await rootBundle.loadString(_versionAsset);
-    final current = await versionFile.exists()
-        ? await versionFile.readAsString()
-        : null;
-    if (!await dbFile.exists() || current != bundled) {
-      final data = await rootBundle.load(_dbAsset);
-      final tmp = File('${dbFile.path}.tmp');
-      await tmp.writeAsBytes(
-        data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
-        flush: true,
-      );
-      await tmp.rename(dbFile.path);
-      await versionFile.writeAsString(bundled, flush: true);
-    }
-    return SqliteDictionary(sqlite3.open(dbFile.path, mode: OpenMode.readOnly));
-  }
+  /// Opens the bundled DB read-only. On native platforms it is first
+  /// copied to [dir] (default: the app support directory) when missing or
+  /// outdated; on the web it is loaded into memory.
+  static Future<SqliteDictionary> open([Directory? dir]) async =>
+      SqliteDictionary(await openBundledDb(dir));
 
   @override
   List<ResultView> search(String query) => [

@@ -1,7 +1,5 @@
-import 'dart:io';
-
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:path_provider/path_provider.dart';
 
 import 'data/dictionary.dart';
 import 'data/settings.dart';
@@ -13,11 +11,8 @@ import 'ui/settings_scope.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final dir = await getApplicationSupportDirectory();
-  final dictionary = SqliteDictionary.open(dir)..ignore();
-  runApp(
-    LugatApp(settings: await AppSettings.load(dir), dictionary: dictionary),
-  );
+  final dictionary = SqliteDictionary.open()..ignore();
+  runApp(LugatApp(settings: await AppSettings.load(), dictionary: dictionary));
 }
 
 /// The app root: shows the search screen at once while the dictionary
@@ -71,7 +66,8 @@ class _LugatAppState extends State<LugatApp> {
       home: SearchScreen(
         dictionary: _dictionary,
         translator: _dictionary,
-        checkForUpdate: Platform.isAndroid
+        checkForUpdate:
+            !kIsWeb && defaultTargetPlatform == TargetPlatform.android
             ? UpdateCheck.isUpdateAvailable
             : null,
       ),
