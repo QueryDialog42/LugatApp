@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+
 /* Colors, sizes and spacing follow lugatapp/lib/ui/theme/tokens.dart. */
 
 .lugat-menu .popup-menu-content {
@@ -210,6 +212,16 @@
 .lugat-app-name { font-size: 24px; font-weight: 700; }
 .lugat-light .lugat-app-name { color: #4B3621; }
 .lugat-dark .lugat-app-name { color: #C4A68A; }
+
+.lugat-missing { spacing: 12px; padding-top: 16px; }
+
+.lugat-missing-title { font-size: 16px; font-weight: 700; }
+
+.lugat-command { padding: 8px 12px; border-radius: 12px; }
+.lugat-light .lugat-command { background-color: #F0EDED; }
+.lugat-dark .lugat-command { background-color: #37383A; }
+
+.lugat-command-text { font-family: monospace; font-size: 13px; }
 
 .lugat-link { font-size: 14px; text-decoration: underline; }
 .lugat-light .lugat-link { color: #4B3621; }

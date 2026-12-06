@@ -1,19 +1,38 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
 const RETRY_MIN_MS = 500;
 const RETRY_MAX_MS = 30000;
 
+/** The `error` of an answer when no helper is installed. */
+export const HELPER_MISSING = 'missing';
+
+/** Where `install.sh` puts the helper and the DB. */
+export const INSTALL_DIR = GLib.build_filenamev([GLib.get_user_data_dir(), 'lugat']);
+
+function helperArgv(dir) {
+    const bin = GLib.build_filenamev([dir, 'helper', 'bin', 'lugat_helper']);
+    const db = GLib.build_filenamev([dir, 'lugat.db']);
+    if (GLib.file_test(bin, GLib.FileTest.IS_EXECUTABLE) &&
+        GLib.file_test(db, GLib.FileTest.IS_REGULAR))
+        return [bin, '--db', db];
+    return null;
+}
+
 /**
- * Talks to the bundled `lugat_helper` over JSON lines. The process starts on
- * the first request and restarts after it exits; after an exit before it was
- * ready, it waits 0.5 s, then twice as long after each further one, up to
- * 30 s. For each op only the newest request is answered; older answers are
- * dropped.
+ * Talks to `lugat_helper` over JSON lines. The helper is looked up first in
+ * the extension's own folder (a local full build), then in [INSTALL_DIR];
+ * while neither has it, requests are answered with [HELPER_MISSING]. The
+ * process starts on the first request and restarts after it exits; after an
+ * exit before it was ready, it waits 0.5 s, then twice as long after each
+ * further one, up to 30 s. For each op only the newest request is answered;
+ * older answers are dropped.
  */
 export class HelperClient {
     constructor(dir) {
-        this._argv = [`${dir}/helper/bin/lugat_helper`, '--db', `${dir}/lugat.db`];
+        this._dirs = [dir, INSTALL_DIR];
         this._proc = null;
         this._stdin = null;
         this._stdout = null;
@@ -35,6 +54,10 @@ export class HelperClient {
             callback({error: 'Sözlük kapandı'});
             return;
         }
+        if (!this._proc && !this._findHelper()) {
+            callback({error: HELPER_MISSING});
+            return;
+        }
         const id = this._nextId++;
         this._latest.set(op, id);
         this._callbacks.set(id, {op, callback});
@@ -49,10 +72,26 @@ export class HelperClient {
 
     destroy() {
         this._cancellable?.cancel();
+        try {
+            this._stdin?.close(null);
+        } catch (e) {
+        }
+        this._stdin = null;
         this._proc?.force_exit();
         this._proc = null;
         this._callbacks.clear();
         this._queue = [];
+    }
+
+    _findHelper() {
+        for (const dir of this._dirs) {
+            const argv = helperArgv(dir);
+            if (argv) {
+                this._argv = argv;
+                return true;
+            }
+        }
+        return false;
     }
 
     _start() {

@@ -26,11 +26,31 @@ iOS için uygulama yoktur.
 
 Kurulum gerekmez; adresi tarayıcınızda açmanız yeterlidir. Sözlük sayfa açılırken tarayıcıya indirildiği için ilk açılış birkaç dakika sürebilir. Arama tarayıcının içinde yapılır.
 
+## GNOME masaüstünde kullan (Linux)
+
+Lügât, GNOME Shell'in üst panelinde bir simge olarak da çalışır. Simgeye tıklayınca arama, Çeviri ve lisanslar açılır bir menüde gelir. Arama çevrimdışıdır. GNOME Shell 51 gerekir.
+
+**Kurulum**
+
+1. Eklentiyi [extensions.gnome.org](https://extensions.gnome.org)'da "Lügât" diye aratıp kurun. Eklentiyi bir uygulama üzerinden kurmak isterseniz Extension Manager'ı da kullanabilirsiniz.
+2. extensions.gnome.org derlenmiş program kabul etmediği için sözlük verisi ayrıca kurulur. [Releases](https://github.com/QueryDialog42/LugatApp/releases/latest) sayfasından `lugat-helper-linux-x64.tar.gz` dosyasını indirin.
+3. Dosyayı indirdiğiniz klasörde bir terminal açın ve şunu çalıştırın:
+
+   ```sh
+   tar xf lugat-helper-linux-x64.tar.gz && sh lugat-helper/install.sh
+   ```
+
+   Dosyalar `~/.local/share/lugat/` altına kopyalanır; root yetkisi ve internet gerekmez. Eklenti, kurulumdan hemen sonra aramaya başlar.
+
+Yeni bir sürümde aynı dosyayı indirip aynı komutu çalıştırmanız yeterlidir. Kaldırmak için eklentiyi kaldırıp `~/.local/share/lugat/` klasörünü silin.
+
 ## Gizlilik
 
 Lügât reklam içermez, hesap istemez ve hiçbir kişisel veri toplamaz. Arama tamamen çevrimdışı çalışır. Uygulama yalnızca açılışta, yeni bir sürüm olup olmadığını öğrenmek için GitHub'a tek bir istek gönderir; bu istekte kişisel veri yoktur. Yeni sürüm varsa uygulama bunu bildirir.
 
 Web sürümü sürüm kontrolü yapmaz ve yalnızca kendi dosyalarını lugathome.pages.dev'den yükler. Aradığınız kelimeler hiçbir sunucuya gönderilmez; ayarlar (tema, yazı tipi) yalnızca tarayıcınızda tutulur. Ayrıntılar [gizlilik politikasındadır](https://lugathome.pages.dev/privacy).
+
+GNOME eklentisi hiçbir ağ isteği göndermez; aramalar bilgisayarınızdaki yardımcı programla yapılır. Ayar olarak yalnızca karanlık mod seçimi, GNOME'un kendi ayar sisteminde (GSettings) tutulur. Eklenti panoya yalnızca siz bir Osmanlıca yazıma ya da kurulum komutuna dokunduğunuzda veya Çeviri sonucuna uzun bastığınızda yazar; panoyu hiç okumaz.
 
 ## Kaynaklar ve lisanslar
 

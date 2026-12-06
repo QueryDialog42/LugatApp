@@ -1,0 +1,8 @@
+{
+  "uuid": "lugat@querydialog42.github.io",
+  "name": "Lügât",
+  "description": "Ottoman Turkish–Turkish dictionary. Click the panel icon to open search, Çeviri (sentence transliteration) and licenses in a popup menu. Works offline.\n\nThe dictionary data and the helper program that reads it are installed separately, because extensions.gnome.org does not accept compiled programs: download lugat-helper-linux-x64.tar.gz from the GitHub releases page and run the install.sh inside it. Until then, the extension shows the steps itself.\n\nClipboard: the extension writes to the clipboard only when you tap an Ottoman spelling, long-press the Çeviri output or tap the install command. It never reads the clipboard.",
+  "shell-version": ["51"],
+  "url": "https://github.com/QueryDialog42/LugatApp",
+  "settings-schema": "org.gnome.shell.extensions.lugat"
+}

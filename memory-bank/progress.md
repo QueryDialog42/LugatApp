@@ -583,3 +583,43 @@
 - `fvm flutter analyze`: no issues (the 25 `material.dart` deprecation infos are gone). `fvm flutter test`: 116 pass (run by the user).
 - `third_party_notices.txt` regenerated (user request, 2026-12-06, uncommitted; deployed in `5d847bd2`): a release APK was built on 3.50.2 (`fvm flutter build apk --release`, 3 GB cap), then `tools/build_site_assets.py` was run. Added: `material_ui`, `cupertino_ui`, `intl`, `vector_math`. `flutter_localizations` falls under the Flutter SDK license. Only the notices file changed; fonts and logos are byte-identical. `REQUIRED_PACKAGES` in the script now includes `material_ui`, so NOTICES from a build before the migration are rejected as stale.
 - Done on the user's request: the three `.fvmrc` files pin Flutter `3.50.2` (see techContext.md).
+
+## Optimization pass (2026-12-07, user request, uncommitted)
+- Audit written to `OPTIMIZATIONS.md` (repo root) after measuring with a scratch benchmark (AOT, desktop), then applied in full on "apply all". User decisions:
+  - keep `en_index` in the bundled DB (hidden search index)
+  - remove the unused `--panel` Linux runner mode (done; runner back to the template, Linux release build OK)
+- Applied:
+  - `CachedDictionarySearch` (lugat_core, LRU 1024), used only by the Çeviri transliterator: re-run 18.9 → 1.5 ms, cold 27 → 19 ms, output identical.
+  - Web/extension DB as `lugat.db.gz` (20.8 → 7.9 MiB). `db_open_web.dart` uses `DecompressionStream`, loads in parallel with `sqlite3.wasm`, and falls back to the plain asset.
+  - `tools/build_common.py`, shared by the three build scripts:
+    - prunes `*.map`/`*.symbols` and skwasm/wimp (guarded by `_flutter.buildConfig`)
+    - gzips the DB
+    - warns about the missing Roboto fallback
+  - The Lazy fonts: Amiri, Aref Ruqaa, Noto Nastaliq Urdu and Lugat Sülüs moved from pubspec `fonts:` to `assets:`, loaded by `LazyFonts` (dialog open, saved header font at startup). Saves 1.35 MiB before the web's first frame.
+  - Web-only live-search debounce of 120 ms (`webLiveSearchDelay`).
+  - GNOME `helper.js` spawn backoff, 0.5 s × 2ⁿ up to 30 s (100 → 3 spawns of a broken helper in 2 s).
+  - `EntryView.latinLine/metaLine/senseLines/hasPivotMeaning`, shared by the app and `lugat_helper`.
+  - `tools/build_release_apk.py`: ARM-only APK, 62.9 → 43.8 MiB.
+  - `tools/pipeline/05_bundle_db.py --slim` (opt-in): drops `corpus_forms`, `provenance.source_lines` and `entries.headword` from the bundled copy (21.8 → 19.8 MB). Not run yet.
+- Measured and rejected:
+  - a sliver results layout (no frame-time change)
+  - a `contains()` cache (≤22 calls per query)
+  - batched `EntryView` loading (<0.05 ms)
+  - GNOME request coalescing (no backlog)
+  - a helper idle exit (16 MB RSS)
+- Checks: lugat_core 312, app 119, helper 9 pass; analyze clean. Headless Chromium: search via `.gz` and via the fallback, and the scripts dialog with the lazy fonts.
+- Version bumped to `0.1.3+3`. Site deployed: `6cf34efb` (optimizations), then `8ea13bc1` (`/app/` at 0.1.3).
+- Open:
+  - the phone test
+  - the Roboto fallback font (the user must add it, Apache-2.0)
+  - running `--slim` and `build_release_apk.py` for the next release
+  - the GitHub release tag `v0.1.3`
+
+## GNOME extension for extensions.gnome.org (2026-12-07, user request)
+- EGO rejects binaries, so the zip is split: `--ego` (JS/CSS/icons/LICENSE, ~100 KB) and `--helper` (`lugat-helper-linux-x64.tar.gz`, 11.7 MiB, with `install.sh`). The local full build stays the default.
+- `helper.js` finds the helper in the extension folder, then `~/.local/share/lugat/`; otherwise `{error: 'missing'}` and `ui.js` shows the install card. `destroy()` closes stdin before `force_exit`.
+- UUID `lugat@lugatapp` → `lugat@querydialog42.github.io` (folder renamed), `gnome_extension/LICENSE` (SPDX GPL-3.0-or-later text from `/usr/share/licenses/spdx/`), SPDX headers, EGO description paragraph about the separate helper.
+- Checks: `gjs -m` tests (missing / installed in XDG dir / bundled), `install.sh` (install, reinstall, broken archive keeps the old install), EGO zip check, helper 9 and lugat_core 312 tests, analyze clean. User test after re-login: everything worked.
+- README: "GNOME masaüstünde kullan (Linux)" section and a privacy sentence.
+- shexli 0.2.1 (the EGO static checker the user found; run from a scratch venv: `shexli <zip>`) first gave 5 findings. Fixed: sync file IO for dark mode → GSettings schema `org.gnome.shell.extensions.lugat` (also fixes "uses GSettings but no .gschema.xml", which came from reading `org.gnome.desktop.interface`); the `open-state-changed` signal is disconnected in `disable()`; clipboard writes declared in the description (EGO rule "Clipboard access must be declared"). Left: EGO-A-005 (manual review of any clipboard use) and EGO-M-004, a false positive: shexli treats every `shell-version` major above 50 as a future release, but GNOME 51 is the current stable. The user's dark choice was copied into GSettings (`dark`).
+

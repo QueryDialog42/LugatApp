@@ -3,7 +3,7 @@
 Free, fully offline Ottoman Turkish → Turkish dictionary app for ordinary Turkish speakers.
 
 ## Scope
-- Flutter/Dart; Android first (min SDK as low as Flutter allows); iOS optional later. A Flutter web build is served at `lugathome.pages.dev/app/` (added 2026-12-06, user request). The same web build also ships as a browser extension (Chrome and Firefox/Zen, MV3), and a GNOME Shell extension shows the dictionary in a top-panel popup menu (both 2026-12-06, user request, local installs only, not published).
+- Flutter/Dart; Android first (min SDK as low as Flutter allows); iOS optional later. A Flutter web build is served at `lugathome.pages.dev/app/` (added 2026-12-06, user request). The same web build also ships as a browser extension (Chrome and Firefox/Zen, MV3), and a GNOME Shell extension shows the dictionary in a top-panel popup menu (both 2026-12-06, user request). The browser extension is local only. The GNOME extension is being prepared for extensions.gnome.org (2026-12-07, user request): the EGO zip holds only JS/CSS/icons, and the helper + DB ship separately as a GitHub release asset with `install.sh`.
 - UI language: Turkish only. UI design comes from the user as HTML later. Until then, build only an unstyled scaffold.
 - Offline search: no server, no runtime AI, no analytics, ads, accounts or IAP. The only runtime network call is the startup update check against the GitHub releases API (user decision 2026-12-06).
 - Distribution: private GitHub repo, GitHub releases / F-Droid APK, optionally Google Play (personal dev account).

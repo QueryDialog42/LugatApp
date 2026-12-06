@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
@@ -5,6 +7,8 @@ import Pango from 'gi://Pango';
 import St from 'gi://St';
 
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
+
+import {HELPER_MISSING} from './helper.js';
 
 const SEARCH_PROMPTS = [
     'Kelime ara\n(kalem, klm, قلم)',
@@ -30,6 +34,8 @@ const TOAST_MS = 2000;
 const LONG_PRESS_MS = 500;
 const SITE_URL = 'https://lugathome.pages.dev';
 const SITE_LABEL = 'lugathome.pages.dev';
+const RELEASES_URL = 'https://github.com/QueryDialog42/LugatApp/releases/latest';
+const HELPER_ARCHIVE = 'lugat-helper-linux-x64.tar.gz';
 
 const PALETTE = {
     light: {primary: '#4B3621', error: '#BA1A1A'},
@@ -420,6 +426,10 @@ export class LugatPanel {
             this._setContent([]);
             return;
         }
+        if (answer.error === HELPER_MISSING) {
+            this._setContent([this._missingCard()]);
+            return;
+        }
         if (answer.error) {
             this._setContent([label(answer.error, 'lugat-body')]);
             return;
@@ -540,6 +550,10 @@ export class LugatPanel {
             this._setContent([]);
             return;
         }
+        if (answer.error === HELPER_MISSING) {
+            this._setContent([this._missingCard()]);
+            return;
+        }
         if (answer.error) {
             this._setContent([label(answer.error, 'lugat-body')]);
             return;
@@ -616,6 +630,39 @@ export class LugatPanel {
     _hideSheet() {
         this._sheet.visible = false;
         this._sheet.destroy_all_children();
+    }
+
+    _installCommand() {
+        const downloads = GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_DOWNLOAD) ??
+            GLib.get_home_dir();
+        return `cd ${GLib.shell_quote(downloads)} && tar xf ${HELPER_ARCHIVE} && sh lugat-helper/install.sh`;
+    }
+
+    _missingCard() {
+        const box = vbox('lugat-missing');
+        box.add_child(label('Sözlük verisi kurulu değil', 'lugat-missing-title'));
+        box.add_child(label(
+            `Eklenti, sözlüğü ayrı kurulan bir yardımcı programla açar. İndirme sayfasından ${HELPER_ARCHIVE} dosyasını indirin, sonra şu komutu çalıştırın:`,
+            'lugat-body'));
+        const command = this._installCommand();
+        const commandButton = new St.Button({
+            style_class: 'lugat-command',
+            can_focus: true,
+            x_expand: true,
+            accessible_name: 'Komutu kopyala',
+            child: label(command, 'lugat-command-text'),
+        });
+        commandButton.connect('clicked', () => this._copy(command, 'Komut kopyalandı'));
+        box.add_child(commandButton);
+        const link = new St.Button({
+            style_class: 'lugat-link',
+            can_focus: true,
+            x_align: Clutter.ActorAlign.START,
+            child: new St.Label({text: 'İndirme sayfası'}),
+        });
+        link.connect('clicked', () => this._openUrl(RELEASES_URL));
+        box.add_child(link);
+        return box;
     }
 
     _renderLicenses() {

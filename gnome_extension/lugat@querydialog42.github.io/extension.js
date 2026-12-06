@@ -1,5 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import Gio from 'gi://Gio';
-import GLib from 'gi://GLib';
 import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
@@ -8,27 +9,6 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import {HelperClient} from './helper.js';
 import {LugatPanel} from './ui.js';
-
-const SETTINGS_DIR = GLib.build_filenamev([GLib.get_user_config_dir(), 'lugat']);
-const SETTINGS_FILE = GLib.build_filenamev([SETTINGS_DIR, 'gnome-extension.json']);
-
-function readSettings() {
-    try {
-        const [, bytes] = GLib.file_get_contents(SETTINGS_FILE);
-        return JSON.parse(new TextDecoder().decode(bytes));
-    } catch (e) {
-        return {};
-    }
-}
-
-function writeSettings(settings) {
-    try {
-        GLib.mkdir_with_parents(SETTINGS_DIR, 0o755);
-        GLib.file_set_contents(SETTINGS_FILE, JSON.stringify(settings));
-    } catch (e) {
-        logError(e, 'Lügât settings');
-    }
-}
 
 function systemPrefersDark() {
     const settings = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
@@ -41,7 +21,7 @@ function systemPrefersDark() {
  */
 export default class LugatExtension extends Extension {
     enable() {
-        this._settings = readSettings();
+        this._settings = this.getSettings();
         this._helper = new HelperClient(this.path);
         this._button = new PanelMenu.Button(0.5, 'Lügât');
         this._button.add_child(new St.Icon({
@@ -49,15 +29,15 @@ export default class LugatExtension extends Extension {
             style_class: 'system-status-icon',
         }));
         this._button.menu.actor.add_style_class_name('lugat-menu');
-        const dark = this._settings.darkMode ?? systemPrefersDark();
+        const scheme = this._settings.get_string('color-scheme');
+        const dark = scheme === 'system' ? systemPrefersDark() : scheme === 'dark';
         this._panel = new LugatPanel({
             helper: this._helper,
             path: this.path,
             version: this.metadata['version-name'] ?? '',
             dark,
             onDarkChanged: value => {
-                this._settings.darkMode = value;
-                writeSettings(this._settings);
+                this._settings.set_string('color-scheme', value ? 'dark' : 'light');
                 this._styleMenu(value);
             },
             openUrl: url => {
@@ -67,7 +47,7 @@ export default class LugatExtension extends Extension {
         });
         this._styleMenu(dark);
         this._button.menu.box.add_child(this._panel.actor);
-        this._button.menu.connect('open-state-changed', (_menu, open) => {
+        this._openStateId = this._button.menu.connect('open-state-changed', (_menu, open) => {
             if (open)
                 this._panel.focusInput();
         });
@@ -75,6 +55,8 @@ export default class LugatExtension extends Extension {
     }
 
     disable() {
+        this._button.menu.disconnect(this._openStateId);
+        this._openStateId = 0;
         this._button.destroy();
         this._button = null;
         this._panel = null;

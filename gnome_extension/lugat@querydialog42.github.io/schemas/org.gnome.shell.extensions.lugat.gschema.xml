@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<schemalist>
+  <schema id="org.gnome.shell.extensions.lugat" path="/org/gnome/shell/extensions/lugat/">
+    <key name="color-scheme" type="s">
+      <choices>
+        <choice value="system"/>
+        <choice value="light"/>
+        <choice value="dark"/>
+      </choices>
+      <default>'system'</default>
+      <summary>Popup color scheme</summary>
+      <description>'system' follows the desktop's color-scheme; 'light' and 'dark' are set by the switch on the licenses page.</description>
+    </key>
+  </schema>
+</schemalist>
