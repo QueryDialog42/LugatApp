@@ -464,7 +464,7 @@
 ## Left to build
 - Phase 5: MatchCard ("öneriler" cards for the other results), overall layout polish, then the license/sources screen design. The hamburger drawer is no longer needed for the theme (the Dark mode switch replaced it); ask the user whether a drawer is still wanted.
 - Remove or hide the Debug mode switch before release.
-- Website `lugat-site/` (licenses + privacy, TR/EN) built 2026-12-06 (`tools/build_site_assets.py`); hosted at https://lugathome.pages.dev. The in-app license page now shows only the name, version, Powered by Flutter and the site link (url_launcher) (2026-12-06).
+- Website `lugat-site/` (licenses + privacy, TR/EN) built 2026-12-06 (`tools/build_site_assets.py`); hosted at https://lugathome.pages.dev. The web app is served at `/app/` from the gitignored `lugat-site/app/` (`tools/build_site_app.py`, 2026-12-06; not deployed yet). The in-app license page now shows only the name, version, Powered by Flutter and the site link (url_launcher) (2026-12-06).
 - Play release: 1024×500 feature graphic, screenshots, privacy policy URL, Data safety form, release signing key (release still signs with the debug key), AAB build.
 - Phase 6: performance, APK size, release docs.
 - Çeviri grammar steps 3 (Persian conjunction ü/u ⇄ و, `ve` stays first) and 4 (Arabic tenvin -en; ask about writing ً).
@@ -552,3 +552,9 @@
 - `main()` calls `getApplicationSupportDirectory()` once and starts `SqliteDictionary.open(dir)` before reading settings (`AppSettings.load(dir)`); `runApp` waits only for the settings (theme on the first frame). The early future is `..ignore()`d so an error before the screen subscribes is not reported as uncaught; the screen still receives it.
 - Tests: app 64 pass (3 new: query typed before open, cleared query dropped, open error). lugat_core 231 pass. Linux integration: font_persist passes; app_test fails at `قلمدن` → `kalem`, the same failure as before this change (known stripper parse).
 - Debug builds (`fvm flutter run`) start slowly on the Note 8; judge speed with `fvm flutter run --release`, measure with `--profile --trace-startup` (`build/start_up_info.json`).
+
+## Web version on the site (2026-12-06, user request)
+- Web target (commits `5ee92a7` web support, `7b7a01e` web splash): wasm SQLite with an in-memory DB, local CanvasKit, localStorage settings, HTML splash. Details in techContext.md, "Web target".
+- Committed by the user as `746e827`. The build is served at `lugathome.pages.dev/app/`. `tools/build_site_app.py` builds with `--base-href=/app/` and copies `lugatapp/build/web` to the gitignored `lugat-site/app/` (no source maps; fails if a file exceeds Cloudflare's 25 MiB limit). Run it before a deploy that should ship app or DB changes.
+- Site: nav link `Web'de kullan` / `Use on the web` (four pages + index), privacy TR/EN "Web sürümü" / "Web version" section, "Bu web sitesi" wording (only `/app/` runs scripts). README: "Web'de kullan" section and a web privacy paragraph.
+- Checked locally: `/app/` and its DB/wasm/CanvasKit files return 200, splash renders; lugat_core analyze clean, 309 tests pass. Not yet: a search in a real browser, deploy.

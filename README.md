@@ -2,7 +2,7 @@
 
 Osmanlı Türkçesi imlâ kılavuzu: Latin veya Osmanlıca harflerle arayın.
 
-Lügât, kelimelerin yazılışını ve anlamını bulmanızı sağlar. Bütün sözlük cihazın içindedir; internet bağlantısı gerekmez.
+Lügât, kelimelerin yazılışını ve anlamını bulmanızı sağlar. Android uygulamasında bütün sözlük cihazın içindedir; internet bağlantısı gerekmez. Kurulum gerektirmeyen bir web sürümü de vardır.
 
 ## İndir
 
@@ -18,11 +18,19 @@ Bu link her zaman en son sürümü indirir. Önceki sürümler [Releases](https:
 
 Yeni bir sürümü kurmak için aynı linkten indirip açmanız yeterlidir; mevcut kurulum güncellenir.
 
-iOS sürümü yoktur.
+iOS için uygulama yoktur.
+
+## Web'de kullan
+
+### [🌐 lugathome.pages.dev/app](https://lugathome.pages.dev/app/)
+
+Kurulum gerekmez; adresi tarayıcınızda açmanız yeterlidir. Sözlük sayfa açılırken tarayıcıya indirildiği için ilk açılış birkaç dakika sürebilir. Arama tarayıcının içinde yapılır.
 
 ## Gizlilik
 
 Lügât reklam içermez, hesap istemez ve hiçbir kişisel veri toplamaz. Arama tamamen çevrimdışı çalışır. Uygulama yalnızca açılışta, yeni bir sürüm olup olmadığını öğrenmek için GitHub'a tek bir istek gönderir; bu istekte kişisel veri yoktur. Yeni sürüm varsa uygulama bunu bildirir.
+
+Web sürümü sürüm kontrolü yapmaz ve yalnızca kendi dosyalarını lugathome.pages.dev'den yükler. Aradığınız kelimeler hiçbir sunucuya gönderilmez; ayarlar (tema, yazı tipi) yalnızca tarayıcınızda tutulur. Ayrıntılar [gizlilik politikasındadır](https://lugathome.pages.dev/privacy).
 
 ## Kaynaklar ve lisanslar
 

@@ -13,7 +13,7 @@
 - `lugatapp/` was created with `flutter create --empty` and has `.fvmrc` (stable). Android minSdk 24.
 - App database dependency: `sqlite3` 3.x only; `sqlite3_flutter_libs` is end-of-life and not used (user decision 2026-12-05). Do not use drift or sqflite. Bundle Noto Naskh Arabic (OFL) as an asset; never use `google_fonts`.
 - `url_launcher` ^6.3.3 (added 2026-12-06, user choice) opens `https://lugathome.pages.dev` in the phone's browser from the license page. Only on the user's tap. Also opens the latest-release APK link when the update notice is tapped.
-- `package_info_plus` ^10.2.2 (added 2026-12-06, user choice) reads the app version for the license page. It pulls in `http`, used only by its web implementation (`version.json`); the app has no web target, and on Android the version comes from the PackageManager. The update check compares it with the latest GitHub release tag.
+- `package_info_plus` ^10.2.2 (added 2026-12-06, user choice) reads the app version for the license page. It pulls in `http`, used by its web implementation to read the build's own `version.json` (same origin); on Android the version comes from the PackageManager. The update check compares it with the latest GitHub release tag.
 
 ## Python
 - Use only `tools/.venv/bin/python` (system Python is PEP 668 locked).
@@ -26,6 +26,15 @@
 - Bundled fonts, all SIL OFL 1.1 with their license text in `LicenseRegistry`: Noto Naskh Arabic, Crimson Pro, Commissioner, Amiri, Aref Ruqaa (Reserved Font Name EURM10; ڭ mapped to ك by `tools/build_fonts.py`, name kept, version `1.003-lugat1`, FONTLOG on the license page), Noto Nastaliq Urdu, Lugat Sülüs.
 - Lugat Sülüs is a Modified Version of Layla Thuluth 2.0 (Mohammed Isam), built by `tools/build_fonts.py`. It is renamed because `LaylaThuluth` is a Reserved Font Name. It also draws ڭ as ك (user rule). FONTLOG ships with it and is shown on the license page.
 - Zemberek: Apache 2.0 (tests only).
+
+## Web target (2026-12-06, user request)
+- Web-only code sits behind `dart.library.js_interop` conditional imports: `lib/data/db_open.dart` (io/web), `lib/data/settings_store.dart` (io/web), `lib/splash.dart` (io/web).
+- DB on web: `WasmSqlite3.loadFromUrl` with `lugatapp/web/sqlite3.wasm` from the sqlite3.dart GitHub release, then `lugat.db` loaded into an `InMemoryFileSystem`. The wasm version must match `sqlite3` in `lugatapp/pubspec.lock` (3.9.2); re-download it if sqlite3 is upgraded. `flutter create --platforms=web` silently bumped the lock to 3.9.3; that bump was reverted.
+- Offline rule: `web/flutter_bootstrap.js` sets `canvasKitBaseUrl: "canvaskit/"` and a local `fontFallbackBaseUrl`, so nothing is loaded from gstatic/Google. The gstatic URLs inside `main.dart.js`/`flutter.js` are Flutter defaults that this config overrides.
+- Settings on web: localStorage key `lugat.settings`, the same JSON as `settings.json`.
+- The update check is Android-only (`!kIsWeb && defaultTargetPlatform == TargetPlatform.android` in `main.dart`).
+- Web splash: an HTML overlay `#splash` in `web/index.html` (logo, LÜGÂT title, theme colors read from `lugat.settings`, text `Sözlük başlatılıyor, birkaç dakika sürebilir`, a thin indeterminate progress bar); `splash_web.dart` fades it out when the dictionary future completes.
+- No Chromium here: test with `fvm flutter run -d web-server --web-port 8080` and the user's Zen browser, or headless `zen-browser --screenshot` (captures the splash only).
 
 ## Website hosting
 - `lugat-site/` is deployed to Cloudflare Pages (`lugathome`) with `wrangler pages deploy lugat-site --project-name lugathome --branch main --commit-dirty=true`. Direct upload, no git integration. Claude deploys only when the user says "deploy et".
