@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Privacy policy · Lügât</title>
-  <meta name="description" content="Lügât collects no personal or usage data. The app works fully offline.">
+  <meta name="description" content="Lügât collects no personal or usage data. Search works fully offline.">
   <link rel="stylesheet" href="../assets/site.css">
   <link rel="icon" type="image/png" sizes="32x32" href="../assets/favicon-32.png">
   <link rel="apple-touch-icon" href="../assets/favicon-180.png">
@@ -29,7 +29,7 @@
     <p class="lead">This policy applies to the Lügât Ottoman Turkish dictionary app for Android (“the app”) and to this website.</p>
 
     <div class="card summary">
-      <p><strong>In short: Lügât collects no data.</strong> The app does not collect, store, send to any server, share or sell your personal data or usage data. There is no account, no advertising, no analytics, no crash reporting and no tracking. The app works fully offline.</p>
+      <p><strong>In short: Lügât collects no data.</strong> The app does not collect, store, send to any server, share or sell your personal data or usage data. There is no account, no advertising, no analytics, no crash reporting and no tracking. Search works fully offline; the only thing the app asks online is whether a new version is out, once at startup, from GitHub.</p>
     </div>
 
     <h2>Data that is not collected</h2>
@@ -44,8 +44,9 @@
     </ul>
     <p>The app contains no third-party software development kits (SDKs) for advertising, analytics, crash reporting or tracking.</p>
 
-    <h2>Offline operation and permissions</h2>
-    <p>The whole dictionary ships inside the app, and searches run only on your device. The app requests no Android permissions, including internet access. Without the internet permission, the app cannot send or receive any data over the network.</p>
+    <h2>Offline operation, update check and permissions</h2>
+    <p>The whole dictionary ships inside the app, and searches run only on your device without the internet. The only Android permission the app requests is internet access, and it uses it only for the update check below.</p>
+    <p><strong>Update check:</strong> Each time the app starts, it sends a single request to GitHub (api.github.com) to see whether a new version has been released. The request asks only for the number of Lügât's latest version; it contains none of your searches, your settings or any identifier of your device. As with any internet connection, GitHub sees the IP address the request comes from; this is subject to GitHub's own <a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement">privacy statement</a>. If a new version is out, the app shows a short notice; tapping it downloads the new version in your phone's browser. If the device is offline, the check is silently skipped and the app works as usual.</p>
     <p>When you tap the <a href="https://lugathome.pages.dev">lugathome.pages.dev</a> link on the app's about screen, this website opens in your phone's browser. The link opens only when you tap it; the app gives the browser nothing but the site address. Your visit to the site is covered by the “This website” section below.</p>
 
     <h2>What stays on your device</h2>
@@ -63,7 +64,7 @@
     <p>To delete everything the app keeps on your device, clear the app's data in Android settings or uninstall the app. Since we hold no data about you, there is no other record for you to request deletion of.</p>
 
     <h2>Third parties</h2>
-    <p>The app shares no data with third parties. When you download and update the app through Google Play, Google handles this under its own <a href="https://policies.google.com/privacy?hl=en">privacy policy</a>; the app sends no data to Google or any other service.</p>
+    <p>The app shares no personal data with third parties. Its only network request is the update check to GitHub described above. When you download and update the app through Google Play, Google handles this under its own <a href="https://policies.google.com/privacy?hl=en">privacy policy</a>; the app sends no data to Google.</p>
 
     <h2>Children</h2>
     <p>The app collects no data from anyone, and therefore none from children.</p>

@@ -12,8 +12,8 @@
 - User rule (restated 2026-12-05): every Flutter/Dart command starts with `fvm`: `fvm flutter ...`, `fvm dart ...`, never bare `flutter`/`dart`, also inside scripts, `systemd-run` wrappers and commands given to the user. The system Flutter at `/usr/lib/flutter` is broken (snapshot mismatch). Never run `fvm global`, because it hangs.
 - `lugatapp/` was created with `flutter create --empty` and has `.fvmrc` (stable). Android minSdk 24.
 - App database dependency: `sqlite3` 3.x only; `sqlite3_flutter_libs` is end-of-life and not used (user decision 2026-12-05). Do not use drift or sqflite. Bundle Noto Naskh Arabic (OFL) as an asset; never use `google_fonts`.
-- `url_launcher` ^6.3.3 (added 2026-12-06, user choice) opens `https://lugathome.pages.dev` in the phone's browser from the license page. Only on the user's tap; the app itself makes no network call and still requests no permissions.
-- `package_info_plus` ^10.2.2 (added 2026-12-06, user choice) reads the app version for the license page. It pulls in `http`, used only by its web implementation (`version.json`); the app has no web target, and on Android the version comes from the PackageManager, so the app stays offline.
+- `url_launcher` ^6.3.3 (added 2026-12-06, user choice) opens `https://lugathome.pages.dev` in the phone's browser from the license page. Only on the user's tap. Also opens the latest-release APK link when the update notice is tapped.
+- `package_info_plus` ^10.2.2 (added 2026-12-06, user choice) reads the app version for the license page. It pulls in `http`, used only by its web implementation (`version.json`); the app has no web target, and on Android the version comes from the PackageManager. The update check compares it with the latest GitHub release tag.
 
 ## Python
 - Use only `tools/.venv/bin/python` (system Python is PEP 668 locked).

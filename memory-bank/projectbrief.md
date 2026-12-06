@@ -5,7 +5,7 @@ Free, fully offline Ottoman Turkish → Turkish dictionary app for ordinary Turk
 ## Scope
 - Flutter/Dart; Android first (min SDK as low as Flutter allows); iOS optional later.
 - UI language: Turkish only. UI design comes from the user as HTML later. Until then, build only an unstyled scaffold.
-- 100% offline: no server, no runtime network, no runtime AI, no analytics, ads, accounts or IAP.
+- Offline search: no server, no runtime AI, no analytics, ads, accounts or IAP. The only runtime network call is the startup update check against the GitHub releases API (user decision 2026-12-06).
 - Distribution: private GitHub repo, GitHub releases / F-Droid APK, optionally Google Play (personal dev account).
 
 ## Core requirements

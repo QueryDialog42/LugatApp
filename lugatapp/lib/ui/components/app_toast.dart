@@ -12,14 +12,22 @@ class AppToast extends StatefulWidget {
   /// Called once after the toast has faded out.
   final VoidCallback onDismissed;
 
+  /// Called when the toast is tapped, before it fades out.
+  final VoidCallback? onTap;
+
+  /// How long this toast stays fully visible.
+  final Duration duration;
+
   /// Creates a toast; prefer [show].
   const AppToast({
     super.key,
     required this.message,
     required this.onDismissed,
+    this.onTap,
+    this.duration = visibleFor,
   });
 
-  /// How long the toast stays fully visible.
+  /// How long a toast stays fully visible by default.
   static const Duration visibleFor = Duration(seconds: 2);
 
   /// Fade and slide duration.
@@ -30,14 +38,22 @@ class AppToast extends StatefulWidget {
 
   static OverlayEntry? _current;
 
-  /// Shows [message] in the root overlay, replacing any visible toast.
-  static void show(BuildContext context, String message) {
+  /// Shows [message] in the root overlay for [visibleFor], replacing any
+  /// visible toast. A tap calls [onTap], then fades the toast out.
+  static void show(
+    BuildContext context,
+    String message, {
+    VoidCallback? onTap,
+    Duration visibleFor = AppToast.visibleFor,
+  }) {
     final overlay = Overlay.of(context, rootOverlay: true);
     dismiss();
     late final OverlayEntry entry;
     entry = OverlayEntry(
       builder: (_) => AppToast(
         message: message,
+        onTap: onTap,
+        duration: visibleFor,
         onDismissed: () {
           if (_current == entry) _current = null;
           if (entry.mounted) entry.remove();
@@ -82,7 +98,7 @@ class _AppToastState extends State<AppToast>
   void initState() {
     super.initState();
     _controller.forward();
-    _timer = Timer(AppToast.visibleFor, _dismiss);
+    _timer = Timer(widget.duration, _dismiss);
   }
 
   Future<void> _dismiss() async {
@@ -121,7 +137,10 @@ class _AppToastState extends State<AppToast>
               container: true,
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
-                onTap: _dismiss,
+                onTap: () {
+                  if (!_dismissing) widget.onTap?.call();
+                  _dismiss();
+                },
                 child: Material(
                   color: c.accent,
                   borderRadius: BorderRadius.circular(LugatRadii.md),

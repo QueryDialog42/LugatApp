@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../data/dictionary.dart';
+import '../data/update_check.dart';
+import 'components/app_toast.dart';
 import 'components/entry_header.dart';
 import 'components/ottoman_text_style.dart';
 import 'components/search_bar.dart';
@@ -26,13 +28,28 @@ class SearchScreen extends StatefulWidget {
   /// without it the button is hidden.
   final FutureOr<SentenceTranslator>? translator;
 
+  /// Asked once when the screen opens whether a newer release exists; when
+  /// it answers true, [updateMessage] is shown. Null skips the check.
+  final Future<bool> Function()? checkForUpdate;
+
+  /// Opens [UpdateCheck.downloadUrl] when [updateMessage] is tapped.
+  final UrlOpener openUrl;
+
   /// Creates the search screen.
   const SearchScreen({
     super.key,
     required this.dictionary,
     this.liveSearchDelay = Duration.zero,
     this.translator,
+    this.checkForUpdate,
+    this.openUrl = LicensesScreen.openInBrowser,
   });
+
+  /// Shown when [checkForUpdate] finds a newer release.
+  static const String updateMessage = 'Yeni sürüm var! İndirmek için tıklayın';
+
+  /// How long [updateMessage] stays on screen.
+  static const Duration updateMessageFor = Duration(seconds: 8);
 
   /// Tooltip of the app bar button that opens the translate screen.
   static const String translateTooltip = 'Çeviri';
@@ -86,6 +103,7 @@ class _SearchScreenState extends State<SearchScreen> {
   @override
   void initState() {
     super.initState();
+    _checkForUpdate();
     final dictionary = widget.dictionary;
     if (dictionary is Dictionary) {
       _dictionary = dictionary;
@@ -102,6 +120,24 @@ class _SearchScreenState extends State<SearchScreen> {
       onError: (Object e) {
         if (mounted) setState(() => _openError = e);
       },
+    );
+  }
+
+  Future<void> _checkForUpdate() async {
+    final check = widget.checkForUpdate;
+    if (check == null) return;
+    final bool available;
+    try {
+      available = await check();
+    } on Object {
+      return;
+    }
+    if (!available || !mounted) return;
+    AppToast.show(
+      context,
+      SearchScreen.updateMessage,
+      visibleFor: SearchScreen.updateMessageFor,
+      onTap: () => widget.openUrl(UpdateCheck.downloadUrl),
     );
   }
 

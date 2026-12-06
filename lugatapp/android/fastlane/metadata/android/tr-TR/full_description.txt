@@ -22,4 +22,4 @@ Bilinmesi gerekenler
 • Çekimli kelimeler için türetilen Osmanlıca yazılış kurallara dayanır ve her zaman kaynaklardaki yazılışla aynı olmayabilir.
 
 Gizlilik
-Lügât internete bağlanmaz, reklam içermez, hesap istemez ve hiçbir kişisel veri toplamaz. Ayarlarınız (tema, yazı türü) yalnızca cihazınızda saklanır.
+Lügât reklam içermez, hesap istemez ve hiçbir kişisel veri toplamaz. Arama tamamen çevrimdışı çalışır. Uygulama yalnızca açılışta, yeni bir sürüm olup olmadığını öğrenmek için GitHub'a tek bir istek gönderir; bu istekte kişisel veri yoktur. Ayarlarınız (tema, yazı türü) yalnızca cihazınızda saklanır.

@@ -9,7 +9,7 @@
 - Display spellings exactly as the source writes them (Arabic script and Latin with diacritics, e.g. `kitâb`). Normalized keys are for matching only.
   - One user rule overrides this: a word-final kef is always displayed as `ك` (U+0643), never keheh `ک`. Apply it only at display time via `ottomanDisplay` in `lugat_core`; the DB and keys keep the source spelling.
   - A second user rule: the Lugat Sülüs and Aref Ruqaa (Rık'a) fonts draw kâf-ı nûnî `ڭ` (U+06AD) as a plain `ك` in every position. This is done inside the fonts (`tools/build_fonts.py` maps U+06AD to the glyph of U+0643). The text, DB, keys and copied spelling keep `ڭ`, and every other font still draws its dots.
-- The app must be 100% offline: no network calls, analytics, ads or `google_fonts` runtime download. Bundle Noto Naskh Arabic (OFL) as an asset.
+- Search and every other feature must work 100% offline. The only network call allowed is the startup update check (`UpdateCheck` in `lugatapp/lib/data/update_check.dart`: one GET to the GitHub releases API, Android only; user decision 2026-12-06). No other network calls, analytics, ads or `google_fonts` runtime download. Bundle Noto Naskh Arabic (OFL) as an asset.
 - Use `sqlite3` 3.x only (no drift, no sqflite). Do not add `sqlite3_flutter_libs`: it is end-of-life, and `sqlite3` 3.x bundles SQLite through build hooks.
 - Do not design UI. Keep the Flutter app an unstyled scaffold until the user supplies the HTML design.
 

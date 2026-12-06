@@ -76,4 +76,42 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Kopyalandı'), findsNothing);
   });
+
+  testWidgets('tapping a toast with onTap calls it once and dismisses', (
+    t,
+  ) async {
+    var taps = 0;
+    await t.pumpWidget(_app(const SizedBox()));
+    AppToast.show(
+      t.element(find.byType(SizedBox)),
+      'Yeni sürüm',
+      onTap: () => taps++,
+    );
+    await t.pumpAndSettle();
+
+    await t.tap(find.text('Yeni sürüm'));
+    await t.pump();
+    await t.tap(find.text('Yeni sürüm'), warnIfMissed: false);
+    await t.pumpAndSettle();
+    expect(taps, 1);
+    expect(find.text('Yeni sürüm'), findsNothing);
+  });
+
+  testWidgets('a toast stays for its own visibleFor', (t) async {
+    await t.pumpWidget(_app(const SizedBox()));
+    AppToast.show(
+      t.element(find.byType(SizedBox)),
+      'Uzun',
+      visibleFor: const Duration(seconds: 8),
+    );
+    await t.pumpAndSettle();
+
+    await t.pump(AppToast.visibleFor);
+    await t.pumpAndSettle();
+    expect(find.text('Uzun'), findsOneWidget);
+
+    await t.pump(const Duration(seconds: 6));
+    await t.pumpAndSettle();
+    expect(find.text('Uzun'), findsNothing);
+  });
 }

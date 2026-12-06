@@ -22,7 +22,7 @@ iOS sürümü yoktur.
 
 ## Gizlilik
 
-Lügât internete bağlanmaz, reklam içermez, hesap istemez ve hiçbir kişisel veri toplamaz.
+Lügât reklam içermez, hesap istemez ve hiçbir kişisel veri toplamaz. Arama tamamen çevrimdışı çalışır. Uygulama yalnızca açılışta, yeni bir sürüm olup olmadığını öğrenmek için GitHub'a tek bir istek gönderir; bu istekte kişisel veri yoktur. Yeni sürüm varsa uygulama bunu bildirir.
 
 ## Kaynaklar ve lisanslar
 

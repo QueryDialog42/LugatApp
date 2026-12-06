@@ -1,8 +1,11 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'data/dictionary.dart';
 import 'data/settings.dart';
+import 'data/update_check.dart';
 import 'ui/debug_mode.dart';
 import 'ui/search_screen.dart';
 import 'ui/theme/app_theme.dart';
@@ -65,7 +68,13 @@ class _LugatAppState extends State<LugatApp> {
       darkTheme: lugatTheme(Brightness.dark),
       themeMode: mode,
       debugShowCheckedModeBanner: false,
-      home: SearchScreen(dictionary: _dictionary, translator: _dictionary),
+      home: SearchScreen(
+        dictionary: _dictionary,
+        translator: _dictionary,
+        checkForUpdate: Platform.isAndroid
+            ? UpdateCheck.isUpdateAvailable
+            : null,
+      ),
     );
   }
 }

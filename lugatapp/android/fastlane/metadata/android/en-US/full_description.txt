@@ -24,4 +24,4 @@ Good to know
 • The Ottoman spelling derived for an inflected word is rule-based and may differ from the spelling found in the sources.
 
 Privacy
-Lügât does not connect to the internet, shows no ads, needs no account and collects no personal data. Your settings (theme, script) are stored only on your device.
+Lügât shows no ads, needs no account and collects no personal data. Search works fully offline. The only time the app goes online is at startup, when it sends a single request to GitHub to see whether a new version is out; this request contains no personal data. Your settings (theme, script) are stored only on your device.

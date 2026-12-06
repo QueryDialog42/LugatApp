@@ -61,7 +61,7 @@ Between steps 15 and the next UI step, two data/search changes landed: compound 
 - User rule (2026-12-06): site file names are English. The Turkish pages were renamed from `lisanslar.html`/`gizlilik.html`; `_redirects` sends the old URLs (with and without `.html`) to the new ones with 301.
 - Generated assets: `tools/build_site_assets.py` (subset Commissioner/Crimson Pro WOFF, logo/favicons via `build_icons.py`, font OFL/FONTLOG copies, Flutter NOTICES from the release build as `licenses/third_party_notices.txt`). Needs a fresh `fvm flutter build apk --release` first; two runs give identical files.
 - The site adds the data attribution the app never showed (Wiktionary CC BY-SA, public-domain headwords, CHURRO CC BY 4.0 with the EMNLP 2025 citation from the HF card) and states the DB is CC BY-SA 4.0.
-- Privacy claims rest on: the release manifest requests no permissions (no INTERNET; checked 2026-12-06), settings.json holds only themeMode/ottomanFont, no search history, clipboard only on long press.
+- Privacy claims rest on: the release manifest requests only INTERNET, used solely by the startup update check (`UpdateCheck`, one GET to api.github.com, Android only; user decision 2026-12-06, always on, no opt-out), settings.json holds only themeMode/ottomanFont, no search history, clipboard only on long press.
 - User rule (2026-12-06): the site shows no app version anywhere (removed from all four pages); the privacy pages keep only the last-updated date.
 - Step 2 needs the hosting URL (GitHub Pages under the user's account is likely, unconfirmed). Keep OFL/FONTLOG files in the APK when the page becomes a link.
 

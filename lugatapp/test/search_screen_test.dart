@@ -6,6 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lugat_core/lugat_core.dart';
 import 'package:lugatapp/data/dictionary.dart';
 import 'package:lugatapp/data/settings.dart';
+import 'package:lugatapp/data/update_check.dart';
+import 'package:lugatapp/ui/components/app_toast.dart';
 import 'package:lugatapp/ui/components/entry_header.dart';
 import 'package:lugatapp/ui/debug_mode.dart';
 import 'package:lugatapp/ui/search_screen.dart';
@@ -720,5 +722,68 @@ void main() {
     expect(find.textContaining('${SearchScreen.openError}: '), findsOneWidget);
     expect(find.textContaining('bozuk'), findsOneWidget);
     expect(find.text(SearchScreen.prompt), findsNothing);
+  });
+
+  group('update check', () {
+    tearDown(AppToast.dismiss);
+
+    Future<List<Uri>> pumpWith(
+      WidgetTester t,
+      Future<bool> Function()? check,
+    ) async {
+      final opened = <Uri>[];
+      await t.pumpWidget(
+        MaterialApp(
+          theme: lugatTheme(Brightness.dark),
+          home: SearchScreen(
+            dictionary: _FakeDictionary(),
+            checkForUpdate: check,
+            openUrl: (url) async {
+              opened.add(url);
+              return true;
+            },
+          ),
+        ),
+      );
+      await t.pump();
+      await t.pump(AppToast.transition);
+      return opened;
+    }
+
+    testWidgets('a newer release shows the message; tapping opens the APK', (
+      t,
+    ) async {
+      final opened = await pumpWith(t, () async => true);
+      expect(find.text(SearchScreen.updateMessage), findsOneWidget);
+
+      await t.tap(find.text(SearchScreen.updateMessage));
+      await t.pumpAndSettle();
+      expect(opened, [UpdateCheck.downloadUrl]);
+      expect(find.text(SearchScreen.updateMessage), findsNothing);
+    });
+
+    testWidgets('the message stays for updateMessageFor', (t) async {
+      await pumpWith(t, () async => true);
+      await t.pump(AppToast.visibleFor);
+      expect(find.text(SearchScreen.updateMessage), findsOneWidget);
+      await t.pump(SearchScreen.updateMessageFor);
+      await t.pumpAndSettle();
+      expect(find.text(SearchScreen.updateMessage), findsNothing);
+    });
+
+    testWidgets('no message when there is no newer release', (t) async {
+      await pumpWith(t, () async => false);
+      expect(find.text(SearchScreen.updateMessage), findsNothing);
+    });
+
+    testWidgets('no message when the check fails', (t) async {
+      await pumpWith(t, () async => throw const SocketException('offline'));
+      expect(find.text(SearchScreen.updateMessage), findsNothing);
+    });
+
+    testWidgets('no message when there is no check', (t) async {
+      await pumpWith(t, null);
+      expect(find.text(SearchScreen.updateMessage), findsNothing);
+    });
   });
 }
