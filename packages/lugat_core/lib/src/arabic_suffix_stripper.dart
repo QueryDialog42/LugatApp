@@ -55,6 +55,42 @@ class ArabicSuffixStripper {
     return [for (final e in entries) e.candidate];
   }
 
+  /// Returns a root analysis of a completion of [word] when its last
+  /// letters are the start of a suffix that is not finished yet, or null.
+  ///
+  /// Each tail of at most [maxTail] letters is completed with every suffix
+  /// surface that starts with it, and the completed word must strip to a
+  /// root whose outermost suffix holds every added letter and at least one
+  /// typed letter, with the same suffix order and harmony rules as
+  /// [analyze]. So `یاپیو` completes to `یاپیور`,
+  /// while a tail that no suffix starts with
+  /// gives null. Nothing is looked up for the unfinished word itself.
+  StripCandidate? completion(String word, {int maxTail = 5}) {
+    final key = arabicRootKey(word);
+    final tried = <String>{};
+    for (var t = 1; t <= maxTail && key.length - t >= minRootLength; t++) {
+      final head = key.substring(0, key.length - t);
+      final tail = key.substring(key.length - t);
+      for (final surface in _completions) {
+        if (surface.length <= t || !surface.startsWith(tail)) continue;
+        final completed = head + surface;
+        if (!tried.add(completed)) continue;
+        final added = surface.length - t;
+        for (final c in analyze(completed)) {
+          if (c.suffixes.isNotEmpty && c.suffixes.last.length > added) {
+            return c;
+          }
+        }
+      }
+    }
+    return null;
+  }
+
+  late final List<String> _completions = {
+    for (final list in _surfaces.values) ...list,
+  }.where((s) => s.isNotEmpty).toList()
+    ..sort((a, b) => a.length.compareTo(b.length));
+
   void _search(String input, Map<String, _Entry> best, _State st) {
     if (st.steps.length >= maxSuffixes) return;
     for (final suffix in arabicSuffixes) {

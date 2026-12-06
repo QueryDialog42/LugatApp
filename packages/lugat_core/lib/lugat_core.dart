@@ -10,6 +10,7 @@ export 'src/latin_suffix_stripper.dart';
 export 'src/ottoman_display.dart';
 export 'src/ottoman_form.dart';
 export 'src/search_keys.dart';
+export 'src/sentence_transliteration.dart';
 export 'src/skeleton.dart';
 export 'src/skeleton_strip.dart';
 export 'src/suffix_types.dart';

@@ -111,6 +111,37 @@ void main() {
       expect(vekil.arabicVocalized, contains('وَكِيل'));
     });
 
+    test('a sentence is written in Ottoman and back, spelling only', () {
+      final ottoman = dictionary.transliterate('Kitabı buraya bırakmıştım.');
+      expect(ottoman.toOttoman, isTrue);
+      expect(
+        ottoman.words.map((w) => w.options.firstOrNull ?? w.source).join(),
+        'کتابی بورایه براقمشدم.',
+      );
+      final latin = dictionary.transliterate('كتابى براقمشدم.');
+      expect(latin.toOttoman, isFalse);
+      expect(
+        latin.words.map((w) => w.options.firstOrNull ?? w.source).join(),
+        'kitâbı bırakmıştım.',
+      );
+    });
+
+    test('a transliterated word-final kef is shown as the Arabic kaf', () {
+      final pek = dictionary.transliterate('pek').words.single;
+      expect(pek.options.first, endsWith('ك'));
+      expect(pek.options.first, isNot(contains('ک')));
+    });
+
+    test('a word cut off inside a suffix awaits it; nonsense does not', () {
+      for (final q in ['yapd', 'yapdıkl', 'kitapl', 'bırakmışt', 'یاپیو']) {
+        expect(dictionary.search(q), isEmpty, reason: q);
+        expect(dictionary.awaitsSuffix(q), isTrue, reason: q);
+      }
+      for (final q in ['yapdx', 'kalemx', 'qwerty', 'yapdddd']) {
+        expect(dictionary.awaitsSuffix(q), isFalse, reason: q);
+      }
+    });
+
     test('a query with no match returns nothing', () {
       expect(dictionary.search('vvvv'), isEmpty);
     });

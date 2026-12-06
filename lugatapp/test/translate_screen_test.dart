@@ -1,0 +1,215 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lugatapp/data/dictionary.dart';
+import 'package:lugatapp/ui/components/app_toast.dart';
+import 'package:lugatapp/ui/debug_mode.dart';
+import 'package:lugatapp/ui/search_screen.dart';
+import 'package:lugatapp/ui/theme/app_theme.dart';
+import 'package:lugatapp/ui/theme/tokens.dart';
+import 'package:lugatapp/ui/translate_screen.dart';
+
+class _FakeDictionary implements Dictionary {
+  @override
+  bool awaitsSuffix(String query) => false;
+
+  @override
+  List<ResultView> search(String query) => const [];
+}
+
+class _FakeTranslator implements SentenceTranslator {
+  final sentences = <String>[];
+
+  @override
+  SentenceView transliterate(String sentence) {
+    sentences.add(sentence);
+    if (sentence.contains('ک')) {
+      return const SentenceView(false, [
+        WordView('کتابی', isWord: true, options: ['kitâbı', 'Kitâbî']),
+      ]);
+    }
+    return const SentenceView(true, [
+      WordView('Ben', isWord: true, options: ['بن', 'بك']),
+      WordView(' ', isWord: false, options: [' ']),
+      WordView('Zeynep', isWord: true, options: []),
+      WordView(' ', isWord: false, options: [' ']),
+      WordView('okudum', isWord: true, options: ['اوقودم']),
+      WordView(',', isWord: false, options: ['،']),
+    ]);
+  }
+}
+
+Widget _app(Widget home) =>
+    MaterialApp(theme: lugatTheme(Brightness.dark), home: home);
+
+Finder get _output => find.descendant(
+  of: find.byWidgetPredicate(
+    (w) => w is DebugTag && w.name == 'TranslateOutput',
+  ),
+  matching: find.byType(RichText),
+);
+
+TextSpan _span(WidgetTester t, String text) {
+  final rich = t.widget<RichText>(
+    find
+        .byWidgetPredicate(
+          (w) => w is RichText && w.text.toPlainText().contains(text),
+        )
+        .last,
+  );
+  TextSpan? found;
+  rich.text.visitChildren((span) {
+    if (span is TextSpan && span.text == text) {
+      found = span;
+      return false;
+    }
+    return true;
+  });
+  return found!;
+}
+
+void main() {
+  final calls = <MethodCall>[];
+
+  setUp(() {
+    calls.clear();
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+          calls.add(call);
+          return null;
+        });
+  });
+
+  tearDown(() {
+    AppToast.dismiss();
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, null);
+  });
+
+  testWidgets('the search screen opens the translate screen', (t) async {
+    await t.pumpWidget(
+      _app(
+        SearchScreen(
+          dictionary: _FakeDictionary(),
+          translator: _FakeTranslator(),
+        ),
+      ),
+    );
+    await t.tap(find.byTooltip(SearchScreen.translateTooltip));
+    await t.pumpAndSettle();
+    expect(find.byType(TranslateScreen), findsOneWidget);
+    expect(find.text(TranslateScreen.prompt), findsOneWidget);
+  });
+
+  testWidgets('without a translator the button is hidden', (t) async {
+    await t.pumpWidget(_app(SearchScreen(dictionary: _FakeDictionary())));
+    expect(find.byTooltip(SearchScreen.translateTooltip), findsNothing);
+  });
+
+  testWidgets('a Latin sentence is shown right to left in Ottoman', (t) async {
+    final translator = _FakeTranslator();
+    await t.pumpWidget(
+      _app(TranslateScreen(translator: translator, liveDelay: Duration.zero)),
+    );
+    await t.enterText(find.byType(TextField), ' Ben Zeynep okudum, ');
+    await t.pump();
+
+    expect(translator.sentences.last, 'Ben Zeynep okudum,');
+    expect(find.text(TranslateScreen.prompt), findsNothing);
+    final text = t.widget<RichText>(_output);
+    expect(text.text.toPlainText(), 'بن Zeynep اوقودم،');
+    expect(text.textDirection, TextDirection.rtl);
+
+    expect(_span(t, 'بن').recognizer, isNotNull);
+    expect(_span(t, 'بن').style!.decoration, TextDecoration.underline);
+    expect(_span(t, 'Zeynep').style!.color, LugatColors.dark.error);
+    expect(_span(t, 'Zeynep').recognizer, isNull);
+    expect(find.text(TranslateScreen.ambiguousNote), findsOneWidget);
+    expect(find.text(TranslateScreen.notFoundNote), findsOneWidget);
+  });
+
+  testWidgets('an Ottoman sentence is shown left to right in Latin', (t) async {
+    await t.pumpWidget(
+      _app(
+        TranslateScreen(
+          translator: _FakeTranslator(),
+          liveDelay: Duration.zero,
+        ),
+      ),
+    );
+    await t.enterText(find.byType(TextField), 'کتابی');
+    await t.pump();
+    final text = t.widget<RichText>(_output);
+    expect(text.text.toPlainText(), 'kitâbı');
+    expect(text.textDirection, TextDirection.ltr);
+    expect(find.text(TranslateScreen.notFoundNote), findsNothing);
+  });
+
+  testWidgets('tapping an underlined word chooses another spelling', (t) async {
+    await t.pumpWidget(
+      _app(
+        TranslateScreen(
+          translator: _FakeTranslator(),
+          liveDelay: Duration.zero,
+        ),
+      ),
+    );
+    await t.enterText(find.byType(TextField), 'Ben Zeynep okudum,');
+    await t.pump();
+
+    (_span(t, 'بن').recognizer! as dynamic).onTap();
+    await t.pumpAndSettle();
+    expect(find.text(TranslateScreen.optionsTitle), findsOneWidget);
+    await t.tap(find.text('بك'));
+    await t.pumpAndSettle();
+
+    expect(t.widget<RichText>(_output).text.toPlainText(), 'بك Zeynep اوقودم،');
+  });
+
+  testWidgets('long-pressing the result copies it', (t) async {
+    await t.pumpWidget(
+      _app(
+        TranslateScreen(
+          translator: _FakeTranslator(),
+          liveDelay: Duration.zero,
+        ),
+      ),
+    );
+    await t.enterText(find.byType(TextField), 'Ben Zeynep okudum,');
+    await t.pump();
+    await t.longPress(_output);
+    await t.pump();
+
+    final copy = calls.singleWhere((c) => c.method == 'Clipboard.setData');
+    expect(
+      (copy.arguments as Map<Object?, Object?>)['text'],
+      'بن Zeynep اوقودم،',
+    );
+    expect(find.text(TranslateScreen.copiedMessage), findsOneWidget);
+    await t.pump(AppToast.visibleFor);
+    await t.pumpAndSettle();
+  });
+
+  testWidgets('a sentence typed before the translator opens runs later', (
+    t,
+  ) async {
+    final translator = _FakeTranslator();
+    await t.pumpWidget(
+      _app(
+        TranslateScreen(
+          translator: Future.delayed(
+            const Duration(milliseconds: 10),
+            () => translator,
+          ),
+          liveDelay: Duration.zero,
+        ),
+      ),
+    );
+    await t.enterText(find.byType(TextField), 'کتابی');
+    await t.pump();
+    expect(translator.sentences, isEmpty);
+    await t.pump(const Duration(milliseconds: 20));
+    expect(translator.sentences, ['کتابی']);
+    expect(t.widget<RichText>(_output).text.toPlainText(), 'kitâbı');
+  });
+}

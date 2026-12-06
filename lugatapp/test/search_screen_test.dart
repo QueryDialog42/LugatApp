@@ -14,6 +14,9 @@ import 'package:lugatapp/ui/theme/app_theme.dart';
 import 'package:lugatapp/ui/theme/tokens.dart';
 
 class _FakeDictionary implements Dictionary {
+  @override
+  bool awaitsSuffix(String query) => false;
+
   final queries = <String>[];
 
   @override
@@ -54,6 +57,9 @@ class _FakeDictionary implements Dictionary {
 
 class _FontDictionary implements Dictionary {
   @override
+  bool awaitsSuffix(String query) => false;
+
+  @override
   List<ResultView> search(String query) => const [
     ResultView(MatchGroup.skeletonCompatible, [
       EntryView(
@@ -87,6 +93,9 @@ class _FontDictionary implements Dictionary {
 }
 
 class _TapDictionary implements Dictionary {
+  @override
+  bool awaitsSuffix(String query) => false;
+
   final queries = <String>[];
 
   static EntryView _entry(int id, String? arabic, String? latin) => EntryView(
@@ -116,6 +125,9 @@ class _TapDictionary implements Dictionary {
 
 class _ScrollDictionary implements Dictionary {
   @override
+  bool awaitsSuffix(String query) => false;
+
+  @override
   List<ResultView> search(String query) => [
     for (final (i, r) in _FakeDictionary().search('klm').indexed)
       i == 0
@@ -138,6 +150,9 @@ class _ScrollDictionary implements Dictionary {
 }
 
 class _DerivedDictionary implements Dictionary {
+  @override
+  bool awaitsSuffix(String query) => false;
+
   @override
   List<ResultView> search(String query) => const [
     ResultView(MatchGroup.stripped, [
@@ -167,6 +182,14 @@ class _DerivedDictionary implements Dictionary {
       ),
     ]),
   ];
+}
+
+class _SuffixDictionary implements Dictionary {
+  @override
+  bool awaitsSuffix(String query) => query == 'yapd';
+
+  @override
+  List<ResultView> search(String query) => const [];
 }
 
 void main() {
@@ -511,6 +534,28 @@ void main() {
     expect(find.text('Kayıt bulunamadı'), findsOneWidget);
     expect(find.text('abc'), findsWidgets);
     expect(find.text(EntryHeaderData.notFoundMessage), findsOneWidget);
+  });
+
+  testWidgets('a word cut off inside a suffix waits instead of not found', (
+    t,
+  ) async {
+    await t.pumpWidget(
+      MaterialApp(
+        theme: lugatTheme(Brightness.dark),
+        home: SearchScreen(dictionary: _SuffixDictionary()),
+      ),
+    );
+    await t.enterText(find.byType(TextField), 'yapd');
+    await t.pump();
+    expect(find.text('yapd-'), findsOneWidget);
+    expect(find.text(EntryHeaderData.awaitingSuffixMeta), findsOneWidget);
+    expect(find.text('Kayıt bulunamadı'), findsNothing);
+    expect(find.text(EntryHeaderData.notFoundMessage), findsNothing);
+
+    await t.enterText(find.byType(TextField), 'yapdx');
+    await t.pump();
+    expect(find.text(EntryHeaderData.awaitingSuffixMeta), findsNothing);
+    expect(find.text('Kayıt bulunamadı'), findsOneWidget);
   });
 
   testWidgets('searches live from 2 characters, and on submit', (t) async {

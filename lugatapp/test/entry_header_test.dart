@@ -193,6 +193,15 @@ void main() {
       expect(d.meta, '— • — • çevrilemedi');
     });
 
+    test('a word awaiting a suffix ends with a hyphen, without not found', () {
+      final d = EntryHeaderData.awaitingSuffix(' yapd ');
+      expect(d.latin, 'yapd-');
+      expect(d.ottoman, isNull);
+      expect(d.meta, EntryHeaderData.awaitingSuffixMeta);
+      expect(d.lines, isEmpty);
+      expect(EntryHeaderData.awaitingSuffix('یاپد').latin, 'یاپد-\u200F');
+    });
+
     test('no result follows the HTML script', () {
       final d = EntryHeaderData.notFound('  xyz ');
       expect(d.latin, 'xyz');

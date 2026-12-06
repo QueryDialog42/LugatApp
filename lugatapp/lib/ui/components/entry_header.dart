@@ -72,6 +72,23 @@ class EntryHeaderData {
   /// Marks an entry without a Latin transliteration.
   static const String notTransliterated = 'çevrilemedi';
 
+  /// Meta line of a word cut off inside a suffix.
+  static const String awaitingSuffixMeta = 'Ek bekleniyor';
+
+  /// The state of a [query] without results that a suffix can still finish
+  /// (`yapd` on the way to `yapdıklar`): the query with a trailing hyphen,
+  /// and no "not found" message.
+  factory EntryHeaderData.awaitingSuffix(String query) {
+    final text = query.trim();
+    final rtl = containsArabicScript(text);
+    return EntryHeaderData(
+      latin: rtl ? '$text-\u200F' : '$text-',
+      ottoman: null,
+      meta: awaitingSuffixMeta,
+      lines: const [],
+    );
+  }
+
   /// The HTML's no-result state for [query].
   factory EntryHeaderData.notFound(String query) => EntryHeaderData(
     latin: query.trim(),

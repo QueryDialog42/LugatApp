@@ -10,6 +10,7 @@ import 'debug_mode.dart';
 import 'labels.dart';
 import 'licenses_screen.dart';
 import 'theme/tokens.dart';
+import 'translate_screen.dart';
 
 /// Unstyled search screen for testing the dictionary.
 class SearchScreen extends StatefulWidget {
@@ -21,12 +22,20 @@ class SearchScreen extends StatefulWidget {
   /// every change. Submitting always searches at once.
   final Duration liveSearchDelay;
 
+  /// The sentence transliterator opened by the app bar's translate button;
+  /// without it the button is hidden.
+  final FutureOr<SentenceTranslator>? translator;
+
   /// Creates the search screen.
   const SearchScreen({
     super.key,
     required this.dictionary,
     this.liveSearchDelay = Duration.zero,
+    this.translator,
   });
+
+  /// Tooltip of the app bar button that opens the translate screen.
+  static const String translateTooltip = 'Çeviri';
 
   /// App bar title.
   static const String title = 'LÜGÂT';
@@ -63,6 +72,7 @@ class _SearchScreenState extends State<SearchScreen> {
   String _query = '';
   bool _fieldEmpty = true;
   List<ResultView> _results = const [];
+  bool _awaitingSuffix = false;
   final _controller = TextEditingController();
   final _scroll = ScrollController();
   Timer? _liveSearch;
@@ -125,9 +135,11 @@ class _SearchScreenState extends State<SearchScreen> {
       _pending = query;
       return;
     }
+    final results = dictionary.search(query);
     setState(() {
       _query = query;
-      _results = dictionary.search(query);
+      _results = results;
+      _awaitingSuffix = results.isEmpty && dictionary.awaitsSuffix(query);
     });
   }
 
@@ -157,10 +169,14 @@ class _SearchScreenState extends State<SearchScreen> {
     final EntryHeaderData? header = _results.isNotEmpty
         ? EntryHeaderData.fromResult(_results.first, query: _query)
         : _query.isNotEmpty
-        ? EntryHeaderData.notFound(_query)
+        ? _awaitingSuffix
+              ? EntryHeaderData.awaitingSuffix(_query)
+              : EntryHeaderData.notFound(_query)
         : null;
     final headerName = _results.isNotEmpty
         ? 'EntryHeader · ${_results.first.group.name}'
+        : _awaitingSuffix
+        ? 'EntryHeader · awaitingSuffix'
         : 'EntryHeader · notFound';
     const padding = EdgeInsets.fromLTRB(
       LugatSpacing.pageMargin,
@@ -230,6 +246,20 @@ class _SearchScreenState extends State<SearchScreen> {
                       child: Text(SearchScreen.title, style: titleStyle),
                     ),
                     actions: [
+                      if (widget.translator case final translator?)
+                        DebugTag(
+                          name: 'AppBar.translate',
+                          child: IconButton(
+                            tooltip: SearchScreen.translateTooltip,
+                            icon: const Icon(Icons.translate),
+                            onPressed: () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) =>
+                                    TranslateScreen(translator: translator),
+                              ),
+                            ),
+                          ),
+                        ),
                       DebugTag(
                         name: 'AppBar.licenses',
                         child: IconButton(

@@ -14,6 +14,7 @@ const Set<String> _latinVowels = {'a', 'e', 'ı', 'i', 'o', 'ö', 'u', 'ü'};
 const Set<String> _backVowels = {'a', 'ı', 'o', 'u'};
 
 /// Ottoman letter to the Latin consonant it stands for; vowels are omitted.
+/// غ and ğ count as k: vowel harmony chooses between ق, غ and ک.
 const Map<String, String> _arabicConsonant = {
   'ب': 'b',
   'پ': 'p',
@@ -34,7 +35,7 @@ const Map<String, String> _arabicConsonant = {
   'ض': 'd',
   'ط': 't',
   'ظ': 'z',
-  'غ': 'ğ',
+  'غ': 'k',
   'ف': 'f',
   'ق': 'k',
   'ك': 'k',
@@ -69,38 +70,130 @@ const Set<String> _finalNunRules = {'gen', 'poss2sg', 'pers2sg'};
 /// The Ottoman letter kaf-ı nuni (sağır kef).
 const String kafINuni = '\u06AD';
 
+/// Rules written with د whatever consonant comes before, so `başta` is
+/// `باشده` and `tuttu` is `طوتدی` (UD BOUN: about 160 to 3).
+const Set<String> _dRules = {
+  'loc',
+  'abl',
+  'past',
+  'cop-past',
+  'cop3',
+  'part-dik',
+};
+
+/// Rules that take a pronominal n after a third-person possessive.
+const Set<String> _pronominalCases = {'acc', 'dat', 'loc', 'abl', 'eq'};
+
+/// Rules of the short personal endings that follow the past and the
+/// conditional.
+const Set<String> _personRules = {'pers1sg', 'pers2sg', 'pers1pl', 'pers2pl'};
+
 /// Returns the Ottoman spelling of the suffix [rule] written as
 /// [latinSurface], or null when the rule has no Ottoman counterpart.
 ///
 /// The variants come from [arabicSuffixes]; the one whose consonants best
-/// match the Latin surface wins, so `dan` gives `دن` and `ten` gives `تن`.
+/// match the Latin surface wins, so `dan` gives `دن`. The suffixes in
+/// [_dRules] are written with د also after a voiceless consonant, so `ten`
+/// gives `دن`. The letter for k and ğ follows vowel harmony: after a back
+/// vowel ق and غ, after a front one ک, so `tık` gives `دق` and `erek` gives
+/// `هرک`. [back] tells the harmony when [latinSurface] has no vowel.
 /// When [beforeProg] is set, only the variants marked for the position
-/// before the progressive are considered, so `mı` gives `می`.
+/// before the progressive are considered, so `mı` gives `می`. When [outer]
+/// is set, the variants written before another suffix are preferred, so the
+/// past `dı` before `m` gives `د`. When [shortPerson] is set, only the short
+/// personal endings are considered.
 String? ottomanSuffix(
   String rule,
   String latinSurface, {
   bool beforeProg = false,
+  bool outer = false,
+  bool shortPerson = false,
+  bool? back,
 }) {
   final all = _byRule[rule];
   if (all == null) return null;
   if (rule == 'inf') return _infinitiveSurface(latinSurface);
+  var surface = latinSurface;
+  if (_dRules.contains(rule) && surface.startsWith('t')) {
+    surface = 'd${surface.substring(1)}';
+  }
+  final isBack = _isBack(surface) ?? back;
+  if (rule == 'part-an') return _participleAn(surface, isBack);
+  if (rule == 'prog') return _progressive(surface);
+  var variants = all;
   final marked = [
-    for (final v in all)
+    for (final v in variants)
       if (v.beforeProg) v,
   ];
-  final variants = beforeProg && marked.isNotEmpty ? marked : all;
+  if (beforeProg && marked.isNotEmpty) variants = marked;
+  if (shortPerson) {
+    final short = [
+      for (final v in variants)
+        if (v.person == PersonKind.short) v,
+    ];
+    if (short.isNotEmpty) variants = short;
+  }
+  if (outer) {
+    final inner = [
+      for (final v in variants)
+        if (v.needsOuter) v,
+    ];
+    if (inner.isNotEmpty) variants = inner;
+  }
   String? best;
   var bestScore = -1;
   for (final v in variants) {
-    for (final surface in v.surfaces) {
-      final score = _score(latinSurface, surface);
+    for (final written in v.surfaces) {
+      final score =
+          _score(surface, written) * 4 + _harmony(surface, written, isBack);
       if (score > bestScore) {
         bestScore = score;
-        best = surface;
+        best = written;
       }
     }
   }
   return best;
+}
+
+/// Whether the last vowel of [latin] is a back vowel, or null when it has
+/// no vowel.
+bool? _isBack(String latin) {
+  final key = latinAccentKey(latin);
+  for (var i = key.length - 1; i >= 0; i--) {
+    if (_latinVowels.contains(key[i])) return _backVowels.contains(key[i]);
+  }
+  return null;
+}
+
+/// One point when the k-letters of [arabic] follow the vowel harmony of
+/// [latin]: ق for a back k, غ for a back ğ, ک for a front k or ğ.
+int _harmony(String latin, String arabic, bool? back) {
+  if (back == null) return 0;
+  final hasK = latin.contains('k');
+  final hasG = latin.contains('ğ');
+  if (!hasK && !hasG) return 0;
+  const kafs = {'\u06A9', '\u0643'};
+  final letters = arabic.split('');
+  final want = !back
+      ? letters.any(kafs.contains)
+      : (hasG ? letters.contains('\u063A') : letters.contains('\u0642'));
+  return want ? 1 : 0;
+}
+
+/// The Ottoman spelling of the participle `-(y)An`: `ان` after a back vowel
+/// and `ن` after a front one, with `ی` for the buffer y (UD BOUN: 292 to 5).
+String _participleAn(String latinSurface, bool? back) {
+  final y = latinSurface.startsWith('y') ? '\u06CC' : '';
+  return back == false ? '${y}\u0646' : '$y\u0627\u0646';
+}
+
+/// The Ottoman spelling of the progressive: `ویور` when its vowel is u or ü,
+/// `یور` otherwise.
+String _progressive(String latinSurface) {
+  final key = latinAccentKey(latinSurface);
+  return key.startsWith('u') || key.startsWith('ü')
+      ? '\u0648\u06CC\u0648\u0631'
+      : '\u06CC\u0648\u0631';
 }
 
 /// Returns [rootArabic] followed by the Ottoman spelling of every suffix of
@@ -109,8 +202,12 @@ String? ottomanSuffix(
 ///
 /// Arabic-script candidates already carry written suffixes and are joined
 /// as they are. A verb candidate is written from its stem, without the
-/// infinitive ending, so `bırakıyor` gives `براقیور`. Nothing is invented:
-/// an unmapped suffix or a verb root without an infinitive yields null.
+/// infinitive ending, so `bırakıyor` gives `براقیور`. A case with the
+/// pronominal n after a third-person possessive is written with ن, and the
+/// possessive vowel before it is not written: `tarafında` gives `طرفنده`,
+/// `lokmasını` gives `لقمهسنی`. A noun whose k softens to ğ before a vowel
+/// is written with غ: `yazmağa` gives `یازمغه`. Nothing is invented: an
+/// unmapped suffix or a verb root without an infinitive yields null.
 String? ottomanInflectedForm(String rootArabic, StripCandidate candidate) {
   if (rootArabic.isEmpty) return null;
   final rules = [
@@ -119,25 +216,80 @@ String? ottomanInflectedForm(String rootArabic, StripCandidate candidate) {
   ];
   if (rules.length != candidate.suffixes.length) return null;
   final verb = candidate.rules.contains('verb-infinitive');
-  final base = verb ? _verbStem(rootArabic) : rootArabic;
+  var base = verb ? _verbStem(rootArabic) : rootArabic;
   if (base == null || base.isEmpty) return null;
+  if (!verb &&
+      candidate.rules.contains('softening-reversal') &&
+      base.endsWith('\u0642')) {
+    base = '${base.substring(0, base.length - 1)}\u063A';
+  }
+  final pronominal = candidate.rules.contains('buffer-n');
+  final suffixes = candidate.suffixes;
   final buffer = StringBuffer(base);
-  for (final (i, surface) in candidate.suffixes.indexed) {
+  bool? back;
+  for (final (i, surface) in suffixes.indexed) {
     if (containsArabicScript(surface)) {
       buffer.write(surface);
       continue;
     }
-    final last = i == candidate.suffixes.length - 1;
-    final beforeProg = i + 1 < rules.length && rules[i + 1] == 'prog';
-    final written = last && _finalNunRules.contains(rules[i])
-        ? _finalNunSuffix(rules[i], surface, buffer.toString())
-        : rules[i] == 'pot'
-            ? _potSurface(surface, candidate.rules.contains('buffer-y'))
-            : ottomanSuffix(rules[i], surface, beforeProg: beforeProg);
+    final rule = rules[i];
+    final previous = i == 0 ? null : rules[i - 1];
+    final next = i + 1 < rules.length ? rules[i + 1] : null;
+    final nextSurface = i + 1 < suffixes.length ? suffixes[i + 1] : null;
+    back = _isBack(surface) ?? back;
+    final nCase = pronominal && next != null && _pronominalCases.contains(next);
+    final String? written;
+    if (rule == 'poss3sg' && nCase) {
+      written = surface.startsWith('s') ? '\u0633' : '';
+    } else if (rule == 'poss3pl' && nCase && (next == 'loc' || next == 'abl')) {
+      written = '\u0644\u0631';
+    } else if (pronominal &&
+        _pronominalCases.contains(rule) &&
+        (previous == 'poss3sg' || previous == 'poss3pl')) {
+      written = ottomanSuffix('$rule-n', surface);
+    } else if (rule == 'inf' &&
+        nextSurface != null &&
+        _startsWithVowel(nextSurface) &&
+        back == true) {
+      written = '\u0645\u063A';
+    } else if (rule == 'part-dik' && next != null) {
+      written = _participleDik(surface, back);
+    } else if (rule == 'pot') {
+      written = _potSurface(surface, candidate.rules.contains('buffer-y'));
+    } else {
+      final picked = ottomanSuffix(
+        rule,
+        surface,
+        beforeProg: next == 'prog',
+        outer: (rule == 'past' || rule == 'cop-past') &&
+            next != null &&
+            _personRules.contains(next),
+        shortPerson: _personRules.contains(rule) &&
+            (previous == 'past' ||
+                previous == 'cop-past' ||
+                previous == 'cond'),
+        back: back,
+      );
+      written = picked != null && next == null && _finalNunRules.contains(rule)
+          ? _finalNun(picked, buffer.toString())
+          : picked;
+    }
     if (written == null) return null;
     buffer.write(_join(buffer.toString(), written));
   }
   return buffer.toString();
+}
+
+bool _startsWithVowel(String latin) {
+  final key = latinAccentKey(latin);
+  return key.isNotEmpty && _latinVowels.contains(key[0]);
+}
+
+/// The Ottoman spelling of the `-DIk` participle before another suffix:
+/// `دیغ` after a back vowel, `دیک` after a front one (UD BOUN: 44 to 0).
+String _participleDik(String latinSurface, bool? back) {
+  final isBack = _isBack(latinSurface) ?? back;
+  return isBack == false ? '\u062F\u06CC\u06A9' : '\u062F\u06CC\u063A';
 }
 
 /// Appends [suffix] to [stem], dropping a letter the two share at the join so
@@ -182,11 +334,10 @@ String? _verbStem(String rootArabic) {
   return null;
 }
 
-/// The Ottoman spelling of a word-final n suffix: kaf-ı nuni (ڭ) instead of
-/// the dotted nun or kaf, with the pronominal n kept after a vowel.
-String? _finalNunSuffix(String rule, String latinSurface, String preceding) {
-  final written = ottomanSuffix(rule, latinSurface);
-  if (written == null) return null;
+/// The Ottoman spelling [written] of a word-final n suffix with kaf-ı nuni
+/// (ڭ) instead of the dotted nun or kaf, with the pronominal n kept after a
+/// vowel.
+String _finalNun(String written, String preceding) {
   var stem = written;
   while (stem.isNotEmpty &&
       (stem.endsWith('\u0646') ||
@@ -226,7 +377,7 @@ String _latinConsonants(String surface) {
   final buffer = StringBuffer();
   for (final rune in latinAccentKey(surface).runes) {
     final ch = String.fromCharCode(rune);
-    if (!_latinVowels.contains(ch)) buffer.write(ch);
+    if (!_latinVowels.contains(ch)) buffer.write(ch == 'ğ' ? 'k' : ch);
   }
   return buffer.toString();
 }

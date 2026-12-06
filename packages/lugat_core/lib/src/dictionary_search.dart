@@ -191,6 +191,11 @@ class DictionarySearch {
     ].take(maxResults).toList();
   }
 
+  /// Whether [query] may be a word cut off inside a suffix, so a query
+  /// without results is still being typed rather than not found: `yapd`
+  /// can become `yapdıklar`, `yapdx` cannot.
+  bool awaitsSuffix(String query) => planner.completion(query) != null;
+
   static final RegExp _space = RegExp(r'\s');
 
   List<SearchResult> _compound(String text) {

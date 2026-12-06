@@ -65,7 +65,7 @@ class _LugatAppState extends State<LugatApp> {
       darkTheme: lugatTheme(Brightness.dark),
       themeMode: mode,
       debugShowCheckedModeBanner: false,
-      home: SearchScreen(dictionary: _dictionary),
+      home: SearchScreen(dictionary: _dictionary, translator: _dictionary),
     );
   }
 }

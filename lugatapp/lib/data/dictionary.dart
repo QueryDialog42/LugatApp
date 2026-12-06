@@ -118,10 +118,55 @@ class ResultView {
 abstract interface class Dictionary {
   /// Returns ranked results for [query].
   List<ResultView> search(String query);
+
+  /// Whether [query] may be a word cut off inside a suffix (`yapd` on the
+  /// way to `yapdıklar`), so a query without results is still being typed
+  /// rather than not found.
+  bool awaitsSuffix(String query);
+}
+
+/// One piece of a transliterated sentence, as displayed.
+class WordView {
+  /// The text as it was written in the input, as displayed.
+  final String source;
+
+  /// Whether this piece is a word; otherwise it is spacing or punctuation.
+  final bool isWord;
+
+  /// The displayed spellings in the target script, best first; empty for a
+  /// word that was not found.
+  final List<String> options;
+
+  /// Creates a word view.
+  const WordView(this.source, {required this.isWord, required this.options});
+
+  /// Whether the word has a spelling in the target script.
+  bool get found => options.isNotEmpty;
+
+  /// Whether the word has more than one spelling to choose from.
+  bool get ambiguous => options.length > 1;
+}
+
+/// A sentence written in the other script, as displayed.
+class SentenceView {
+  /// Whether the target script is Ottoman; otherwise Latin.
+  final bool toOttoman;
+
+  /// The pieces of the sentence in input order.
+  final List<WordView> words;
+
+  /// Creates a sentence view.
+  const SentenceView(this.toOttoman, this.words);
+}
+
+/// Writes sentences in the other script; shows spelling, never meanings.
+abstract interface class SentenceTranslator {
+  /// Returns [sentence] written in the other script.
+  SentenceView transliterate(String sentence);
 }
 
 /// A [Dictionary] backed by the bundled SQLite DB.
-class SqliteDictionary implements Dictionary {
+class SqliteDictionary implements Dictionary, SentenceTranslator {
   static const _dbAsset = 'assets/db/lugat.db';
   static const _versionAsset = 'assets/db/lugat.db.version';
 
@@ -193,6 +238,26 @@ class SqliteDictionary implements Dictionary {
         derivedLatin: r.derivedLatin,
       ),
   ];
+
+  @override
+  bool awaitsSuffix(String query) => _search.awaitsSuffix(query);
+
+  late final SentenceTransliterator _transliterator = SentenceTransliterator(
+    _search,
+  );
+
+  @override
+  SentenceView transliterate(String sentence) {
+    final t = _transliterator.transliterate(sentence);
+    return SentenceView(t.toOttoman, [
+      for (final w in t.tokens)
+        WordView(
+          ottomanDisplay(w.source),
+          isWord: w.isWord,
+          options: [for (final o in w.options) ottomanDisplay(o)],
+        ),
+    ]);
+  }
 
   EntryView _view(int id) {
     final cached = _views.remove(id);

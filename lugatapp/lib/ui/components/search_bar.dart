@@ -17,12 +17,29 @@ class LugatSearchBar extends StatefulWidget {
   /// Optional controller for the input text.
   final TextEditingController? controller;
 
+  /// Most characters the input accepts; defaults to [maxLength].
+  final int inputLimit;
+
+  /// Most lines the input grows to before it scrolls; long text wraps when
+  /// it is more than one.
+  final int maxLines;
+
+  /// Placeholder text; defaults to [placeholder].
+  final String hintText;
+
+  /// Accessible label of the button; defaults to [buttonLabel].
+  final String buttonSemantics;
+
   /// Creates the search bar.
   const LugatSearchBar({
     super.key,
     required this.onChanged,
     required this.onSubmitted,
     this.controller,
+    this.inputLimit = maxLength,
+    this.maxLines = 1,
+    this.hintText = placeholder,
+    this.buttonSemantics = buttonLabel,
   });
 
   /// Input placeholder.
@@ -101,8 +118,10 @@ class _LugatSearchBarState extends State<LugatSearchBar> {
                   },
                   onSubmitted: widget.onSubmitted,
                   inputFormatters: [
-                    LengthLimitingTextInputFormatter(LugatSearchBar.maxLength),
+                    LengthLimitingTextInputFormatter(widget.inputLimit),
                   ],
+                  minLines: 1,
+                  maxLines: widget.maxLines,
                   textInputAction: TextInputAction.search,
                   autocorrect: false,
                   enableSuggestions: false,
@@ -113,7 +132,7 @@ class _LugatSearchBarState extends State<LugatSearchBar> {
                   cursorColor: c.onSurface,
                   decoration: InputDecoration(
                     hint: Text(
-                      LugatSearchBar.placeholder,
+                      widget.hintText,
                       style: inputStyle.copyWith(color: c.explanation),
                       strutStyle: strut,
                       textAlign: TextAlign.center,
@@ -133,6 +152,7 @@ class _LugatSearchBarState extends State<LugatSearchBar> {
             DebugTag(
               name: 'SearchBar.button',
               child: _SearchButton(
+                label: widget.buttonSemantics,
                 onPressed: () => widget.onSubmitted(_controller.text),
               ),
             ),
@@ -144,9 +164,10 @@ class _LugatSearchBarState extends State<LugatSearchBar> {
 }
 
 class _SearchButton extends StatefulWidget {
+  final String label;
   final VoidCallback onPressed;
 
-  const _SearchButton({required this.onPressed});
+  const _SearchButton({required this.label, required this.onPressed});
 
   @override
   State<_SearchButton> createState() => _SearchButtonState();
@@ -163,7 +184,7 @@ class _SearchButtonState extends State<_SearchButton> {
     final c = LugatColors.of(context);
     return Semantics(
       button: true,
-      label: LugatSearchBar.buttonLabel,
+      label: widget.label,
       child: MouseRegion(
         cursor: SystemMouseCursors.click,
         onEnter: (_) => setState(() => _hovered = true),

@@ -7,9 +7,9 @@ StripCandidate _c(String root, List<String> suffixes, List<String> rules) =>
 void main() {
   test('suffix variants follow the Latin surface', () {
     expect(ottomanSuffix('abl', 'dan'), 'دن');
-    expect(ottomanSuffix('abl', 'ten'), 'تن');
+    expect(ottomanSuffix('abl', 'ten'), 'دن');
     expect(ottomanSuffix('loc', 'de'), 'ده');
-    expect(ottomanSuffix('loc', 'te'), 'ته');
+    expect(ottomanSuffix('loc', 'te'), 'ده');
     expect(ottomanSuffix('poss1sg', 'ım'), 'م');
     expect(ottomanSuffix('poss3pl', 'ları'), 'لری');
     expect(ottomanSuffix('plural', 'lar'), 'لر');
@@ -49,7 +49,7 @@ void main() {
   });
 
   test('the -dık participle is written with د, never ت', () {
-    expect(ottomanSuffix('part-dik', 'tık'), 'دک');
+    expect(ottomanSuffix('part-dik', 'tık'), 'دق');
     expect(ottomanSuffix('part-dik', 'tik'), 'دک');
     final form = ottomanInflectedForm(
       'یابمق',
@@ -163,9 +163,21 @@ void main() {
     expect(
       ottomanInflectedForm(
         'اوقومق',
-        _c('okumak', ['ya', 'mı', 'yor', 'lar', 'dı'],
-            ['verb-infinitive', 'pot', 'buffer-y', 'neg', 'prog', 'pers3pl',
-              'cop-past']),
+        _c('okumak', [
+          'ya',
+          'mı',
+          'yor',
+          'lar',
+          'dı'
+        ], [
+          'verb-infinitive',
+          'pot',
+          'buffer-y',
+          'neg',
+          'prog',
+          'pers3pl',
+          'cop-past'
+        ]),
       ),
       'اوقویهمیورلردی',
     );
@@ -179,5 +191,127 @@ void main() {
       ),
       'کتابمدن',
     );
+  });
+
+  group('spellings measured on the UD BOUN treebank', () {
+    test('-DA, -DAn, -DI and -DIr take د after a voiceless consonant', () {
+      expect(ottomanInflectedForm('باش', _c('baş', ['ta'], ['loc'])), 'باشده');
+      expect(
+        ottomanInflectedForm('طوپراق', _c('toprak', ['tan'], ['abl'])),
+        'طوپراقدن',
+      );
+      expect(
+        ottomanInflectedForm(
+            'طوتمق', _c('tutmak', ['tu'], ['verb-infinitive', 'past'])),
+        'طوتدی',
+      );
+      expect(ottomanSuffix('cop3', 'tür'), 'در');
+    });
+
+    test('the past before a short personal ending has no ی', () {
+      expect(
+        ottomanInflectedForm('اوقومق',
+            _c('okumak', ['du', 'm'], ['verb-infinitive', 'past', 'pers1sg'])),
+        'اوقودم',
+      );
+      expect(
+        ottomanInflectedForm(
+            'براقمق',
+            _c('bırakmak', ['mış', 'tı', 'm'],
+                ['verb-infinitive', 'evid', 'past', 'pers1sg'])),
+        'براقمشدم',
+      );
+      expect(
+        ottomanInflectedForm('اوقومق',
+            _c('okumak', ['du', 'n'], ['verb-infinitive', 'past', 'pers2sg'])),
+        'اوقود$kafINuni',
+      );
+    });
+
+    test('the progressive is ویور after u and ü, یور otherwise', () {
+      expect(
+        ottomanInflectedForm(
+            'قورقمق', _c('korkmak', ['uyor'], ['verb-infinitive', 'prog'])),
+        'قورقویور',
+      );
+      expect(
+        ottomanInflectedForm(
+            'ایستهمك', _c('istemek', ['iyor'], ['verb-infinitive', 'prog'])),
+        'ایستهیور',
+      );
+    });
+
+    test('k and ğ follow vowel harmony', () {
+      expect(
+        ottomanInflectedForm(
+            'كوسترمك',
+            _c('göstermek', ['diğ', 'i'],
+                ['verb-infinitive', 'part-dik', 'poss3sg'])),
+        'كوستردیکی',
+      );
+      expect(
+        ottomanInflectedForm(
+            'طالمق',
+            _c('dalmak', ['dığ', 'ı'],
+                ['verb-infinitive', 'part-dik', 'poss3sg'])),
+        'طالدیغی',
+      );
+      expect(ottomanSuffix('conv-arak', 'erek'), 'هرک');
+      expect(ottomanSuffix('conv-arak', 'arak'), 'هرق');
+      expect(
+        ottomanInflectedForm(
+            'یازمق', _c('yazmak', ['a'], ['softening-reversal', 'dat'])),
+        'یازمغه',
+      );
+      expect(
+        ottomanInflectedForm(
+            'ایتمك', _c('etmek', ['e'], ['softening-reversal', 'dat'])),
+        'ایتمكه',
+      );
+    });
+
+    test('the participle -(y)An is ن after a front vowel, ان after a back one',
+        () {
+      expect(
+        ottomanInflectedForm(
+            'كوسترمك', _c('göstermek', ['en'], ['verb-infinitive', 'part-an'])),
+        'كوسترن',
+      );
+      expect(
+        ottomanInflectedForm(
+            'قالمق', _c('kalmak', ['an'], ['verb-infinitive', 'part-an'])),
+        'قالان',
+      );
+    });
+
+    test('a pronominal n case after the third-person possessive', () {
+      expect(
+        ottomanInflectedForm(
+            'طرف', _c('taraf', ['ı', 'nda'], ['poss3sg', 'loc', 'buffer-n'])),
+        'طرفنده',
+      );
+      expect(
+        ottomanInflectedForm(
+            'لقمه',
+            _c('lokma', ['sı', 'nı'],
+                ['poss3sg', 'buffer-s', 'acc', 'buffer-n'])),
+        'لقمهسنی',
+      );
+      expect(
+        ottomanInflectedForm(
+            'یر', _c('yer', ['i', 'ne'], ['poss3sg', 'dat', 'buffer-n'])),
+        'یرنه',
+      );
+      expect(
+        ottomanInflectedForm(
+            'شعر', _c('şiir', ['leri', 'ni'], ['poss3pl', 'acc', 'buffer-n'])),
+        'شعرلرینی',
+      );
+      expect(
+        ottomanInflectedForm('یاناق',
+            _c('yanak', ['ları', 'nda'], ['poss3pl', 'loc', 'buffer-n'])),
+        'یاناقلرنده',
+      );
+    });
   });
 }

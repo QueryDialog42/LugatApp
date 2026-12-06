@@ -194,6 +194,17 @@ class QueryPlanner {
     ];
   }
 
+  /// Returns a root analysis of a completion of [query] when it is one word
+  /// that ends inside an unfinished suffix, such as `yapd` on the way to
+  /// `yapdıklar`; null when no suffix can finish it.
+  StripCandidate? completion(String query) {
+    final text = query.trim();
+    if (text.isEmpty || text.contains(_space)) return null;
+    return containsArabicScript(text)
+        ? _arabic.completion(text)
+        : _latin.completion(text);
+  }
+
   static final _vowel = RegExp('[aeıioöuü]');
 
   static final _space = RegExp(r'\s');
