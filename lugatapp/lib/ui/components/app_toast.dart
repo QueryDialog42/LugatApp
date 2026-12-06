@@ -33,7 +33,8 @@ class AppToast extends StatefulWidget {
   /// Fade and slide duration.
   static const Duration transition = LugatMotion.stateChange;
 
-  /// Space between the toast and the bottom edge, above the search bar.
+  /// Space between the toast and the bottom edge, above the search bar; the
+  /// on-screen keyboard's height is added while it is open.
   static const double bottomOffset = 96;
 
   static OverlayEntry? _current;
@@ -126,7 +127,8 @@ class _AppToastState extends State<AppToast>
     return Positioned(
       left: LugatSpacing.pageMargin,
       right: LugatSpacing.pageMargin,
-      bottom: AppToast.bottomOffset,
+      bottom:
+          AppToast.bottomOffset + MediaQuery.viewInsetsOf(context).bottom,
       child: Center(
         child: FadeTransition(
           opacity: _fade,

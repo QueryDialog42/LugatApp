@@ -114,4 +114,16 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Uzun'), findsNothing);
   });
+
+  testWidgets('a toast sits above the open keyboard', (t) async {
+    t.view.viewInsets = const FakeViewPadding(bottom: 600);
+    addTearDown(t.view.resetViewInsets);
+    await t.pumpWidget(_app(const SizedBox()));
+    AppToast.show(t.element(find.byType(SizedBox)), 'Kopyalandı');
+    await t.pumpAndSettle();
+
+    final keyboardTop =
+        (t.view.physicalSize.height - 600) / t.view.devicePixelRatio;
+    expect(t.getBottomLeft(find.text('Kopyalandı')).dy, lessThan(keyboardTop));
+  });
 }

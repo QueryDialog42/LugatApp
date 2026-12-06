@@ -2,11 +2,14 @@ import 'arabic_article.dart';
 import 'arabic_normalizer.dart';
 import 'arabic_suffixes.dart';
 import 'dictionary_search.dart';
+import 'icun.dart';
 import 'izafet.dart';
 import 'latin_form.dart';
+import 'latin_normalizer.dart';
 import 'latin_suffixes.dart';
 import 'ottoman_form.dart';
 import 'search_keys.dart';
+import 'tenvin.dart';
 
 /// One piece of a transliterated sentence: a word or the text between words.
 class TransliteratedToken {
@@ -82,11 +85,19 @@ class SentenceTransliteration {
 /// Nothing is invented: a word without hits keeps its source text and is
 /// marked as not found. Arabic article constructions and the Persian izafet
 /// are read from their words (`arabic_article.dart`, `izafet.dart`); an
-/// izafet that Arabic script does not write is never added. A vav written
-/// on its own is the conjunction [conjunctionVe].
+/// izafet that Arabic script does not write is never added. A written
+/// tenvin is read on the word's head (`tenvin.dart`), and so is a joined
+/// `içün` (`icun.dart`). A vav written
+/// on its own is the conjunction [conjunctionVe], then the Persian
+/// conjunction ([persianConjunction]); a Latin Persian conjunction
+/// ([persianConjunctions]) is written as a vav.
 class SentenceTransliterator {
   /// The Latin reading of a vav written on its own (user rule).
   static const String conjunctionVe = 've';
+
+  /// The Latin spellings of the Persian conjunction, written as a vav on
+  /// its own: `aşk u muhabbet`, `leyl ü nehâr`, `dânâ vü bînâ`.
+  static const Set<String> persianConjunctions = {'u', 'ü', 'vu', 'vü'};
 
   static const String _vav = 'و';
 
@@ -144,7 +155,12 @@ class SentenceTransliterator {
         tokens.add(TransliteratedToken(word,
             isWord: true, options: [word], readings: const [null]));
       } else if (toOttoman) {
-        tokens.addAll(_toOttomanWord(word));
+        final conjunction = _ottomanConjunction(word);
+        if (conjunction != null) {
+          tokens.add(conjunction);
+        } else {
+          tokens.addAll(_toOttomanWord(word));
+        }
       } else {
         final (token, link, head) = _toLatinWord(word);
         if (link != null) linked[tokens.length] = link;
@@ -160,8 +176,111 @@ class SentenceTransliterator {
         toOttoman,
         toOttoman
             ? tokens
-            : _offerUnwrittenIzafet(_joinArticles(tokens, linked, heads)));
+            : _offerPersianConjunction(_offerUnwrittenIzafet(
+                _joinPhrases(_joinArticles(tokens, linked, heads)))));
   }
+
+  /// Joins two Arabic-script words with a space between them into one when
+  /// the dictionary has them as one headword (`مغفورٌ له` → `Mağfûrun Leh`).
+  /// A vav on its own is never joined: it reads ve (user rule).
+  List<TransliteratedToken> _joinPhrases(List<TransliteratedToken> tokens) {
+    final out = <TransliteratedToken>[];
+    for (final t in tokens) {
+      if (out.length < 2 ||
+          !t.isWord ||
+          !_joinable(t) ||
+          out.last.isWord ||
+          out.last.source.isEmpty ||
+          out.last.source.trim().isNotEmpty ||
+          out.last.source.contains('\n') ||
+          !out[out.length - 2].isWord ||
+          !_joinable(out[out.length - 2])) {
+        out.add(t);
+        continue;
+      }
+      final prev = out[out.length - 2];
+      final phrase = [
+        for (final o in spell('${prev.source} ${t.source}', toOttoman: false))
+          if (_exact(o)) o,
+      ];
+      if (phrase.isEmpty) {
+        out.add(t);
+        continue;
+      }
+      final space = out.last.source;
+      out
+        ..removeLast()
+        ..removeLast()
+        ..add(_wordToken('${prev.source}$space${t.source}', phrase));
+    }
+    return out;
+  }
+
+  static bool _joinable(TransliteratedToken t) =>
+      containsArabicScript(t.source) &&
+      arabicRootKey(t.source) != arabicRootKey(_vav);
+
+  /// The vav token of a Latin Persian conjunction (`ü`, `vü`), or null when
+  /// [word] is not one. The vav comes first, any other spellings follow.
+  TransliteratedToken? _ottomanConjunction(String word) {
+    if (!persianConjunctions.contains(latinAccentKey(word))) return null;
+    final others = [
+      for (final o in spell(word, toOttoman: true))
+        if (_sameLook(o.text) != _vav) o,
+    ];
+    return TransliteratedToken(word,
+        isWord: true,
+        options: [_vav, for (final o in others) o.text],
+        readings: [word, for (final o in others) o.reading]);
+  }
+
+  /// Adds the Persian conjunction as the second option of a vav written on
+  /// its own between two words, after [conjunctionVe] (user rule). Its
+  /// form follows the best reading of the word before: `u` or `ü` after a
+  /// consonant, `vu` or `vü` after a vowel, by the last vowel's harmony
+  /// (`aşk u muhabbet`, `leyl ü nehâr`, `dânâ vü bînâ`).
+  List<TransliteratedToken> _offerPersianConjunction(
+      List<TransliteratedToken> tokens) {
+    return [
+      for (final (i, t) in tokens.indexed)
+        if (i >= 2 &&
+            i + 2 < tokens.length &&
+            t.isWord &&
+            arabicRootKey(t.source) == arabicRootKey(_vav) &&
+            tokens[i - 2].isWord &&
+            tokens[i - 2].found &&
+            !tokens[i - 1].isWord &&
+            tokens[i - 1].source.trim().isEmpty &&
+            !tokens[i + 1].isWord &&
+            tokens[i + 1].source.trim().isEmpty &&
+            tokens[i + 2].isWord)
+          _withPersianConjunction(t, tokens[i - 2].text)
+        else
+          t,
+    ];
+  }
+
+  static TransliteratedToken _withPersianConjunction(
+      TransliteratedToken t, String before) {
+    final back = latinLastVowelBack(before);
+    if (back == null) return t;
+    final key = latinAccentKey(before);
+    final afterVowel = _latinVowelKeys.contains(key[key.length - 1]);
+    final conjunction = '${afterVowel ? 'v' : ''}${back ? 'u' : 'ü'}';
+    final rest = [
+      for (final o in t.options)
+        if (o != conjunctionVe && latinAccentKey(o) != conjunction) o,
+    ];
+    return TransliteratedToken(t.source,
+        isWord: true,
+        options: [
+          if (t.options.contains(conjunctionVe)) conjunctionVe,
+          conjunction,
+          ...rest,
+        ]);
+  }
+
+  static const String _latinVowelKeys = 'aeıioöuü';
 
   static TransliteratedToken _wordToken(
           String source, List<SpellingOption> options) =>
@@ -171,6 +290,11 @@ class SentenceTransliterator {
           readings: [for (final o in options) o.reading]);
 
   static bool _exact(SpellingOption o) => o.result.candidate == null;
+
+  /// Whether [o] is a dictionary word as the dictionary spells it, not a
+  /// reading built on it (`Mağfûrun`, `nâme-i`, `rûhıyçün`).
+  static bool _plainEntry(SpellingOption o) =>
+      _exact(o) && o.text == o.result.primary.latinDisplay;
 
   /// The Ottoman tokens of the Latin [word]. An Arabic article construction
   /// that is not a dictionary headword (`Sahibü'l-Hayrât`) is split into its
@@ -232,7 +356,7 @@ class SentenceTransliterator {
   /// The Latin token of the Arabic-script [word], its options as linked to
   /// the word before (`'l-Hayrât`) or null when it cannot be linked, and
   /// whether an article word after it may link to it: its best reading is
-  /// an uninflected dictionary word or a linked article word.
+  /// a dictionary word as the dictionary spells it, or a linked article word.
   ///
   /// A word that is not in the dictionary but starts with the article
   /// (`الخيرات`, `والحسنات`) is read as the article and a dictionary word.
@@ -248,7 +372,7 @@ class SentenceTransliterator {
       return (
         _wordToken(word, whole),
         null,
-        whole.isNotEmpty && _exact(whole.first)
+        whole.isNotEmpty && _plainEntry(whole.first)
       );
     }
     final options = <String>{
@@ -372,9 +496,25 @@ class SentenceTransliterator {
     if (toOttoman) {
       final izafet = parseLatinIzafet(word);
       if (izafet != null) return _ottomanIzafet(izafet);
-      return _spellWord(word, toOttoman: true);
+      final whole = _spellWord(word, toOttoman: true);
+      final icun = parseLatinIcun(word);
+      if (icun == null) return whole;
+      return _withIcun(whole, [
+        for (final o in _izafetHeads(icun.head, toOttoman: true))
+          SpellingOption('${o.text}$arabicJoinedIcun', o.result,
+              reading: o.reading == null ? null : latinIcunForm(o.reading!)),
+      ]);
     }
     final whole = _spellWord(word, toOttoman: false);
+    final icun = parseArabicIcun(word);
+    if (icun != null) {
+      return _withIcun(whole, [
+        for (final o in _izafetHeads(icun.head, toOttoman: false))
+          SpellingOption(latinIcunForm(o.text), o.result),
+      ]);
+    }
+    final tenvin = parseArabicTenvin(word);
+    if (tenvin != null) return _latinTenvin(tenvin, whole);
     final head = arabicIzafetHead(word);
     if (head == null) return whole;
     final izafet = [
@@ -389,6 +529,40 @@ class SentenceTransliterator {
         ...whole,
       ])
         if (seen.add(o.text)) o,
+    ].take(maxOptions).toList();
+  }
+
+  /// [whole] with the [icun] spellings of a joined `içün` after its exact
+  /// hits and before its other spellings.
+  List<SpellingOption> _withIcun(
+      List<SpellingOption> whole, List<SpellingOption> icun) {
+    final seen = <String>{};
+    return [
+      for (final o in [...whole.where(_exact), ...icun, ...whole])
+        if (seen.add(_sameLook(o.text))) o,
+    ].take(maxOptions).toList();
+  }
+
+  /// The readings of a word with a written tenvin, best first: dictionary
+  /// readings of the whole word that already end in it (`Nisbeten`), then
+  /// the head read with it (`Mağfûr` → `Mağfûrun`), then the other readings
+  /// of the whole word.
+  List<SpellingOption> _latinTenvin(
+      ArabicTenvin tenvin, List<SpellingOption> whole) {
+    final ending = latinAccentKey(latinTenvinForm('', '', tenvin.mark));
+    bool read(SpellingOption o) => latinAccentKey(o.text).endsWith(ending);
+    final wholeKeys = {for (final o in whole) latinAccentKey(o.text)};
+    final seen = <String>{};
+    return [
+      for (final o in [
+        ...whole.where(read),
+        for (final h in _izafetHeads(tenvin.head, toOttoman: false))
+          if (!(read(h) && wholeKeys.contains(latinAccentKey(h.text))))
+            SpellingOption(
+                latinTenvinForm(h.text, tenvin.head, tenvin.mark), h.result),
+        ...whole,
+      ])
+        if (seen.add(latinAccentKey(o.text))) o,
     ].take(maxOptions).toList();
   }
 
@@ -422,13 +596,16 @@ class SentenceTransliterator {
     bool sensed(SearchResult r) => r.entries.any((e) => e.senseCount > 0);
     int tier(SearchResult r) {
       final c = r.candidate;
-      if (c == null) return sensed(r) ? 0 : 1;
-      if (c.rules.any(_foreignRules.contains)) return sensed(r) ? 3 : 4;
-      return sensed(r) ? 2 : 4;
+      if (c == null) {
+        return (r.group == MatchGroup.exactSpelling ? 0 : 2) +
+            (sensed(r) ? 0 : 1);
+      }
+      if (c.rules.any(_foreignRules.contains)) return sensed(r) ? 5 : 6;
+      return sensed(r) ? 4 : 6;
     }
 
     final ranked = [
-      for (var t = 0; t <= 4; t++) ...results.where((r) => tier(r) == t),
+      for (var t = 0; t <= 6; t++) ...results.where((r) => tier(r) == t),
     ];
     final options = <SpellingOption>[];
     final seen = <String>{};

@@ -8,8 +8,10 @@ import 'package:lugat_core/lugat_core.dart' show containsArabicScript;
 import '../data/dictionary.dart';
 import 'components/app_toast.dart';
 import 'components/ottoman_text_style.dart';
+import 'components/rotating_prompt.dart';
 import 'components/search_bar.dart';
 import 'debug_mode.dart';
+import 'search_screen.dart';
 import 'theme/tokens.dart';
 
 /// The "Çeviri" screen: a sentence typed in Ottoman or Latin letters is
@@ -39,10 +41,20 @@ class TranslateScreen extends StatefulWidget {
   /// App bar title.
   static const String title = 'Çeviri';
 
-  /// Shown in the middle of the screen while the field is empty.
+  /// The first prompt, shown when the field becomes empty.
   static const String prompt =
       'Osmanlıca ya da Latin harfli bir cümle yazın\n'
       '(Kitabı buraya bırakmıştım)';
+
+  /// Shown in turn in the middle of the screen while the field is empty,
+  /// starting with [prompt] and wrapping around after the last, with the
+  /// timing of [SearchScreen.prompts].
+  static const List<String> prompts = [
+    prompt,
+    'Cümleyi olduğu gibi yazın',
+    'Osmanlıca veya Latin yazabilirsiniz',
+    'Hızlı, ücretsiz, çevrimdışı',
+  ];
 
   /// Placeholder of the input.
   static const String placeholder = 'Cümle yazın';
@@ -351,9 +363,10 @@ class _TranslateScreenState extends State<TranslateScreen> {
       page = Center(
         child: DebugTag(
           name: 'TranslatePrompt',
-          child: Text(
-            TranslateScreen.prompt,
-            textAlign: TextAlign.center,
+          child: RotatingPrompt(
+            prompts: TranslateScreen.prompts,
+            interval: SearchScreen.promptInterval,
+            fade: SearchScreen.promptFade,
             style: LugatType.bodyLg.copyWith(
               color: c.explanation,
               fontFamilyFallback: const [LugatFonts.ottoman],

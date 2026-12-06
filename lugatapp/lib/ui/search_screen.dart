@@ -7,6 +7,7 @@ import '../data/update_check.dart';
 import 'components/app_toast.dart';
 import 'components/entry_header.dart';
 import 'components/ottoman_text_style.dart';
+import 'components/rotating_prompt.dart';
 import 'components/search_bar.dart';
 import 'debug_mode.dart';
 import 'labels.dart';
@@ -227,7 +228,10 @@ class _SearchScreenState extends State<SearchScreen> {
       page = Center(
         child: DebugTag(
           name: 'Prompt',
-          child: _RotatingPrompt(
+          child: RotatingPrompt(
+            prompts: SearchScreen.prompts,
+            interval: SearchScreen.promptInterval,
+            fade: SearchScreen.promptFade,
             style: LugatType.bodyLg.copyWith(
               color: c.explanation,
               fontFamilyFallback: const [LugatFonts.ottoman],
@@ -352,51 +356,6 @@ class _SearchScreenState extends State<SearchScreen> {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _RotatingPrompt extends StatefulWidget {
-  final TextStyle style;
-
-  const _RotatingPrompt({required this.style});
-
-  @override
-  State<_RotatingPrompt> createState() => _RotatingPromptState();
-}
-
-class _RotatingPromptState extends State<_RotatingPrompt> {
-  int _index = 0;
-  late final Timer _timer;
-
-  @override
-  void initState() {
-    super.initState();
-    _timer = Timer.periodic(SearchScreen.promptInterval, (_) {
-      setState(() => _index = (_index + 1) % SearchScreen.prompts.length);
-    });
-  }
-
-  @override
-  void dispose() {
-    _timer.cancel();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedSwitcher(
-      duration: SearchScreen.promptFade * 2,
-      switchInCurve: const Interval(0.5, 1),
-      switchOutCurve: const Interval(0.5, 1),
-      layoutBuilder: (current, previous) =>
-          Stack(alignment: Alignment.center, children: [...previous, ?current]),
-      child: Text(
-        SearchScreen.prompts[_index],
-        key: ValueKey(_index),
-        textAlign: TextAlign.center,
-        style: widget.style,
       ),
     );
   }

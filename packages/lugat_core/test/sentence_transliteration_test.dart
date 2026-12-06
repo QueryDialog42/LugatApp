@@ -122,8 +122,43 @@ void main() {
       ]);
       final r = t.transliterate('قلم و قلم');
       expect(r.text, 'kalem ve kalem');
-      expect(r.tokens[2].options, ['ve', 'vav']);
+      expect(r.tokens[2].options, ['ve', 'ü', 'vav']);
       expect(t.transliterate('kalem ve kalem').text, 'قلم و قلم');
+    });
+
+    test('the Persian conjunction follows the word before the vav', () {
+      final t = _over([
+        _e(1, 've', 'و'),
+        _e(2, 'aşk', 'عشق'),
+        _e(3, 'muhabbet', 'محبت'),
+        _e(4, 'leyl', 'لیل'),
+        _e(5, 'nehâr', 'نهار'),
+        _e(6, 'dânâ', 'دانا'),
+        _e(7, 'bînâ', 'بینا'),
+        _e(8, 'nâme', 'نامه'),
+        _e(9, 'u', 'او'),
+      ]);
+      List<String> vav(String s) => t.transliterate(s).tokens[2].options;
+      expect(vav('عشق و محبت'), ['ve', 'u']);
+      expect(vav('لیل و نهار'), ['ve', 'ü']);
+      expect(vav('دانا و بینا'), ['ve', 'vu']);
+      expect(vav('نامه و دانا'), ['ve', 'vü']);
+      expect(t.transliterate('عشق و').tokens.last.options, ['ve']);
+      expect(t.transliterate('عشق و محبت').text, 'aşk ve muhabbet');
+    });
+
+    test('a Latin Persian conjunction is written as a vav', () {
+      final t = _over([
+        _e(1, 'aşk', 'عشق'),
+        _e(2, 'muhabbet', 'محبت'),
+        _e(3, 'dânâ', 'دانا'),
+        _e(4, 'bînâ', 'بینا'),
+        _e(5, 'u', 'او'),
+      ]);
+      expect(t.transliterate('aşk u muhabbet').text, 'عشق و محبت');
+      expect(t.transliterate('aşk u muhabbet').tokens[2].options, ['و', 'او']);
+      expect(t.transliterate('dânâ vü bînâ').text, 'دانا و بینا');
+      expect(t.transliterate('Vü').tokens.single.readings, ['Vü']);
     });
 
     test('a word-final keheh shows as kaf only through ottomanDisplay', () {
@@ -295,6 +330,71 @@ void main() {
     });
   });
 
+  group('test sentence fixes on a small index', () {
+    final t = _over([
+      _e(1, 'Mağfûr', 'مغفور'),
+      _e(2, 'Mağfûrun Leh', 'مغفور له', senses: 0),
+      _e(3, 'leh', 'له'),
+      _e(4, 'ebed', 'ابد'),
+      _e(5, 'Nisbeten', 'نسبة'),
+      _e(6, 'han', 'خان', senses: 0),
+      _e(7, 'hâin', 'خائن'),
+      _e(8, 'rûh', 'روح'),
+      _e(9, 'dîn', 'دین'),
+      _e(10, 'Fâtiha', 'فاتحه'),
+      _e(11, 'beden', 'بدن'),
+    ]);
+
+    test('two words the dictionary has as one headword are joined', () {
+      final r = t.transliterate('مغفورٌ له خان');
+      expect(r.text, 'Mağfûrun Leh han');
+      expect(r.tokens.first.source, 'مغفورٌ له');
+      expect(t.transliterate('روح و خان').tokens.length, 5);
+    });
+
+    test('a written tenvin is read on the head', () {
+      expect(t.transliterate('مغفورٌ').tokens.single.options,
+          ['Mağfûrun', 'Mağfûr']);
+      expect(t.transliterate('ابداً').text, 'ebeden');
+      expect(t.transliterate('بدناً').text, 'bedenen');
+      expect(t.transliterate('نسبةً').text, 'Nisbeten');
+      expect(t.transliterate('مغفور').text, 'Mağfûr');
+    });
+
+    test('an exact spelling comes before a normalized one', () {
+      expect(t.transliterate('خان').tokens.single.options, ['han', 'hâin']);
+    });
+
+    test('a joined içün reads with the possessive vowel', () {
+      expect(t.transliterate('روحیچون').text, 'rûhıyçün');
+      expect(t.transliterate('دینیچون').text, 'dîniyçün');
+      expect(t.transliterate('rûhiyçün').text, 'روحیچون');
+      expect(t.transliterate('rûhıyçün').tokens.single.readings,
+          ['rûhıyçün']);
+    });
+
+    test('a built reading does not take a linked article', () {
+      expect(t.transliterate('روحیچون الفاتحه').text, 'rûhıyçün el-Fâtiha');
+      expect(t.transliterate('روح الفاتحه').text, "rûhu'l-Fâtiha");
+    });
+
+    test('pure functions', () {
+      expect(parseArabicTenvin('ابداً')?.head, 'ابد');
+      expect(parseArabicTenvin('ابدًا')?.head, 'ابد');
+      expect(parseArabicTenvin('مغفورٌ')?.mark, '\u064C');
+      expect(parseArabicTenvin('مغفور'), isNull);
+      expect(latinTenvinForm('mağfûr', 'مغفور', '\u064C'), 'mağfûrun');
+      expect(latinTenvinForm('mülk', 'ملك', '\u064C'), 'mülkün');
+      expect(latinTenvinForm('kalb', 'قلب', '\u064D'), 'kalbın');
+      expect(latinTenvinForm('nisbe', 'نسبة', '\u064B'), 'nisbeten');
+      expect(parseArabicIcun('روحیچون')?.head, 'روح');
+      expect(parseArabicIcun('یچون'), isNull);
+      expect(parseLatinIcun('rûhiyçün')?.head, 'rûh');
+      expect(parseLatinIcun('için'), isNull);
+      expect(latinIcunForm('rûh'), 'rûhıyçün');
+    });
+  });
+
   group('on the real DB', () {
     final skip = File(_dbPath).existsSync()
         ? false
@@ -342,6 +442,15 @@ void main() {
       expect(t.transliterate('كتاب و قلم').tokens[2].options.first, 've');
     }, skip: skip);
 
+    test('the Persian conjunction in both directions', () {
+      expect(t.transliterate('عشق و محبت').tokens[2].options.take(2),
+          ['ve', 'u']);
+      expect(t.transliterate('دانا و بينا').tokens[2].options.take(2),
+          ['ve', 'vu']);
+      expect(t.transliterate('leyl ü nehâr').text, 'ليل و نهار');
+      expect(t.transliterate('dânâ vü bînâ').text, 'دانا و بينا');
+    }, skip: skip);
+
     test('a phrase the dictionary has keeps its headword', () {
       expect(t.transliterate('دار السلام').tokens.single.options,
           contains("Dâru's-Selâm"));
@@ -352,6 +461,16 @@ void main() {
           contains('ellerini'));
       expect(
           t.transliterate('اللرينى العقول').text, startsWith('âllarını el-'));
+    }, skip: skip);
+
+    test('the test sentence reads word for word (user example)', () {
+      const expected = "Sâhibü'l-hayrât ve'l-hasenât merhûm ve "
+          'mağfurun-leh Gâzi Sultân Süleyman Han rûhiyçün el-fâtiha';
+      final r = t.transliterate('صاحب الخیرات والحسنات مرحوم و مغفورٌ له '
+          'غازی سلطان سلیمان خان روحیچون الفاتحه');
+      List<String> words(String s) =>
+          [for (final w in s.split(RegExp(r'[\s-]+'))) latinAsciiKey(w)];
+      expect(words(r.text), words(expected));
     }, skip: skip);
 
     test('Latin sentence to Ottoman', () {

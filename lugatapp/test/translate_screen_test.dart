@@ -123,6 +123,45 @@ void main() {
     expect(find.text(TranslateScreen.prompt), findsOneWidget);
   });
 
+  testWidgets('the prompt changes every interval, in order, and wraps '
+      'around', (t) async {
+    await t.pumpWidget(
+      _app(
+        TranslateScreen(
+          translator: _FakeTranslator(),
+          liveDelay: Duration.zero,
+        ),
+      ),
+    );
+    const prompts = TranslateScreen.prompts;
+    expect(prompts, [
+      TranslateScreen.prompt,
+      'Cümleyi olduğu gibi yazın',
+      'Osmanlıca veya Latin yazabilirsiniz',
+      'Hızlı, ücretsiz, çevrimdışı',
+    ]);
+    expect(find.text(TranslateScreen.prompt), findsOneWidget);
+    final start = t.binding.clock.now();
+    Future<void> nextPrompt(int i) async {
+      final tick = start.add(SearchScreen.promptInterval * i);
+      await t.pump(tick.difference(t.binding.clock.now()));
+      await t.pumpAndSettle();
+    }
+
+    for (var i = 1; i <= prompts.length; i++) {
+      await nextPrompt(i);
+      expect(find.text(prompts[i % prompts.length]), findsOneWidget);
+      expect(find.text(prompts[i - 1]), findsNothing);
+    }
+
+    await t.enterText(find.byType(TextField), 'Ben');
+    await t.pump();
+    expect(find.text(prompts.first), findsNothing);
+    await t.enterText(find.byType(TextField), '');
+    await t.pump();
+    expect(find.text(TranslateScreen.prompt), findsOneWidget);
+  });
+
   testWidgets('without a translator the button is hidden', (t) async {
     await t.pumpWidget(_app(SearchScreen(dictionary: _FakeDictionary())));
     expect(find.byTooltip(SearchScreen.translateTooltip), findsNothing);
@@ -236,6 +275,32 @@ void main() {
       'بن Zeynep اوقودم،',
     );
     expect(find.text(TranslateScreen.copiedMessage), findsOneWidget);
+    await t.pump(AppToast.visibleFor);
+    await t.pumpAndSettle();
+  });
+
+  testWidgets('long-pressing an underlined word copies the whole result', (
+    t,
+  ) async {
+    await t.pumpWidget(
+      _app(
+        TranslateScreen(
+          translator: _FakeTranslator(),
+          liveDelay: Duration.zero,
+        ),
+      ),
+    );
+    await t.enterText(find.byType(TextField), 'Ben Zeynep okudum,');
+    await t.pump();
+    await t.longPressAt(t.getTopRight(_output) + const Offset(-8, 16));
+    await t.pump();
+
+    final copy = calls.singleWhere((c) => c.method == 'Clipboard.setData');
+    expect(
+      (copy.arguments as Map<Object?, Object?>)['text'],
+      'بن Zeynep اوقودم،',
+    );
+    expect(find.text(TranslateScreen.optionsTitle), findsNothing);
     await t.pump(AppToast.visibleFor);
     await t.pumpAndSettle();
   });
