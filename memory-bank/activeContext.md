@@ -18,6 +18,7 @@ Latest work (2026-12-06, late evening): security audit of the `material_ui` migr
   - `tools/build_release_apk.py` (ARM only, 62.9 → 43.8 MiB).
   - `05_bundle_db.py --slim` (opt-in; keeps `en_index`).
 - Checks: lugat_core 312, app 119, helper 9 pass; analyze clean everywhere.
+- Version bumped to `0.1.3+3` (user request "sürümleri v0.1.3", 2026-12-07, uncommitted). The pubspec is the only source; the extensions take it at build time. The deployed `/app/` (`6cf34efb`) still shows 0.1.2 until the next site build and deploy. The GitHub release tag for the update check should be `v0.1.3`.
 - Site rebuilt with `build_site_app.py` (49 files, 31.5 MiB, DB as `lugat.db.gz`) and deployed by Claude on 2026-12-07 (`6cf34efb`). A local search on `/app/` was checked first; the live site was not checked from Claude's shell.
 - Not done yet:
   - the phone test (scripts dialog fonts, Çeviri typing)
