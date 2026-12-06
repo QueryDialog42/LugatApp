@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'data/dictionary.dart';
 import 'data/settings.dart';
 import 'data/update_check.dart';
+import 'splash.dart';
 import 'ui/debug_mode.dart';
 import 'ui/search_screen.dart';
 import 'ui/theme/app_theme.dart';
@@ -12,6 +13,7 @@ import 'ui/settings_scope.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final dictionary = SqliteDictionary.open()..ignore();
+  dictionary.whenComplete(hideSplash).ignore();
   runApp(LugatApp(settings: await AppSettings.load(), dictionary: dictionary));
 }
 

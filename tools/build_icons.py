@@ -1,9 +1,9 @@
 """Builds the app's launcher icons and splash logo from lugatapp/assets/app_logo_duz.png.
 
 Writes the Android legacy and adaptive launcher icons, the iOS AppIcon set,
-the 512 px Google Play store icon, and the Android splash: the logo's circle
-cut out on a transparent background, placed above the LÜGÂT title drawn by
-tools/splash_title.py (run that first). Every output is a PNG without
+the 512 px Google Play store icon, and the Android and web splash logo: the
+logo's circle cut out on a transparent background, placed above the LÜGÂT
+title drawn by tools/splash_title.py (run that first). Every output is a PNG without
 metadata, so repeated runs give identical files.
 
 Usage: tools/.venv/bin/python tools/build_icons.py
@@ -21,6 +21,7 @@ SOURCE = APP / "assets/app_logo_duz.png"
 RES = APP / "android/app/src/main/res"
 IOS_SET = APP / "ios/Runner/Assets.xcassets/AppIcon.appiconset"
 PLAY_ICON = APP / "android/fastlane/metadata/android/images/icon.png"
+WEB_SPLASH_LOGO = APP / "web/splash/logo.png"
 
 DENSITIES = {"mdpi": 1, "hdpi": 1.5, "xhdpi": 2, "xxhdpi": 3, "xxxhdpi": 4}
 LEGACY_DP = 48
@@ -128,6 +129,7 @@ def _splash(logo, background):
     for name, scale in DENSITIES.items():
         image = _splash_logo(logo, circle, round(SPLASH_LOGO_DP * scale))
         _save(image, RES / f"drawable-{name}/splash_logo.png")
+    _save(_splash_logo(logo, circle, SPLASH_LOGO_DP * 4), WEB_SPLASH_LOGO)
 
     title = _title_height_dp()
     group = SPLASH_LOGO_DP + SPLASH_GAP_DP + title

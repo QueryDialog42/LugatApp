@@ -43,8 +43,76 @@
 
   <title>Lügât</title>
   <link rel="manifest" href="manifest.json">
+
+  <script>
+    (function () {
+      var mode = 'system';
+      try {
+        mode = JSON.parse(localStorage.getItem('lugat.settings')).themeMode || mode;
+      } catch (e) {}
+      var dark = mode === 'dark' ||
+        (mode !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+      document.documentElement.className = dark ? 'dark' : 'light';
+    })();
+  </script>
+  <style>
+    html.light { --bg: #FCF9F8; --primary: #4B3621; --muted: #5F5E5E; }
+    html.dark { --bg: #2B2C2E; --primary: #C4A68A; --muted: #B5B3B2; }
+    html, body { margin: 0; background: var(--bg); }
+    #splash {
+      position: fixed;
+      inset: 0;
+      z-index: 2147483647;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 20px;
+      padding: 24px;
+      background: var(--bg);
+      font-family: system-ui, sans-serif;
+      transition: opacity 300ms ease;
+    }
+    #splash.hidden { opacity: 0; pointer-events: none; }
+    #splash .logo { width: 120px; height: 120px; }
+    html.light #splash .title-dark, html.dark #splash .title-light { display: none; }
+    #splash .message {
+      margin: 20px 0 0;
+      color: var(--muted);
+      font-size: 15px;
+      text-align: center;
+    }
+    #splash .bar {
+      position: relative;
+      width: 160px;
+      height: 3px;
+      overflow: hidden;
+      border-radius: 2px;
+      background: color-mix(in srgb, var(--primary) 20%, transparent);
+    }
+    #splash .bar::after {
+      content: '';
+      position: absolute;
+      inset: 0 auto 0 0;
+      width: 40%;
+      border-radius: 2px;
+      background: var(--primary);
+      animation: splash-bar 1.4s ease-in-out infinite;
+    }
+    @keyframes splash-bar {
+      from { transform: translateX(-100%); }
+      to { transform: translateX(250%); }
+    }
+  </style>
 </head>
 <body>
+  <div id="splash" role="status" aria-live="polite">
+    <img class="logo" src="splash/logo.png" alt="">
+    <img class="title-light" src="splash/title_light.svg" alt="LÜGÂT">
+    <img class="title-dark" src="splash/title_dark.svg" alt="LÜGÂT">
+    <p class="message">Sözlük başlatılıyor, birkaç dakika sürebilir</p>
+    <div class="bar"></div>
+  </div>
   <!--
     You can customize the "flutter_bootstrap.js" script.
     This is useful to provide a custom configuration to the Flutter loader

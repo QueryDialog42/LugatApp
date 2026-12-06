@@ -1,8 +1,8 @@
-"""Writes the Android splash title as vector drawables.
+"""Writes the splash title as Android vector drawables and web SVGs.
 
 Shapes the title with HarfBuzz in the bundled Commissioner variable font and
-writes its outlines as one VectorDrawable per theme, so the splash needs no
-font at runtime.
+writes its outlines as one VectorDrawable and one SVG per theme, so neither
+splash needs a font at runtime.
 
 Usage: tools/.venv/bin/python tools/splash_title.py
 """
@@ -17,10 +17,12 @@ from fontTools.pens.transformPen import TransformPen
 ROOT = Path(__file__).resolve().parent.parent
 FONT = ROOT / "lugatapp/assets/fonts/commissioner/Commissioner-VariableFont.ttf"
 RES = ROOT / "lugatapp/android/app/src/main/res/drawable"
+WEB = ROOT / "lugatapp/web/splash"
 TITLE = "LÜGÂT"
 WEIGHT = 700
 SIZE_DP = 40
 THEMES = {"light": "@color/splash_title_light", "dark": "@color/splash_title_dark"}
+WEB_COLORS = {"light": "#4B3621", "dark": "#C4A68A"}
 
 
 class _Recorder:
@@ -96,6 +98,17 @@ def main():
             encoding="utf-8",
         )
         print(f"wrote {out.relative_to(ROOT)} ({width * scale:.1f}x{height * scale:.1f} dp)")
+    WEB.mkdir(parents=True, exist_ok=True)
+    for theme, color in WEB_COLORS.items():
+        out = WEB / f"title_{theme}.svg"
+        out.write_text(
+            '<svg xmlns="http://www.w3.org/2000/svg"'
+            f' width="{width * scale:.2f}" height="{height * scale:.2f}"'
+            f' viewBox="0 0 {width:g} {height:g}">'
+            f'<path fill="{color}" d="{path}"/></svg>\n',
+            encoding="utf-8",
+        )
+        print(f"wrote {out.relative_to(ROOT)}")
 
 
 if __name__ == "__main__":

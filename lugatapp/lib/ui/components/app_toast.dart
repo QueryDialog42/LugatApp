@@ -127,8 +127,7 @@ class _AppToastState extends State<AppToast>
     return Positioned(
       left: LugatSpacing.pageMargin,
       right: LugatSpacing.pageMargin,
-      bottom:
-          AppToast.bottomOffset + MediaQuery.viewInsetsOf(context).bottom,
+      bottom: AppToast.bottomOffset + MediaQuery.viewInsetsOf(context).bottom,
       child: Center(
         child: FadeTransition(
           opacity: _fade,
