@@ -9,3 +9,4 @@ __pycache__/
 data/build/
 lugatapp/assets/db/
 lugat-release.jks
+lugat-site/app/

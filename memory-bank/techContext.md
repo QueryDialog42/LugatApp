@@ -29,3 +29,5 @@
 
 ## Website hosting
 - `lugat-site/` is deployed to Cloudflare Pages (`lugathome`) with `wrangler pages deploy lugat-site --project-name lugathome --branch main --commit-dirty=true`. Direct upload, no git integration. Claude deploys only when the user says "deploy et".
+- The Flutter web app is served at `/app/` (`lugathome.pages.dev/app/`, user decision 2026-12-06). `tools/build_site_app.py` builds it with `--base-href /app/` (memory-capped) and copies `lugatapp/build/web` to `lugat-site/app/` without source maps. That folder is gitignored, so run the script before a deploy that should ship app or DB changes. It fails if a file exceeds Cloudflare Pages' 25 MiB limit (`lugat.db` is about 21 MB). Pages itself redirects `/app` to `/app/`, so `_redirects` has no rule for it.
+- The site nav links to the app (`Web'de kullan` / `Use on the web`), and the privacy pages have a "Web sürümü" / "Web version" section.
