@@ -1,12 +1,12 @@
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lugatapp/data/settings.dart';
 import 'package:lugatapp/ui/components/entry_header.dart';
 import 'package:lugatapp/ui/components/ottoman_scripts_dialog.dart';
-import 'package:lugatapp/data/dictionary.dart';
+import 'package:lugatapp/ui/labels.dart';
 import 'package:lugatapp/ui/settings_scope.dart';
 import 'package:lugatapp/ui/theme/app_theme.dart';
 import 'package:lugatapp/ui/theme/tokens.dart';

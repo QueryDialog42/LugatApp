@@ -3,6 +3,9 @@
 ## Layout
 - `data/raw/` (gitignored) → `tools/pipeline/*.py` → `data/staging/*.jsonl` (committed) → SQLite (Phase 2, not built yet).
 - `packages/lugat_core/`: pure Dart; the single source of all normalization, keys and stemming.
+- `packages/lugat_core/lib/dictionary_view.dart` (2026-12-06): the display code that used to be in `lugatapp/lib/data/dictionary.dart` and `entry_header.dart`, moved so the GNOME helper shares it: `SqliteDictionary` and its views (`src/dictionary_views.dart`), `EntryHeaderData` / `EntryLine` (`src/entry_header_data.dart`), `posLabel` / `missing` (`src/labels.dart`). The app's `lib/data/dictionary.dart` re-exports it and keeps only `openSqliteDictionary([dir])` (the bundled-DB opener depends on Flutter); `entry_header.dart` re-exports `EntryHeaderData` and `EntryLine`; `lib/ui/labels.dart` is gone.
+- `packages/lugat_helper/`: JSON-lines CLI for the GNOME Shell extension (`HelperProtocol` in `lib/lugat_helper.dart`).
+- `gnome_extension/lugat@lugatapp/`: the GNOME Shell extension (St popup). `chrome_extension/background.js`: the browser extension's background script.
 - `lugatapp/`: Flutter app. `lib/data/` (dictionary, settings), `lib/ui/` (search screen, license screen, debug mode, settings scope), `lib/ui/components/` (search bar, entry header, Ottoman scripts dialog), `lib/ui/theme/` (tokens, theme).
 - `docs/`: `sources.md`, `normalization.md`, `normalization_inventory.md`, `project_brief.md`, `suffix_stripper.md` (full stripper reference), `handoff_prompt.md`.
 - `packages/lugat_core/bin/`:

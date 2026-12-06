@@ -3,7 +3,22 @@
 ## Current focus
 Phase 5: translating the user's HTML design ("Top-Anchored with Recent") into Flutter. The user tests every change on their phone (SM-N950F, Android 9) and asks for changes. Done so far: tokens/theme, search bar, EntryHeader, search rule "written like the query", the step-4 changes (prompt, app bar, debug mode, dark mode, splash, back button, Ottoman scripts dialog with font choice), steps 5–12: the derived Ottoman spelling of an inflected query, shown in the header while the ResultTile keeps the root, and step 13: long press copies the Ottoman spelling with an accent-colored AppToast, and step 14: wide dialog samples shrink instead of wrapping, step 15: the -dık participle is written with د, step 16: a sülüs sample (Lugat Sülüs, patched Layla Thuluth) in the scripts dialog, step 17: tapping an entry in a ResultTile searches its Latin spelling (else Arabic), and step 18 (2026-12-06): the empty-screen prompt rotates through six texts every 5 s, the old one fading out before the next fades in (examples in parentheses on their own line), and the search bar accepts at most 100 characters (waiting for the phone test), and step 19 (2026-12-06): an inflected Ottoman query shows its derived Latin form in `EntryHeader.Latin` (`كتابلرمدن` → `kitâblarımdan`; the root's Latin spelling when a suffix has no Latin form), confirmed working on the phone by the user (2026-12-06). Details are in progress.md.
 
-Latest work (2026-12-06): the Çeviri screen learns Arabic/Persian grammar (terkîbler), one step at a time; see the next section.
+Latest work (2026-12-06, evening): a browser extension and a GNOME Shell extension; see the next section. Before that the Çeviri screen learned Arabic/Persian grammar (terkîbler); see "Çeviri: Arabic and Persian grammar".
+
+## Browser and GNOME Shell extensions (2026-12-06)
+- User question: can the project also be a Linux/GNOME or Chrome extension? The user meant a GNOME Shell extension, not a desktop app. Chrome only on two conditions: no harm to the app or the web support, and no test release.
+- Browser extension: done and committed by the user (`5246719` "browser extension support added"). The user tested it in Zen and was happy with it. It is the web build in a separate phone-sized popup window, with the Lügât logo as icon. Details in techContext.md, "Browser extension".
+- GNOME: the user first chose a real panel menu with an approximate look (St). Then, because the browser extension and GNOME should share one design, they chose the Flutter Linux app in a borderless panel window (`--panel` mode in `lugatapp/linux/runner/my_application.cc`). After trying it, they wanted a real popup like clipboard-indicator instead: fixed in place, not resizable, closing on an outside click. So it was rebuilt with St, accepting a look close to, not identical with, the app.
+  - Steps done, one at a time with confirmation:
+    1. Display code moved from the app into `lugat_core/dictionary_view.dart` (user choice over copying it). App behavior unchanged.
+    2. `packages/lugat_helper` JSON-lines CLI (9 tests pass on the real DB).
+    3. St popup (`gnome_extension/lugat@lugatapp/`) and `tools/build_gnome_ext.py`.
+  - Installed locally and in `enabled-extensions`. The user logged out and in and reports: "güzel çalışıyor ama bazı sorunları var". The problems have not been described yet; they are the next task.
+  - Scope chosen by the user: search, Çeviri, licenses and a dark mode switch; no Ottoman scripts dialog; the system Arabic font, nothing installed. Details in techContext.md, "GNOME Shell extension".
+- Open:
+  - The unused `--panel` mode in `my_application.cc`: keep or revert? Asked twice, not answered yet.
+  - Not committed: the `lugat_core` move (app files: `dictionary.dart`, `entry_header.dart`, `main.dart`, `search_screen.dart`, deleted `labels.dart`, one test and three integration tests), `packages/lugat_helper/`, `gnome_extension/`, `tools/build_gnome_ext.py`, `my_application.cc`.
+- The user mentioned an accidental IDE "auto fix" that broke something in Flutter. Analyzer, tests and git were clean on Claude's side. The user said to leave it ("IDE'yi boşver").
 
 ## Çeviri: Arabic and Persian grammar (2026-12-06, steps 1–2 done, step 2 waiting for the phone test)
 - User request: the Çeviri screen must handle Arabic grammar such as `Sahibü'l-Hayrât ve'l-hasenât.`, Ottoman ⇄ Latin. Plan: `/home/batug/.claude/plans/memory-bank-the-translation-m-atomic-kahan-of-808484a5-2be8-4768-9b09-bd66c93d2592.md`. Four steps, one at a time, stopping for the phone test after each:
@@ -194,6 +209,7 @@ Between steps 15 and the next UI step, two data/search changes landed: compound 
 - Data error in the source: the entry `م` has transliteration `lam`, but it should be "mim" (unverified from memory). Put it on the human verification list. Do not fix it from memory.
 
 ## Next steps
+0. GNOME extension: fix the problems the user is about to list, then ask about the `--panel` mode and committing.
 1. Wait for the user's feedback from the phone (Çeviri screen, Ek bekleniyor, Play preparation, splash, license page).
    - Web version on the site: the user's search test at `/app/`, then deploy on "deploy et" (run `tools/build_site_app.py` first if the app or DB changed).
    - Commit the Çeviri color + readings change when the user asks.

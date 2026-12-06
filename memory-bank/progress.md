@@ -544,6 +544,7 @@
 - 2026-12-06, the user committed the Play preparation (`241cdcb`, `91068f5`) and bumped the version to `0.1.1+1` (uncommitted at this update).
 
 - 2026-12-06, Çeviri Arabic article (user): split constructions into words, connecting vowel by harmony; lone `و` = `ve` (user rule). Step 1 confirmed on the phone.
+- 2026-12-06, extensions (user): browser extension only if the app and web support stay untouched and nothing is published; it opens a separate popup window (not the action popup); logo as icon; must work in Zen. GNOME: a real Shell extension (not a desktop app); after trying the Flutter-window approach, a St popup like clipboard-indicator (fixed, not resizable, closes on outside click) with an approximate look; scope search + Çeviri + licenses + dark mode; system Arabic font; display code moved into `lugat_core` rather than copied.
 - 2026-12-06, Çeviri Persian izafet (user): two-way -ı/-i, silent ه unchanged then ۀ, no guessed izafet after a consonant; unwritten izafet on ه/ة only as the last option. Exact hits first in Çeviri ranking (Kitâbî before kitâbı accepted). BOUN test first right: L→O 69.4%, O→L 64.1%.
 
 ## Startup speed: no loading screen (2026-12-06, user request)
@@ -558,3 +559,15 @@
 - Committed by the user as `746e827`. The build is served at `lugathome.pages.dev/app/`. `tools/build_site_app.py` builds with `--base-href=/app/` and copies `lugatapp/build/web` to the gitignored `lugat-site/app/` (no source maps; fails if a file exceeds Cloudflare's 25 MiB limit). Run it before a deploy that should ship app or DB changes.
 - Site: nav link `Web'de kullan` / `Use on the web` (four pages + index), privacy TR/EN "Web sürümü" / "Web version" section, "Bu web sitesi" wording (only `/app/` runs scripts). README: "Web'de kullan" section and a web privacy paragraph.
 - Checked locally: `/app/` and its DB/wasm/CanvasKit files return 200, splash renders; lugat_core analyze clean, 309 tests pass. Not yet: a search in a real browser, deploy.
+
+## Browser extension (2026-12-06, user request)
+- `tools/build_chrome_ext.py` + `chrome_extension/background.js`. Built from its own web build (`--csp`, base `/`) and adapted only in the copy: inline theme script → `theme.js`, no PWA manifest or service worker, MV3 manifest with `'wasm-unsafe-eval'`, icons from the splash logo. Details in techContext.md.
+- First version opened a full tab. The user asked for the logo instead of Flutter's default icon and a small window that leaves the current page open, so the icon now opens a 420×760 popup window and focuses it on later clicks.
+- Firefox/Zen support: `background.scripts` next to `service_worker`, gecko id.
+- Checked: Chromium headless loads it and the app opens (DB loaded, so `sqlite3.wasm` passes the CSP); two clicks give one popup window. Zen via WebDriver BiDi: the window is 420×760 and a `kalem` search shows kalem / قلم. `git diff` on `lugatapp/lib`, `lugatapp/web` and `build_site_app.py` stayed empty. The user loaded it in Zen and was satisfied, then committed it (`5246719`).
+
+## GNOME Shell extension (2026-12-06, user request)
+- Attempt 1 (dropped): the Flutter Linux app with a `--panel` mode (no decorations, 420×720, skip-taskbar hint; argument not passed to Dart) in `my_application.cc`, toggled by a panel button that moved its window under the icon. Linux release build works (51 MB bundle; the DB is copied to `~/.local/share/com.gencoproducts.lugatapp/`). The user confirmed it was frameless and phone-sized but wanted a real popup like clipboard-indicator.
+- Step 1: `lugat_core/lib/dictionary_view.dart` now holds `SqliteDictionary` and its views, `EntryHeaderData`/`EntryLine`, `posLabel`/`missing`. App: `SqliteDictionary.open()` → `openSqliteDictionary()` (`main.dart`, three integration tests); `lib/ui/labels.dart` deleted. lugat_core analyze clean, 309 tests pass; app 116 tests pass; the analyzer shows only the 25 pre-existing `material.dart` deprecation infos; a web build into a scratch folder compiles.
+- Step 2: `packages/lugat_helper` (`HelperProtocol`, `bin/lugat_helper.dart`). 9 tests on `data/build/lugat.db`: kalem/klm/قلم headers, kelam and kilim in the rest, not found, empty, Latin → Ottoman (`kalem ve kâğıt` → قلم و كاغد), Ottoman → Latin, and the compiled executable over stdin (bad JSON, unknown op, non-object request).
+- Step 3: St popup + `tools/build_gnome_ext.py` (zip 12 MiB). `helper.js` tested with `gjs -m`: stale answers dropped, search and translate answered, restart after the helper is killed. That test found parallel stdin writes failing; writes are now queued. The St UI cannot run outside GNOME Shell; the user's first run: works, with problems still to be listed.
