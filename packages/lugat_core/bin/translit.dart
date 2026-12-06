@@ -30,8 +30,14 @@ void main(List<String> args) {
     final text = t.toOttoman ? ottomanDisplay(t.text) : t.text;
     stdout.writeln('$s\n  → $text');
     for (final w in t.tokens.where((w) => w.isWord)) {
-      final options =
-          w.options.map((o) => t.toOttoman ? ottomanDisplay(o) : o).join(' | ');
+      final options = [
+        for (final (i, o) in w.options.indexed)
+          !t.toOttoman
+              ? o
+              : i < w.readings.length && w.readings[i] != null
+                  ? '${ottomanDisplay(o)} (${w.readings[i]})'
+                  : ottomanDisplay(o),
+      ].join(' | ');
       stdout.writeln('    ${w.source}: ${w.found ? options : '(bulunamadı)'}');
     }
   }

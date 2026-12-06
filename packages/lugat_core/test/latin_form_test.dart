@@ -136,4 +136,55 @@ void main() {
       isNull,
     );
   });
+
+  group('latinReading', () {
+    test('the root keeps its source spelling, the suffixes follow as typed',
+        () {
+      expect(latinReading('kitâb', _c('kitap', ['ı'], ['acc'])), 'kitâbı');
+      expect(
+        latinReading('okumak',
+            _c('okumak', ['du', 'm'], ['verb-infinitive', 'past', 'pers1sg'])),
+        'okudum',
+      );
+    });
+
+    test('the root repairs of the stripper are undone', () {
+      expect(
+        latinReading('ağız',
+            _c('agız', ['ı', 'nı'], ['vowel-drop-reinsert', 'poss3sg', 'acc'])),
+        'ağzını',
+      );
+      expect(
+        latinReading('hak', _c('hak', ['ı'], ['geminate-reduction', 'acc'])),
+        'hakkı',
+      );
+      expect(
+        latinReading(
+            'beklemek', _c('beklemek', ['iyor'], ['verb-infinitive', 'prog'])),
+        'bekliyor',
+      );
+    });
+
+    test('a softening the source cannot show is taken from the typed word', () {
+      final gidiyor = _c('gitmek', ['iyor'], ['verb-infinitive', 'prog']);
+      expect(latinReading('gitmek', gidiyor), 'gitiyor');
+      expect(latinReading('gitmek', gidiyor, typed: 'gidiyor'), 'gidiyor');
+      expect(
+        latinReading('ağaç', _c('agac', ['ı'], ['acc']), typed: 'Ağacı'),
+        'ağacı',
+      );
+      expect(
+        latinReading('kitâb', _c('kitap', ['ı'], ['acc']), typed: 'kitapı'),
+        'kitâbı',
+      );
+    });
+
+    test('a restored singular or Arabic-script suffixes have no reading', () {
+      expect(
+        latinReading('kalem', _c('kalem', ['ler'], ['singular-restore'])),
+        isNull,
+      );
+      expect(latinReading('kalem', _c('قلم', ['دن'], ['abl'])), isNull);
+    });
+  });
 }

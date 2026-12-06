@@ -96,6 +96,18 @@ void main() {
       expect(w.options, ['بن', 'بك']);
     });
 
+    test('each Ottoman option has its Latin reading', () {
+      final w = t.transliterate('ben').tokens.single;
+      expect(w.readings, ['ben', 'beñ']);
+      expect(t.transliterate('kitabı').tokens.single.readings.first, 'kitâbı');
+    });
+
+    test('Latin options and passed-through words have no reading', () {
+      expect(t.transliterate('كتابى').tokens.single.readings,
+          everyElement(isNull));
+      expect(t.transliterate('ben قلم').tokens.first.readings, [null]);
+    });
+
     test('an entry with a Turkish meaning comes before one without', () {
       expect(t.transliterate('كتابى').tokens.single.options.first, 'kitâbı');
     });

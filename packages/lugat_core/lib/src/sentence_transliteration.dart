@@ -16,9 +16,13 @@ class TransliteratedToken {
   /// could not be found.
   final List<String> options;
 
+  /// How each of [options] reads in Latin, in the same order; null where
+  /// there is no reading, empty when [options] is.
+  final List<String?> readings;
+
   /// Creates a token.
   const TransliteratedToken(this.source,
-      {required this.isWord, required this.options});
+      {required this.isWord, required this.options, this.readings = const []});
 
   /// Whether the token has a spelling in the target script.
   bool get found => options.isNotEmpty;
@@ -38,8 +42,13 @@ class SpellingOption {
   /// The search result the spelling was built from.
   final SearchResult result;
 
+  /// How an Ottoman spelling reads in Latin, from the root's source
+  /// spelling and the typed suffixes; null for Latin spellings and when it
+  /// cannot be rebuilt.
+  final String? reading;
+
   /// Creates an option.
-  const SpellingOption(this.text, this.result);
+  const SpellingOption(this.text, this.result, {this.reading});
 }
 
 /// A sentence written in the other script, token by token.
@@ -112,8 +121,16 @@ class SentenceTransliterator {
         tokens.add(_separator(sentence.substring(at, m.start), toOttoman));
       }
       final word = m[0]!;
+      final passThrough = containsArabicScript(word) == toOttoman;
+      final options = passThrough
+          ? const <SpellingOption>[]
+          : spell(word, toOttoman: toOttoman);
       tokens.add(TransliteratedToken(word,
-          isWord: true, options: _options(word, toOttoman)));
+          isWord: true,
+          options: passThrough ? [word] : [for (final o in options) o.text],
+          readings: passThrough
+              ? const [null]
+              : [for (final o in options) o.reading]));
       at = m.end;
     }
     if (at < sentence.length) {
@@ -126,11 +143,6 @@ class SentenceTransliterator {
     final map = toOttoman ? _toOttomanPunctuation : _toLatinPunctuation;
     final mapped = text.split('').map((c) => map[c] ?? c).join();
     return TransliteratedToken(text, isWord: false, options: [mapped]);
-  }
-
-  List<String> _options(String word, bool toOttoman) {
-    if (containsArabicScript(word) == toOttoman) return [word];
-    return [for (final o in spell(word, toOttoman: toOttoman)) o.text];
   }
 
   /// Returns the spellings of the single [word] in the target script, best
@@ -152,7 +164,8 @@ class SentenceTransliterator {
       final spelling = toOttoman ? _ottoman(r) : _latin(r);
       if (spelling == null || spelling.trim().isEmpty) continue;
       if (!seen.add(_sameLook(spelling))) continue;
-      options.add(SpellingOption(spelling, r));
+      options.add(SpellingOption(spelling, r,
+          reading: toOttoman ? _reading(r, word) : null));
       if (options.length == maxOptions) break;
     }
     return options;
@@ -163,6 +176,13 @@ class SentenceTransliterator {
     if (arabic == null) return null;
     final c = r.candidate;
     return c == null ? arabic : ottomanInflectedForm(arabic, c);
+  }
+
+  static String? _reading(SearchResult r, String word) {
+    final latin = r.primary.latinDisplay;
+    if (latin == null) return null;
+    final c = r.candidate;
+    return c == null ? latin : latinReading(latin, c, typed: word);
   }
 
   static String? _latin(SearchResult r) {

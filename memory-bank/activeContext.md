@@ -3,6 +3,22 @@
 ## Current focus
 Phase 5: translating the user's HTML design ("Top-Anchored with Recent") into Flutter. The user tests every change on their phone (SM-N950F, Android 9) and asks for changes. Done so far: tokens/theme, search bar, EntryHeader, search rule "written like the query", the step-4 changes (prompt, app bar, debug mode, dark mode, splash, back button, Ottoman scripts dialog with font choice), steps 5–12: the derived Ottoman spelling of an inflected query, shown in the header while the ResultTile keeps the root, and step 13: long press copies the Ottoman spelling with an accent-colored AppToast, and step 14: wide dialog samples shrink instead of wrapping, step 15: the -dık participle is written with د, step 16: a sülüs sample (Lugat Sülüs, patched Layla Thuluth) in the scripts dialog, step 17: tapping an entry in a ResultTile searches its Latin spelling (else Arabic), and step 18 (2026-12-06): the empty-screen prompt rotates through six texts every 5 s, the old one fading out before the next fades in (examples in parentheses on their own line), and the search bar accepts at most 100 characters (waiting for the phone test), and step 19 (2026-12-06): an inflected Ottoman query shows its derived Latin form in `EntryHeader.Latin` (`كتابلرمدن` → `kitâblarımdan`; the root's Latin spelling when a suffix has no Latin form), confirmed working on the phone by the user (2026-12-06). Details are in progress.md.
 
+## Çeviri screen and "Ek bekleniyor" (2026-12-06, waiting for the phone test)
+- User request: a section where a whole sentence is typed in Ottoman or Latin letters and written in the other script. It shows spelling only, never meanings; spelling accuracy comes first. Plan: `/home/batug/.claude/plans/let-s-put-a-translation-prancy-lantern-of-ef8abcac-134e-4698-bbfb-05461aa54f84.md`.
+- User decisions:
+  - The screen opens from an app-bar icon (`Icons.translate`, tooltip `Çeviri`) on the search screen, in the current style.
+  - Ambiguous words show the best spelling, dotted-underlined; a tap lists the others.
+  - Unknown words are kept as typed, in red. Nothing is guessed letter by letter.
+  - No frequency ranking for now (CHURRO made it worse; LATOC and the UD Latin side were declined).
+  - All six UD BOUN suffix-spelling fixes were applied.
+- Later the same day, in the user's words:
+  - "Normal kelime aramada" a query cut off inside a suffix (`yapd`) must not say "bulunamadı". It now shows `yapd-` with the meta `Ek bekleniyor` (wording accepted by the user).
+  - The Çeviri result is drawn in the highlight color. `accent` (#4B3621) is unreadable on the dark background, so `primary` is used; the user agreed to keep `primary`.
+  - Every Ottoman option in the spellings sheet shows its Latin reading.
+- Commits: `3b67766` (Çeviri, suffix fixes, Ek bekleniyor) is on `main`, not pushed. The color and readings change is uncommitted at this update.
+- Phone test: `cd lugatapp && fvm flutter run --release`, then try `Kitabı buraya bırakmıştım.` (→ `کتابی بورایه براقمشدم.`) and the reverse, a tap on an underlined word, and `yapd` in the search screen.
+- Details: progress.md, "Çeviri" sections.
+
 On 2026-12-05/06 the app was prepared for Google Play (name, package id, icons, splash logo, store listing, version on the license page); see "Play preparation" below.
 
 Between steps 15 and the next UI step, two data/search changes landed: compound verbs (`yardım etmek`) are read as noun + auxiliary, and the DB grew from 16,763 to 73,082 entries with public-domain dictionary headwords. Both are described below and in progress.md.
@@ -154,7 +170,12 @@ Between steps 15 and the next UI step, two data/search changes landed: compound 
 - Data error in the source: the entry `م` has transliteration `lam`, but it should be "mim" (unverified from memory). Put it on the human verification list. Do not fix it from memory.
 
 ## Next steps
-1. Wait for the user's feedback from the phone (Play preparation, splash, license page).
+1. Wait for the user's feedback from the phone (Çeviri screen, Ek bekleniyor, Play preparation, splash, license page).
+   - Commit the Çeviri color + readings change when the user asks.
+   - Remaining transliteration errors on UD BOUN, offered to the user as a later round:
+     - root spelling ranked second (`doğru` → `طوغری`);
+     - the accusative after a vowel loses a `ی` (`manzarayı` → `منظرهی`);
+     - the `etmek` stem `ایت` before a vowel (treebank: `اید`).
    - Play still needs: 1024×500 feature graphic, screenshots, privacy policy URL, Data safety form, release signing key, AAB, and the Debug mode switch hidden or removed.
 2. Decide whether meaning-less index headwords should outrank entries with Turkish senses (`hak` now returns Hâk/hak before hakk).
 3. Review `data/staging/corpus_candidates.jsonl` (144 CHURRO headwords) before any of them enter the DB.

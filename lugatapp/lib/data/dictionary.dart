@@ -137,8 +137,20 @@ class WordView {
   /// word that was not found.
   final List<String> options;
 
+  /// How each of [options] reads in Latin, in the same order; null where
+  /// there is none. Only Ottoman options have readings.
+  final List<String?> readings;
+
   /// Creates a word view.
-  const WordView(this.source, {required this.isWord, required this.options});
+  const WordView(
+    this.source, {
+    required this.isWord,
+    required this.options,
+    this.readings = const [],
+  });
+
+  /// The Latin reading of option [i], or null.
+  String? readingOf(int i) => i < readings.length ? readings[i] : null;
 
   /// Whether the word has a spelling in the target script.
   bool get found => options.isNotEmpty;
@@ -255,6 +267,7 @@ class SqliteDictionary implements Dictionary, SentenceTranslator {
           ottomanDisplay(w.source),
           isWord: w.isWord,
           options: [for (final o in w.options) ottomanDisplay(o)],
+          readings: w.readings,
         ),
     ]);
   }

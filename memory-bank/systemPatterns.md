@@ -10,6 +10,8 @@
   - `export_keys.dart`: `merged.jsonl` → `data/staging/keys/*.txt` root sets
   - `strip.dart`: stripper CLI over those sets
   - `search.dart`: ranked results from the DB, with `→ derived Ottoman form`
+  - `translit.dart`: a sentence written in the other script, with each word's options and readings
+- `packages/lugat_core/tool/translit_eval.dart`: word transliteration accuracy on UD BOUN, both directions (test/reference use only)
 
 ## Key rule: one implementation of keys
 DB keys and query keys must both come from `lugat_core`. The Python pipeline must call Dart via `fvm dart run`. Never reimplement normalization in Python.
@@ -56,6 +58,23 @@ DB keys and query keys must both come from `lugat_core`. The Python pipeline mus
 - A word-final `gen`/`poss2sg`/`pers2sg` n is kaf-ı nuni ڭ, without dots.
 - `-yor` öncesi neg is `می`; `-(y)A` is `یه` with the buffer y, otherwise `ا`/`ه`; a letter shared at the join is dropped.
 - The Latin→Arabic consonant map used only for variant scoring carries a `needs human verification` flag.
+- Generation conventions measured on UD BOUN (2026-12-06):
+  - `_dRules` are always written with د.
+  - Past before a short personal ending uses `د` (needsOuter); personal endings after past/cond are the short set.
+  - `ویور` after u/ü.
+  - k/ğ by harmony (ق/غ back, ک front; ğ≈k in scoring).
+  - `-(y)An` is `ان`/`ن` by harmony.
+  - Pronominal-n cases after poss3: poss3sg unwritten (or `س`), the case's `-n` variant.
+  - A noun's softened ق before a vowel is written غ.
+  - Check any change with `tool/translit_eval.dart`.
+
+## Sentence transliteration (`lib/src/sentence_transliteration.dart`)
+- `SentenceTransliterator` tokenizes, then spells each word alone through `DictionarySearch` (exact and stripped groups only), with `ottomanInflectedForm` / `latinInflectedForm`. Unknown words keep their text. Senses-first re-rank, sentences only.
+- Each Ottoman option carries a Latin reading from `latinReading` (`latin_form.dart`): the root's source spelling plus the typed suffixes. Root repairs are undone; softening is taken from the typed word.
+
+## Unfinished suffixes (`completion` in both strippers)
+- `completion(word)` completes the last 1–5 letters with every suffix surface that starts with them, and accepts when `analyze` strips the completed word with its outermost suffix covering the added letters.
+- `QueryPlanner.completion` → `DictionarySearch.awaitsSuffix` → the app's `Ek bekleniyor` header.
 
 ## Skeleton stripping (`lib/src/skeleton_strip.dart`)
 - `stripSkeleton(querySkeleton, exists:)` strips suffix skeletons with the same slot rules, so a consonant-only query (`ktbmdn`) reaches `ktb` and spells `کتابمدن`. `QueryPlanner` runs it only for consonant-only queries (no vowel, no space): on a query with vowels it ignored them (`manyak` → Ümniye + `-k`).

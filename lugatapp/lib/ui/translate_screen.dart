@@ -15,8 +15,10 @@ import 'theme/tokens.dart';
 /// The "Çeviri" screen: a sentence typed in Ottoman or Latin letters is
 /// written in the other script. It shows spelling only, never meanings.
 ///
-/// Words with several spellings are underlined; tapping one lists the
-/// others to choose from. Words that were not found keep their source text
+/// The result is drawn in the highlight color of the Ottoman headword
+/// (`primary`; the same as `accent` in light mode, readable in dark mode). Words with several spellings
+/// are underlined; tapping one lists the others to choose from, each
+/// Ottoman spelling with its Latin reading. Words that were not found keep their source text
 /// in the error color. Long-pressing the result copies it.
 class TranslateScreen extends StatefulWidget {
   /// The transliterator, or a future of it. The screen shows at once; a
@@ -196,8 +198,19 @@ class _TranslateScreenState extends State<TranslateScreen> {
                     textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
                     style: style,
                   ),
+                  subtitle: switch (w.readingOf(j)) {
+                    final reading? => DebugTag(
+                      name: 'TranslateOptions.reading',
+                      child: Text(
+                        reading,
+                        textDirection: TextDirection.ltr,
+                        style: LugatType.bodyMd.copyWith(color: c.explanation),
+                      ),
+                    ),
+                    null => null,
+                  },
                   trailing: j == (_chosen[i] ?? 0)
-                      ? Icon(Icons.check, color: c.accent)
+                      ? Icon(Icons.check, color: c.primary)
                       : null,
                   onTap: () => Navigator.of(context).pop(j),
                 ),
@@ -225,10 +238,10 @@ class _TranslateScreenState extends State<TranslateScreen> {
             LugatType.ottomanWord.copyWith(
               fontSize: 28,
               fontWeight: FontWeight.w400,
-              color: c.onSurface,
+              color: c.primary,
             ),
           ).copyWith(height: 1.8)
-        : LugatType.headlineLgMobile.copyWith(color: c.onSurface);
+        : LugatType.headlineLgMobile.copyWith(color: c.primary);
     final sourceStyle = rtl
         ? LugatType.headlineLgMobile
         : ottomanTextStyle(
@@ -263,7 +276,7 @@ class _TranslateScreenState extends State<TranslateScreen> {
             style: TextStyle(
               decoration: TextDecoration.underline,
               decorationStyle: TextDecorationStyle.dotted,
-              decorationColor: c.accent,
+              decorationColor: c.primary,
               decorationThickness: 2,
             ),
           ),

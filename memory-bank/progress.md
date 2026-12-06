@@ -333,6 +333,93 @@
 - Known limit: harmony exceptions (`saat`, `hâl`) get back-vowel suffixes.
 - Tests: lugat_core 245 pass (new `latin_form_test.dart`, 3 real-DB tests in `ranking_test.dart`); app 71 pass. The user confirmed on the phone that it works (2026-12-06).
 
+## Çeviri: sentence transliteration (2026-12-06, user request)
+- What it does:
+  - A sentence with Arabic-script letters is written in Latin, any other in Ottoman. Spelling only, never meanings.
+  - Words are runs of letters and marks, with inner `'`, `-` and ZWNJ. Separators are kept; `, ; ?` ⇄ `، ؛ ؟`.
+- Core: `lugat_core` `lib/src/sentence_transliteration.dart`.
+  - `SentenceTransliterator(DictionarySearch).transliterate(sentence)` gives `SentenceTransliteration(toOttoman, tokens)`.
+  - Each `TransliteratedToken` has `source`, `isWord`, `options` (best first) and `readings`.
+  - `spell(word, toOttoman:)` gives `SpellingOption(text, result, reading)`.
+- How a word is spelled:
+  - Each word is searched alone (no compound path). Only `exactSpelling`, `exactNormalized`, `stripped` and `strippedWeak` hits are used; skeleton hits are never used because they guess vowels.
+  - To Ottoman: `primary.arabic`, or `ottomanInflectedForm` for a stripped hit.
+  - To Latin: `primary.latinDisplay`, or `latinInflectedForm`. The `derivedLatin` fallback to the bare root is NOT used, because it loses suffixes.
+  - A hit that cannot be spelled is dropped. A word without spellings keeps its source text (`found` false).
+  - A Latin word with an izafet hyphen (`edebiyat-ı`) is not spelled yet and is marked unknown.
+  - Ranking re-rank, sentences only: hits with Turkish senses come first (`كتابى` → `kitâbı` before `Kitâbî`).
+  - Options are deduplicated with ک/ك and ى/ی folded; at most 6 per word.
+- CLI: `fvm dart run bin/translit.dart "<sentence>"` prints the result and each word's options with readings.
+- Eval: `fvm dart run tool/translit_eval.dart [--churro] ../../data/raw/ud_ota_boun/*.conllu`.
+  - It uses BOUN only, because DUDU has no Arabic. It strips the stray `TokenRange=` prefix from the Arabic column, and izafet words are skipped in the Ottoman → Latin direction.
+  - It reports found / first right / right among options, and mismatches grouped by rules.
+- App:
+  - `lib/ui/translate_screen.dart` (`TranslateScreen`), opened from `SearchScreen(translator:)`; `main.dart` passes the dictionary.
+  - `SentenceTranslator` interface with `SentenceView` and `WordView` (`readings`, `readingOf`), implemented by `SqliteDictionary`; display strings go through `ottomanDisplay`.
+  - `LugatSearchBar` gained `inputLimit`, `maxLines`, `hintText` and `buttonSemantics`. The Çeviri bar takes 500 characters and 4 lines.
+  - Live updates use a 300 ms debounce.
+  - Notes under the result explain the underline and the red words.
+  - Long press copies the result and shows a toast (`Çeviri kopyalandı`).
+  - DebugTags: `AppBar.translate`, `TranslatePrompt`, `TranslateOutput`, `TranslateNotes`, `TranslateOptions`, `TranslateOptions.reading`.
+- Color (user, 2026-12-06): the result is in `primary`, the same as `accent` in light mode. `accent` #4B3621 is unreadable on dark #2B2C2E (about 1.4:1). The underline and the sheet's check mark are `primary` too. Unknown words are `error`.
+- Readings (user, 2026-12-06):
+  - Every Ottoman option in the sheet shows its Latin reading; Latin options have none.
+  - `latinReading(rootLatin, candidate, {typed})` in `latin_form.dart`: the root's source spelling, then the suffixes as typed.
+  - The stripper's root repairs are undone: verb stem, `vowel-drop-reinsert` (ağzı), `geminate-reduction` (hakkı), `softening-reversal`, `buffer-y-root`, apostrophe. The progressive narrows a final vowel (bekliyor).
+  - The voicing key hides softening (git/gid, ağaç/ağac), so a softened final consonant is taken from the typed word (`gidiyor`, `ağacı`). Hardening is never taken: `kitapı` still reads `kitâbı`.
+  - `singular-restore` gives no reading.
+- Performance: transliteration runs on the UI thread; fast on desktop. If a long sentence stutters on the phone, move it to a background worker.
+- Tests: `sentence_transliteration_test.dart`; `translate_screen_test.dart`; `integration_test/translate_test.dart` (Linux desktop, bundled DB) passes. The project notes say no phone runs and no PNG screenshots, so the screen was checked by the integration test.
+
+## Ottoman suffix spellings measured on UD BOUN (2026-12-06, user approved all six)
+- Evidence: counts from BOUN train + test (`/tmp/.../evidence.py`, not kept). The tables were built for stripping, not generating, so ties used to pick the first listed variant.
+- Fixes in `ottoman_form.dart`:
+  1. `_dRules` (loc, abl, past, cop-past, cop3, part-dik) take د also after a voiceless consonant (about 160 to 3; `-DIr` 26 to 0): `باشده`, `طوپراقدن`, `طوتدی`.
+  2. Past/cop-past before a short personal ending uses the `needsOuter` variant `د` (35 to 1): `اوقودم`, `براقمشدم`. Personal endings after past/cop-past/cond use only the short set (`okudun` → `اوقودڭ`, was `اوقودیسینڭ`).
+  3. Progressive: `ویور` after u/ü, `یور` otherwise.
+  4. k/ğ by vowel harmony. ğ and غ count as k in consonant scoring; a harmony point picks ق (back k), غ (back ğ), or ک (front).
+     - `-DIk` before a suffix is `دیغ`/`دیک` (44 to 0).
+     - The gerund is `هرق`/`هرک`.
+     - A noun root whose k softens before a vowel is written with غ (`یازمغه`).
+     - The infinitive before a vowel is `مغ` after a back vowel.
+  5. `-(y)An`: back `ان`/`یان`, front `ن`/`ین` (292 to 5).
+  6. Pronominal n after the 3rd-person possessive (`buffer-n`):
+     - The case becomes its `-n` variant.
+     - poss3sg is unwritten after a consonant (about 280 to 36), or `س` after a vowel (about 104 to 4).
+     - poss3pl stays `لری` before acc/dat and becomes `لر` before loc/abl.
+     - Examples: `طرفنده`, `لقمهسنی`, `شعرلرینی`, `یاناقلرنده`.
+- `ottomanSuffix` gained `outer`, `shortPerson` and `back`. `_finalNunSuffix` became `_finalNun(written, preceding)`.
+- Three old tests encoded conventions the corpus contradicts, and were changed: `ten` → `دن` (was `تن`), `te` → `ده` (was `ته`), `tık` → `دق` (was `دک`).
+- Eval, BOUN test split, Latin → Ottoman: first right 57.0% → 63.9%, right among options 67.6% → 76.5% (train split 56.8% → 63.4%). Ottoman → Latin is unchanged (58.1% first / 78.8% any), as expected.
+- Frequency (user decision): none. CHURRO `corpus_forms` re-rank made Ottoman → Latin worse (55.0% → 54.3% right first), because its counts are copied to every homograph (بورا = bura = bora).
+- Remaining top errors:
+  - root spelling ranked second (about 240);
+  - the accusative after a vowel loses a `ی` (`منظرهی`);
+  - the `etmek` stem `ایت` before a vowel (treebank `اید`);
+  - the Ottoman → Latin root ranking (`اول` → ol before evvel, `ايله` → eyle before ile).
+
+## Search: a word cut off inside a suffix waits (2026-12-06, user request)
+- User: while a suffix is being typed (`yapd`), do not say `bulunamadı`; show `yapd-`. Say `bulunamadı` only when no suffix can finish the word, or for nonsense.
+- `LatinSuffixStripper.completion(word)` and `ArabicSuffixStripper.completion(word)` work the same way:
+  - Every tail of 1–5 letters is completed with every suffix surface that starts with it.
+  - The completed word must strip with `analyze` (same slot order and harmony), and its outermost suffix must hold every added letter and at least one typed letter.
+  - Completed words are deduplicated. The check that the surface itself is the last suffix was dropped, because `gidiyor` strips `iyor`, not `yor`.
+- `QueryPlanner.completion(query)` handles one word only; `DictionarySearch.awaitsSuffix(query)` wraps it.
+- App:
+  - `Dictionary.awaitsSuffix`, implemented by `SqliteDictionary`. The test fakes return false.
+  - `SearchScreen` sets `_awaitingSuffix` only when results are empty.
+  - `EntryHeaderData.awaitingSuffix(query)` shows the query + `-` (an RLM after it for Arabic, so the hyphen sits at the left) and the meta `Ek bekleniyor` (`awaitingSuffixMeta`, wording accepted by the user), with no message. DebugTag `EntryHeader · awaitingSuffix`.
+- Real DB:
+
+  | Result | Queries |
+  |---|---|
+  | waits | yapd, yapdıkl, kitapl, kitaplarımd, bırakmışt, gidiyo, kalemlerimizdenmi, یاپد, یاپیو, كتابلرمد |
+  | not found | yapdx, kalemx, kitapx, yapdddd, qwerty, asdfgh |
+
+  The check takes 1–40 ms.
+- Known effect: a 2-letter root makes more strings wait (`abc` waits because of `âb` + `-cı`); it is a real possibility under the rules.
+- Tests: `suffix_completion_test.dart`, `dictionary_test.dart` (real DB), `search_screen_test.dart`, `entry_header_test.dart`.
+
 ## Play preparation: name, package id, icons, store listing (2026-12-05)
 - Display name `Lügât`: Android `android:label`, `MaterialApp.title` (recents), iOS `CFBundleDisplayName`/`CFBundleName`, Linux window titles. pubspec `name: lugatapp` stays (a Dart package name cannot contain ü/â and renaming breaks `package:lugatapp/` imports); pubspec `description` is `Lügât: çevrimdışı Osmanlı Türkçesi sözlüğü.` App bar stays `LÜGÂT`; the license page shows `LÜGÂT` too (2026-12-06, below); the splash shows the logo above `LÜGÂT`.
 - Package id `com.example.lugatapp` → `com.gencoproducts.lugatapp` (user choice; Play rejects `com.example`, and the id is final after the first upload): Android `namespace`/`applicationId`, `MainActivity.kt` moved to `kotlin/com/gencoproducts/lugatapp/`, iOS `PRODUCT_BUNDLE_IDENTIFIER` (Runner, RunnerTests), Linux `APPLICATION_ID`. On the phone it installs as a new app: the old one must be uninstalled; settings reset.
@@ -372,6 +459,9 @@
 
 ## Decision log
 - Code language English, UI Turkish; sqlite3 without drift; both skeleton variants stored.
+- 2026-12-06, Çeviri (user): spelling only; app-bar entry point; best spelling + tap for others; unknown words kept and marked, never guessed; current style; no frequency signal; six UD BOUN suffix fixes approved; result in `primary` (not `accent`, unreadable in dark mode); Ottoman options show Latin readings.
+- 2026-12-06, search (user): a query cut off inside a suffix shows `<query>-` / `Ek bekleniyor` instead of `Kayıt bulunamadı`.
+- 2026-12-06, commit `3b67766` was made on a branch and fast-forwarded to `main` at the user's request (not pushed).
 - p/b, t/d were originally not merged. Revised 2026-12-05:
   - merged at syllable ends in `latinVoicingKey`
   - merged everywhere in the Latin lean skeleton (b/p, d/t, g/k)

@@ -126,6 +126,17 @@ void main() {
       );
     });
 
+    test('each Ottoman option carries its Latin reading', () {
+      final ben = dictionary.transliterate('Ben').words.single;
+      expect(ben.readings, hasLength(ben.options.length));
+      expect(ben.readingOf(0), 'ben');
+      expect(ben.readings, contains('beñ'));
+      final gidiyor = dictionary.transliterate('gidiyor').words.single;
+      expect(gidiyor.readingOf(0), 'gidiyor');
+      final latin = dictionary.transliterate('كتابى').words.single;
+      expect(latin.readings, everyElement(isNull));
+    });
+
     test('a transliterated word-final kef is shown as the Arabic kaf', () {
       final pek = dictionary.transliterate('pek').words.single;
       expect(pek.options.first, endsWith('ك'));

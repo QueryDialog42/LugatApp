@@ -29,7 +29,12 @@ class _FakeTranslator implements SentenceTranslator {
       ]);
     }
     return const SentenceView(true, [
-      WordView('Ben', isWord: true, options: ['بن', 'بك']),
+      WordView(
+        'Ben',
+        isWord: true,
+        options: ['بن', 'بك'],
+        readings: ['ben', 'beñ'],
+      ),
       WordView(' ', isWord: false, options: [' ']),
       WordView('Zeynep', isWord: true, options: []),
       WordView(' ', isWord: false, options: [' ']),
@@ -48,6 +53,11 @@ Finder get _output => find.descendant(
   ),
   matching: find.byType(RichText),
 );
+
+TextStyle _sentenceStyle(WidgetTester t) {
+  final root = t.widget<RichText>(_output).text as TextSpan;
+  return (root.children!.single as TextSpan).style!;
+}
 
 TextSpan _span(WidgetTester t, String text) {
   final rich = t.widget<RichText>(
@@ -122,6 +132,8 @@ void main() {
 
     expect(_span(t, 'بن').recognizer, isNotNull);
     expect(_span(t, 'بن').style!.decoration, TextDecoration.underline);
+    expect(_sentenceStyle(t).color, LugatColors.dark.primary);
+    expect(_span(t, 'بن').style?.color, isNull);
     expect(_span(t, 'Zeynep').style!.color, LugatColors.dark.error);
     expect(_span(t, 'Zeynep').recognizer, isNull);
     expect(find.text(TranslateScreen.ambiguousNote), findsOneWidget);
@@ -142,6 +154,7 @@ void main() {
     final text = t.widget<RichText>(_output);
     expect(text.text.toPlainText(), 'kitâbı');
     expect(text.textDirection, TextDirection.ltr);
+    expect(_sentenceStyle(t).color, LugatColors.dark.primary);
     expect(find.text(TranslateScreen.notFoundNote), findsNothing);
   });
 
@@ -160,6 +173,8 @@ void main() {
     (_span(t, 'بن').recognizer! as dynamic).onTap();
     await t.pumpAndSettle();
     expect(find.text(TranslateScreen.optionsTitle), findsOneWidget);
+    expect(find.text('ben'), findsOneWidget);
+    expect(find.text('beñ'), findsOneWidget);
     await t.tap(find.text('بك'));
     await t.pumpAndSettle();
 

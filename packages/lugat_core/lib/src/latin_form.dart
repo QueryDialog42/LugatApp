@@ -133,6 +133,80 @@ String? latinInflectedForm(String rootLatin, StripCandidate candidate) {
   return text;
 }
 
+/// Returns how the Latin word analysed as [candidate] reads with the root
+/// spelled [rootLatin] as the source writes it, or null when it cannot be
+/// rebuilt.
+///
+/// The suffixes are appended as typed, after the stripper's root repairs are
+/// undone: a verb is read from its stem, a reinserted vowel is dropped again
+/// (`ağız` + `ı` gives `ağzı`), a reduced double consonant is doubled
+/// (`hak` + `ı` gives `hakkı`), a softened final consonant is softened (`git`
+/// + `iyor` gives `gidiyor`), and the progressive narrows a final vowel
+/// (`bekle` + `iyor` gives `bekliyor`). So `kitabı` read with the root
+/// `kitâb` gives `kitâbı`. When [typed], the word as written, softens the
+/// root's final consonant where the source spelling cannot show it, the
+/// typed letter is kept: `gidiyor` read with `gitmek` gives `gidiyor`,
+/// `ağacı` with `ağaç` gives `ağacı`. Only softening is taken from [typed],
+/// never hardening. A candidate with Arabic-script suffixes or a restored
+/// singular yields null.
+String? latinReading(String rootLatin, StripCandidate candidate,
+    {String? typed}) {
+  var text = rootLatin.trim();
+  if (text.isEmpty) return null;
+  final rules = candidate.rules;
+  if (rules.contains('singular-restore')) return null;
+  if (candidate.suffixes.any(containsArabicScript)) return null;
+  if (rules.contains('verb-infinitive')) {
+    final stem = _verbStem(text);
+    if (stem == null) return null;
+    text = stem;
+  }
+  if (rules.contains('vowel-drop-reinsert')) {
+    final dropped = _dropLastVowel(text);
+    if (dropped == null) return null;
+    text = dropped;
+  }
+  if (rules.contains('geminate-reduction')) text += text[text.length - 1];
+  if (rules.contains('softening-reversal')) text = _soften(text);
+  if (typed != null) text = _typedSoftening(text, typed, candidate.suffixes);
+  if (rules.contains('buffer-y-root')) text += 'y';
+  if (candidate.apostrophe) text += "'";
+  for (final surface in candidate.suffixes) {
+    if (_progressive.hasMatch(surface)) text = _dropFinalVowel(text);
+    text += surface;
+  }
+  return text;
+}
+
+final RegExp _progressive = RegExp('^[ıiuü]?yor');
+
+/// [text] with its final consonant softened when [typed] softens it before
+/// [suffixes].
+String _typedSoftening(String text, String typed, List<String> suffixes) {
+  final key = latinAccentKey(typed);
+  final tail = suffixes.join();
+  if (text.isEmpty || !key.endsWith(tail) || key.length == tail.length) {
+    return text;
+  }
+  final typedLast = key[key.length - tail.length - 1];
+  final last = text[text.length - 1];
+  return _softened[last] == typedLast
+      ? '${text.substring(0, text.length - 1)}$typedLast'
+      : text;
+}
+
+/// [text] without its last vowel, or null when it has none.
+String? _dropLastVowel(String text) {
+  final runes = text.runes.toList();
+  for (var i = runes.length - 1; i >= 0; i--) {
+    final key = latinAccentKey(String.fromCharCode(runes[i]));
+    if (key.isNotEmpty && _latinVowels.contains(key)) {
+      return String.fromCharCodes([...runes.take(i), ...runes.skip(i + 1)]);
+    }
+  }
+  return null;
+}
+
 final Set<String> _arabicRuleIds = {for (final s in arabicSuffixes) s.rule};
 
 bool _isSuffixRule(String rule) => _arabicRuleIds.contains(rule);
