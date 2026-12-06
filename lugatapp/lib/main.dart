@@ -6,6 +6,7 @@ import 'data/settings.dart';
 import 'data/update_check.dart';
 import 'splash.dart';
 import 'ui/debug_mode.dart';
+import 'ui/lazy_fonts.dart';
 import 'ui/search_screen.dart';
 import 'ui/theme/app_theme.dart';
 import 'ui/settings_scope.dart';
@@ -14,8 +15,15 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final dictionary = openSqliteDictionary()..ignore();
   dictionary.whenComplete(hideSplash).ignore();
-  runApp(LugatApp(settings: await AppSettings.load(), dictionary: dictionary));
+  final settings = await AppSettings.load();
+  LazyFonts.ensure(settings.ottomanFont).ignore();
+  runApp(LugatApp(settings: settings, dictionary: dictionary));
 }
+
+/// How long typing must pause before a live search runs on the web, where
+/// search runs in dart2js over the wasm SQLite build; native platforms
+/// search on every change.
+const Duration webLiveSearchDelay = Duration(milliseconds: 120);
 
 /// The app root: shows the search screen at once while the dictionary
 /// opens.
@@ -68,6 +76,7 @@ class _LugatAppState extends State<LugatApp> {
       home: SearchScreen(
         dictionary: _dictionary,
         translator: _dictionary,
+        liveSearchDelay: kIsWeb ? webLiveSearchDelay : Duration.zero,
         checkForUpdate:
             !kIsWeb && defaultTargetPlatform == TargetPlatform.android
             ? UpdateCheck.isUpdateAvailable

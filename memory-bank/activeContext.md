@@ -5,6 +5,24 @@ Phase 5: translating the user's HTML design ("Top-Anchored with Recent") into Fl
 
 Latest work (2026-12-06, late evening): security audit of the `material_ui` migration (Secure), Flutter pinned to 3.50.2 in the three `.fvmrc` files, `third_party_notices.txt` regenerated, and the site deployed (`5d847bd2`), all uncommitted; see "Browser and GNOME Shell extensions". Before that: a browser extension and a GNOME Shell extension; see the next section. Before that the Çeviri screen learned Arabic/Persian grammar (terkîbler); see "Çeviri: Arabic and Persian grammar".
 
+## Optimization pass (2026-12-07, applied, uncommitted)
+- User request: an optimization audit for phone, web and the extensions, written to `OPTIMIZATIONS.md` (repo root), then "apply all". Decisions: keep `en_index` in the bundled DB; remove the unused `--panel` runner mode (done).
+- Applied:
+  - `CachedDictionarySearch` (LRU 1024) for Çeviri only: a live re-run went 18.9 → 1.5 ms (AOT, desktop).
+  - The web/extension DB ships as `lugat.db.gz`. `db_open_web.dart` inflates it with `DecompressionStream`, falls back to the plain asset in debug, and loads it in parallel with `sqlite3.wasm`.
+  - `tools/build_common.py` prunes `*.map`/`*.symbols` and the unused skwasm/wimp files (guarded by `_flutter.buildConfig`).
+  - The 4 scripts-dialog fonts load on demand (`LazyFonts`).
+  - A web-only 120 ms live-search debounce.
+  - Spawn backoff in the GNOME `helper.js`.
+  - `EntryView` display getters shared by the app and `lugat_helper`.
+  - `tools/build_release_apk.py` (ARM only, 62.9 → 43.8 MiB).
+  - `05_bundle_db.py --slim` (opt-in; keeps `en_index`).
+- Checks: lugat_core 312, app 119, helper 9 pass; analyze clean everywhere.
+- Site rebuilt with `build_site_app.py` (49 files, 31.5 MiB, DB as `lugat.db.gz`) and deployed by Claude on 2026-12-07 (`6cf34efb`). A local search on `/app/` was checked first; the live site was not checked from Claude's shell.
+- Not done yet:
+  - the phone test (scripts dialog fonts, Çeviri typing)
+  - the Roboto fallback font the web engine requests (the user must add it, Apache-2.0, under `lugatapp/web/assets/fonts/fallback/roboto/v32/`)
+
 ## Browser and GNOME Shell extensions (2026-12-06)
 - User question: can the project also be a Linux/GNOME or Chrome extension? The user meant a GNOME Shell extension, not a desktop app. Chrome only on two conditions: no harm to the app or the web support, and no test release.
 - Browser extension: done and committed by the user (`5246719` "browser extension support added"). The user tested it in Zen and was happy with it. It is the web build in a separate phone-sized popup window, with the Lügât logo as icon. Details in techContext.md, "Browser extension".
@@ -23,7 +41,7 @@ Latest work (2026-12-06, late evening): security audit of the `material_ui` migr
   - Flutter pinned (user request, 2026-12-06, uncommitted): the `.fvmrc` of `lugatapp`, `packages/lugat_core` and `packages/lugat_helper` now say `3.50.2` instead of `stable`. Details in techContext.md. Afterwards lugat_core analyze was clean with 309 tests passing, and the app analyze was clean with 116 tests passing.
   - `third_party_notices.txt` regenerated (user request, 2026-12-06, uncommitted; deployed in `5d847bd2`): a release APK was built on 3.50.2 (`fvm flutter build apk --release`, 3 GB cap), then `tools/build_site_assets.py` was run. Added: `material_ui`, `cupertino_ui`, `intl`, `vector_math`. `flutter_localizations` falls under the Flutter SDK license. Only the notices file changed; fonts and logos are byte-identical. `REQUIRED_PACKAGES` in the script now includes `material_ui`, so NOTICES from a build before the migration are rejected as stale.
 - Open:
-  - The unused `--panel` mode in `my_application.cc` (committed in `5587f6b`): keep or revert? Asked twice, not answered yet.
+  - The unused `--panel` mode in `my_application.cc`: removed on the user's request (2026-12-07, uncommitted); the runner is byte-identical to its state before `5587f6b`, and `fvm flutter build linux --release` succeeds.
   - Not committed: the `material_ui` migration (25 files, `pubspec.yaml`, `pubspec.lock`). Commit only when the user asks. The 4 GNOME fixes and the first auto-fix revert were committed in `2df549d`.
 
 ## Çeviri: Arabic and Persian grammar (2026-12-06, steps 1–2 done, step 2 waiting for the phone test)
@@ -105,7 +123,7 @@ Between steps 15 and the next UI step, two data/search changes landed: compound 
 - Hosting: Cloudflare Pages project `lugathome` (`https://lugathome.pages.dev`), direct upload, not connected to git. A commit or push does not update the site.
 - Deploy command, run from the repo root: `wrangler pages deploy lugat-site --project-name lugathome --branch main --commit-dirty=true` (`--branch main` is production). Wrangler is installed and logged in on this machine.
 - When the user says "deploy et", Claude runs the deploy itself. Do not deploy without that instruction. If the app version or the bundled packages changed, run `tools/build_site_assets.py` first (after a fresh release APK build). If the app code or DB changed, run `tools/build_site_app.py` first.
-- Deploys by Claude: 2026-12-06 `59587952` (old Turkish file names), then `6816235d` (English file names + `_redirects`), then `2477ec42` (imlâ kılavuzu lead), then `5d847bd2` (2026-12-06: new `third_party_notices.txt` and `/app/` rebuilt with `tools/build_site_app.py` after the `material_ui` migration; wrangler: 5 new files, 79 already uploaded).
+- Deploys by Claude: 2026-12-06 `59587952` (old Turkish file names), then `6816235d` (English file names + `_redirects`), then `2477ec42` (imlâ kılavuzu lead), then `5d847bd2` (2026-12-06: new `third_party_notices.txt` and `/app/` rebuilt with `tools/build_site_app.py` after the `material_ui` migration; wrangler: 5 new files, 79 already uploaded), then `6cf34efb` (2026-12-07: optimization pass; `/app/` with the gzip DB and pruned files; wrangler: 3 new files, 69 already uploaded).
 - curl from Claude's shell to pages.dev gets "connection reset", so the live site cannot be checked from here.
 
 ## Sülüs font for the scripts dialog (2026-12-05, step 16, done)
@@ -215,7 +233,7 @@ Between steps 15 and the next UI step, two data/search changes landed: compound 
 - Data error in the source: the entry `م` has transliteration `lam`, but it should be "mim" (unverified from memory). Put it on the human verification list. Do not fix it from memory.
 
 ## Next steps
-0. GNOME extension: done, confirmed by the user and committed (`2df549d`). Still open: the `--panel` mode question. The `material_ui` migration is uncommitted (analyze clean, 116 tests pass).
+0. GNOME extension: done, confirmed by the user and committed (`2df549d`). The `--panel` mode was removed (2026-12-07, uncommitted). The `material_ui` migration is uncommitted (analyze clean, 116 tests pass).
 1. Wait for the user's feedback from the phone (Çeviri screen, Ek bekleniyor, Play preparation, splash, license page).
    - Web version on the site: deployed (`5d847bd2`); waiting for the user's check of a search at `/app/` and of the new notices.
    - Commit when the user asks: the `material_ui` migration, the three `.fvmrc` pins, `lugatapp/.vscode/settings.json`, `tools/build_site_assets.py`, `lugat-site/licenses/third_party_notices.txt` and the memory bank.

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../debug_mode.dart';
+import '../lazy_fonts.dart';
 import '../settings_scope.dart';
 import '../theme/tokens.dart';
 
@@ -28,11 +29,16 @@ class ScriptSample {
 }
 
 /// Shows [text] in [OttomanScriptsDialog].
-Future<void> showOttomanScriptsDialog(BuildContext context, String text) =>
-    showDialog<void>(
-      context: context,
-      builder: (_) => OttomanScriptsDialog(text: text),
-    );
+///
+/// The sample fonts start loading as the dialog opens; each sample is drawn
+/// in [LugatFonts.ottoman] until its font arrives.
+Future<void> showOttomanScriptsDialog(BuildContext context, String text) {
+  LazyFonts.ensureAll().ignore();
+  return showDialog<void>(
+    context: context,
+    builder: (_) => OttomanScriptsDialog(text: text),
+  );
+}
 
 /// An Ottoman spelling shown large in every [samples] font except the one
 /// the entry header uses.

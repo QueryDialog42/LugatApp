@@ -102,24 +102,17 @@ class HelperProtocol {
         ],
       };
 
-  static Map<String, Object?> _entry(EntryView e) {
-    final etymology = e.etymology.isEmpty ? missing : e.etymology.join(', ');
-    return {
-      'id': e.id,
-      'arabic': e.arabic ?? missing,
-      'vocalized': e.arabicVocalized,
-      'latin': e.latin ?? '$missing (${EntryHeaderData.notTransliterated})',
-      'meta': '$etymology • ${posLabel(e.pos)}',
-      'senses': [
-        for (final (i, s) in e.senses.indexed) '${i + 1}. ${s.text}',
-      ],
-      'pivotNote': e.senses.any((s) => s.isPivotMeaning)
-          ? EntryHeaderData.pivotNote
-          : null,
-      'sources': [for (final s in e.sources) '${s.source} · ${s.license}'],
-      'term': e.latin ?? e.arabic,
-    };
-  }
+  static Map<String, Object?> _entry(EntryView e) => {
+        'id': e.id,
+        'arabic': e.arabic ?? missing,
+        'vocalized': e.arabicVocalized,
+        'latin': e.latinLine,
+        'meta': e.metaLine,
+        'senses': e.senseLines,
+        'pivotNote': e.hasPivotMeaning ? EntryHeaderData.pivotNote : null,
+        'sources': [for (final s in e.sources) '${s.source} · ${s.license}'],
+        'term': e.latin ?? e.arabic,
+      };
 
   static String _string(Map<Object?, Object?> request, String key) {
     final value = request[key];

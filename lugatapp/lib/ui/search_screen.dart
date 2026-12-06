@@ -395,7 +395,6 @@ class _EntryBlock extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final e = entry;
-    final etymology = e.etymology.isEmpty ? missing : e.etymology.join(', ');
     final arabicStyle = ottomanTextStyle(
       context,
       const TextStyle(fontSize: 24),
@@ -414,11 +413,10 @@ class _EntryBlock extends StatelessWidget {
         ),
         for (final v in e.arabicVocalized)
           Text(v, textDirection: TextDirection.rtl, style: vocalizedStyle),
-        Text(e.latin ?? '$missing (çevrilemedi)'),
-        Text('$etymology • ${posLabel(e.pos)}'),
-        for (final (i, s) in e.senses.indexed) Text('${i + 1}. ${s.text}'),
-        if (e.senses.any((s) => s.isPivotMeaning))
-          const Text(EntryHeaderData.pivotNote),
+        Text(e.latinLine),
+        Text(e.metaLine),
+        for (final line in e.senseLines) Text(line),
+        if (e.hasPivotMeaning) const Text(EntryHeaderData.pivotNote),
         if (e.sources.isNotEmpty)
           DebugTag(name: 'Entry.sources', child: _Sources(e.sources)),
       ],

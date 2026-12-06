@@ -43,9 +43,8 @@ from fontTools.pens.transformPen import TransformPen
 from fontTools.ttLib import TTFont
 from PIL import Image
 
-ROOT = Path(__file__).resolve().parent.parent
-APP = ROOT / "lugatapp"
-DB = APP / "assets/db/lugat.db"
+from build_common import APP, DB, ROOT, app_version, require_db
+
 HELPER = ROOT / "packages/lugat_helper"
 BUNDLE = HELPER / "build/cli/linux_x64/bundle"
 SOURCE = ROOT / "gnome_extension/lugat@lugatapp"
@@ -64,13 +63,6 @@ def _build():
     ]
     print(" ".join(command))
     subprocess.run(command, cwd=HELPER, check=True)
-
-
-def _version():
-    for line in (APP / "pubspec.yaml").read_text(encoding="utf-8").splitlines():
-        if line.startswith("version:"):
-            return line.split(":", 1)[1].strip().split("+")[0]
-    sys.exit("error: no version in lugatapp/pubspec.yaml")
 
 
 def _flutter_root():
@@ -110,7 +102,7 @@ def _assemble():
         shutil.rmtree(OUT)
     shutil.copytree(SOURCE, OUT)
     metadata = json.loads((OUT / "metadata.json").read_text(encoding="utf-8"))
-    metadata["version-name"] = _version()
+    metadata["version-name"] = app_version()
     (OUT / "metadata.json").write_text(
         json.dumps(metadata, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )
@@ -136,8 +128,7 @@ def main():
     parser.add_argument("--skip-build", action="store_true", help="reuse the existing helper bundle")
     args = parser.parse_args()
 
-    if not DB.is_file():
-        sys.exit(f"error: {DB} is missing; build the DB first")
+    require_db()
     if not args.skip_build:
         _build()
     if not (BUNDLE / "bin/lugat_helper").is_file():

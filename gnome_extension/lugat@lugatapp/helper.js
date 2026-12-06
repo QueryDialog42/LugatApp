@@ -1,10 +1,15 @@
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
+const RETRY_MIN_MS = 500;
+const RETRY_MAX_MS = 30000;
+
 /**
  * Talks to the bundled `lugat_helper` over JSON lines. The process starts on
- * the first request and restarts after it exits. For each op only the newest
- * request is answered; older answers are dropped.
+ * the first request and restarts after it exits; after an exit before it was
+ * ready, it waits 0.5 s, then twice as long after each further one, up to
+ * 30 s. For each op only the newest request is answered; older answers are
+ * dropped.
  */
 export class HelperClient {
     constructor(dir) {
@@ -20,10 +25,16 @@ export class HelperClient {
         this._nextId = 1;
         this._latest = new Map();
         this._callbacks = new Map();
+        this._failures = 0;
+        this._retryAt = 0;
     }
 
     /** Sends `{op, ...params}` and calls `callback(answer)` unless outdated. */
     request(op, params, callback) {
+        if (!this._proc && GLib.get_monotonic_time() < this._retryAt) {
+            callback({error: 'Sözlük kapandı'});
+            return;
+        }
         const id = this._nextId++;
         this._latest.set(op, id);
         this._callbacks.set(id, {op, callback});
@@ -54,6 +65,7 @@ export class HelperClient {
                 Gio.SubprocessFlags.STDIN_PIPE | Gio.SubprocessFlags.STDOUT_PIPE);
         } catch (e) {
             this._proc = null;
+            this._backOff();
             this._fail(`Sözlük açılamadı: ${e.message}`);
             return;
         }
@@ -67,10 +79,18 @@ export class HelperClient {
         proc.wait_async(null, () => {
             if (this._proc !== proc)
                 return;
+            if (!this._ready)
+                this._backOff();
             this._proc = null;
             this._ready = false;
             this._fail('Sözlük kapandı');
         });
+    }
+
+    _backOff() {
+        const delay = Math.min(RETRY_MAX_MS, RETRY_MIN_MS * 2 ** this._failures);
+        this._failures++;
+        this._retryAt = GLib.get_monotonic_time() + delay * 1000;
     }
 
     _readLine(proc) {
@@ -97,6 +117,8 @@ export class HelperClient {
         }
         if (answer.ready) {
             this._ready = true;
+            this._failures = 0;
+            this._retryAt = 0;
             for (const queued of this._queue)
                 this._write(queued);
             this._queue = [];

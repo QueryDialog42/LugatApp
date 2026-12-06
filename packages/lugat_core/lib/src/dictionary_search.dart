@@ -1,3 +1,5 @@
+import 'dart:collection';
+
 import 'arabic_normalizer.dart';
 import 'latin_form.dart';
 import 'latin_normalizer.dart';
@@ -393,4 +395,31 @@ class _Hit {
 
   _Hit(this.facts, this.group, this.strippedOrder,
       [this.candidate, this.skeletonRoot = false]);
+}
+
+/// A [DictionarySearch] that remembers the results of its last [cacheSize]
+/// queries.
+///
+/// [SentenceTransliterator] searches every word of a sentence, and its
+/// izafet, için, tenvin and word-pair forms, again on every live re-run; with
+/// this cache only the words that changed are searched.
+class CachedDictionarySearch extends DictionarySearch {
+  /// Maximum number of queries whose results are kept.
+  final int cacheSize;
+
+  final LinkedHashMap<String, List<SearchResult>> _results = LinkedHashMap();
+
+  /// Wraps [search], sharing its index, planner and [maxResults].
+  CachedDictionarySearch(DictionarySearch search, {this.cacheSize = 1024})
+      : super(search.index, search.planner, maxResults: search.maxResults);
+
+  @override
+  List<SearchResult> search(String query) {
+    final cached = _results.remove(query);
+    if (cached != null) return _results[query] = cached;
+    final results = List<SearchResult>.unmodifiable(super.search(query));
+    _results[query] = results;
+    if (_results.length > cacheSize) _results.remove(_results.keys.first);
+    return results;
+  }
 }

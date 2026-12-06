@@ -5,6 +5,8 @@ import 'package:sqlite3/common.dart';
 
 import '../lugat_core.dart';
 import '../sqlite_index.dart';
+import 'entry_header_data.dart';
+import 'labels.dart';
 
 /// One sense of an entry, as displayed.
 class SenseView {
@@ -86,6 +88,25 @@ class EntryView {
     required this.senses,
     required this.sources,
   });
+
+  /// The displayed Latin spelling, or [missing] with a note when the source
+  /// gives none.
+  String get latinLine =>
+      latin ?? '$missing (${EntryHeaderData.notTransliterated})';
+
+  /// Etymology and word class, e.g. `Arapça • İsim`.
+  String get metaLine {
+    final origin = etymology.isEmpty ? missing : etymology.join(', ');
+    return '$origin • ${posLabel(pos)}';
+  }
+
+  /// The numbered sense texts, e.g. `1. kalem`.
+  List<String> get senseLines =>
+      [for (final (i, s) in senses.indexed) '${i + 1}. ${s.text}'];
+
+  /// Whether a sense was mapped through the translation tables and still
+  /// needs [EntryHeaderData.pivotNote].
+  bool get hasPivotMeaning => senses.any((s) => s.isPivotMeaning);
 }
 
 /// One ranked result: merged entries and how they matched.
@@ -227,7 +248,7 @@ class SqliteDictionary implements Dictionary, SentenceTranslator {
   bool awaitsSuffix(String query) => _search.awaitsSuffix(query);
 
   late final SentenceTransliterator _transliterator = SentenceTransliterator(
-    _search,
+    CachedDictionarySearch(_search),
   );
 
   @override

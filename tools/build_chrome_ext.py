@@ -7,7 +7,9 @@ Only that copy is adapted to the extension rules:
 
 - the inline theme script of index.html moves to theme.js (MV3 forbids inline
   scripts), and the PWA manifest link is dropped;
-- the PWA manifest.json, the service worker and source maps are left out;
+- the PWA manifest.json, the service worker, source maps, wasm symbols and the
+  renderer files the build never loads are left out, and the DB is shipped as
+  lugat.db.gz (see build_common.py);
 - an extension manifest.json and background.js are added, and every icon
   (toolbar, favicon, icons/Icon-*.png) is drawn from the Lügât logo
   (web/splash/logo.png) instead of Flutter's default.
@@ -33,20 +35,17 @@ import re
 import shutil
 import subprocess
 import sys
-from pathlib import Path
 
 from PIL import Image
 
-ROOT = Path(__file__).resolve().parent.parent
-APP = ROOT / "lugatapp"
+from build_common import APP, ROOT, app_version, check_sizes, copy_web_build, require_db
+
 BUILD = APP / "build/chrome_web"
 OUT = APP / "build/chrome_extension"
-DB = APP / "assets/db/lugat.db"
 BACKGROUND = ROOT / "chrome_extension/background.js"
 ICON_SOURCE = APP / "web/splash/logo.png"
 ICON_SIZES = (16, 32, 48, 128)
-MAX_FILE_BYTES = 25 * 1024 * 1024
-SKIPPED = ("*.map", "*.symbols", "flutter_service_worker.js", "manifest.json")
+SKIPPED = ("flutter_service_worker.js", "manifest.json")
 
 INLINE_SCRIPT = re.compile(r"<script>(.*?)</script>", re.S)
 MANIFEST_LINK = re.compile(r'[ \t]*<link rel="manifest"[^>]*>\n?')
@@ -61,13 +60,6 @@ def _build():
     ]
     print(" ".join(command))
     subprocess.run(command, cwd=APP, check=True)
-
-
-def _version():
-    for line in (APP / "pubspec.yaml").read_text(encoding="utf-8").splitlines():
-        if line.startswith("version:"):
-            return line.split(":", 1)[1].strip().split("+")[0]
-    sys.exit("error: no version in lugatapp/pubspec.yaml")
 
 
 def _rewrite_index():
@@ -104,7 +96,7 @@ def _write_manifest():
         "manifest_version": 3,
         "name": "Lügât",
         "description": "Osmanlıca–Türkçe sözlük",
-        "version": _version(),
+        "version": app_version(),
         "icons": icons,
         "permissions": ["storage"],
         "action": {"default_title": "Lügât", "default_icon": icons},
@@ -120,34 +112,21 @@ def _write_manifest():
     shutil.copy(BACKGROUND, OUT / "background.js")
 
 
-def _check():
-    files = [p for p in OUT.rglob("*") if p.is_file()]
-    too_big = [p for p in files if p.stat().st_size > MAX_FILE_BYTES]
-    total = sum(p.stat().st_size for p in files)
-    print(f"wrote {OUT}: {len(files)} files, {total / 1024 / 1024:.1f} MiB")
-    for path in too_big:
-        print(f"error: {path} is {path.stat().st_size / 1024 / 1024:.1f} MiB, over 25 MiB", file=sys.stderr)
-    return not too_big
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--skip-build", action="store_true", help="reuse the existing lugatapp/build/chrome_web")
     parser.add_argument("--zip", action="store_true", help="also write lugatapp/build/chrome_extension.zip")
     args = parser.parse_args()
 
-    if not DB.is_file():
-        sys.exit(f"error: {DB} is missing; build the DB first")
+    require_db()
     if not args.skip_build:
         _build()
     if '<base href="/">' not in (BUILD / "index.html").read_text(encoding="utf-8"):
         sys.exit(f"error: {BUILD} was not built with --base-href /")
-    if OUT.exists():
-        shutil.rmtree(OUT)
-    shutil.copytree(BUILD, OUT, ignore=shutil.ignore_patterns(*SKIPPED))
+    copy_web_build(BUILD, OUT, SKIPPED)
     _rewrite_index()
     _write_manifest()
-    if not _check():
+    if not check_sizes(OUT):
         sys.exit(1)
     if args.zip:
         archive = shutil.make_archive(str(OUT), "zip", OUT)
