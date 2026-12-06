@@ -576,3 +576,9 @@
   2. Çeviri icon: Adwaita's `preferences-desktop-locale-symbolic` is a flag. The build now draws the phone's `Icons.translate` glyph from the Flutter SDK's `MaterialIcons-Regular.otf` (code point read from `material/icons.dart`, SDK from `fvm flutter --version --machine`) into `icons/translate-symbolic.svg` with fontTools, plus `MaterialIcons_LICENSE.txt` (Apache-2.0). `iconButton` accepts a `Gio.Icon`.
   3. Underlined words not opening `Yazımlar`: mutter's `clutter_text_coords_to_position` returns the Pango UTF-8 byte index plus `trailing` (checked in mutter's `clutter-text.c`), but the ranges were counted in JS characters, so taps shifted after every `â, ğ, ı` or Arabic letter. Ranges are now in UTF-8 bytes (`TextEncoder`), and a hit is `start <= at <= end`. Pango check on an 8-word sentence: the old code hit 2 of 8, the new code 8 of 8.
   4. License page: `label(..., {center: true})` now also sets `x_align = CENTER`, so LÜGÂT and the version line are centered.
+
+## Material → material_ui migration (2026-12-06, uncommitted)
+- A first, partial IDE auto-fix (`5587f6b`/`cfe46de`) was reverted in `2df549d`. The second migration is complete: 25 files (lib, test, integration_test, `main.dart`) import `package:material_ui/material_ui.dart`, and `pubspec.yaml` has `material_ui: ^1.12.0`. The lock adds `cupertino_ui 1.1.7`, `intl 0.20.3` and `flutter_localizations`. Flutter floor 3.44.0 → 3.47.0.
+- Security audit (Claude, user request): Secure. Official `flutter/packages` packages, sha256 pinned, no `hook/`, no network code (`dart:io` only for `Platform`).
+- `fvm flutter analyze`: no issues (the 25 `material.dart` deprecation infos are gone). `fvm flutter test`: 116 pass (run by the user).
+- To do before the next site deploy: regenerate `licenses/third_party_notices.txt` with `tools/build_site_assets.py`. Suggested, not decided: pin an exact Flutter version in `lugatapp/.fvmrc` instead of `stable`.

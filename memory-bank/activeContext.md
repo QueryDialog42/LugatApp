@@ -16,10 +16,14 @@ Latest work (2026-12-06, evening): a browser extension and a GNOME Shell extensi
   - Installed locally and in `enabled-extensions`. Committed by the user (`5587f6b` "GNOME extension support added", `cfe46de` memory bank).
   - First user test: "güzel çalışıyor ama bazı sorunları var". The 4 problems were fixed (uncommitted) and the user confirmed after a re-login: "Sorun çıkmadı". Details in progress.md, "GNOME Shell extension".
   - Scope chosen by the user: search, Çeviri, licenses and a dark mode switch; no Ottoman scripts dialog; the system Arabic font, nothing installed. Details in techContext.md, "GNOME Shell extension".
-- IDE auto-fix (user's accident) reverted on the user's request: it had been committed in `5587f6b` and `cfe46de`. It switched 22 app files from `package:flutter/material.dart` to `package:material_ui/material_ui.dart`, added `material_ui: any` to `pubspec.yaml` (which brought `cupertino_ui` into `pubspec.lock`), and put three tests back on the pre-move API (`SqliteDictionary.open()`, `ui/labels.dart`). `main.dart` still used Flutter's Material, so the `ThemeMode`/`ThemeData` types clashed. The fix is in the working tree only; history was not rewritten. Afterwards the analyzer showed only the 25 old infos and 116 tests passed. If the IDE still shows stale errors: "File: Revert File" (do not save an old buffer), then "Dart: Restart Analysis Server".
+- First IDE auto-fix (the user's accident), reverted on the user's request: it was committed in `5587f6b`/`cfe46de` and reverted in `2df549d`. It was partial (`material_ui: any`, `main.dart` left on Flutter's Material, so `ThemeMode`/`ThemeData` clashed; three tests back on the pre-move API).
+- Material → `material_ui` migration, second time (2026-12-06, uncommitted): all 25 files that imported `package:flutter/material.dart` (lib, test, integration_test, `main.dart` included) now import `package:material_ui/material_ui.dart`. `pubspec.yaml` has `material_ui: ^1.12.0`. The lock adds `material_ui 1.12.0`, `cupertino_ui 1.1.7`, `intl 0.20.3` and `flutter_localizations`, and raises the Flutter floor to 3.47.0. This removes the 25 `deprecated_member_use` infos (Flutter 3.50 deprecates `material.dart`).
+  - Security audit by Claude (user request, 2026-12-06), result Secure. The packages are official (`flutter/packages` repo), with their sha256 pinned in the lock. They have no build hooks and no network code: `dart:io` appears only for `Platform`, so the offline rule holds.
+  - Verified by the user: `fvm flutter analyze` "No issues found!", `fvm flutter test` 116 pass.
+  - Audit observations, not acted on: `lugatapp/.fvmrc` floats on `stable` while the lock needs ≥ 3.47 (pinning an exact version would make builds reproducible). The bundled packages changed, so regenerate `lugat-site/licenses/third_party_notices.txt` (`tools/build_site_assets.py`) before the next deploy.
 - Open:
   - The unused `--panel` mode in `my_application.cc` (committed in `5587f6b`): keep or revert? Asked twice, not answered yet.
-  - Not committed: the 4 GNOME fixes (`ui.js`, `extension.js`, `tools/build_gnome_ext.py`) and the auto-fix revert (22 app files, `pubspec.yaml`, 3 tests). Commit only when the user asks.
+  - Not committed: the `material_ui` migration (25 files, `pubspec.yaml`, `pubspec.lock`). Commit only when the user asks. The 4 GNOME fixes and the first auto-fix revert were committed in `2df549d`.
 
 ## Çeviri: Arabic and Persian grammar (2026-12-06, steps 1–2 done, step 2 waiting for the phone test)
 - User request: the Çeviri screen must handle Arabic grammar such as `Sahibü'l-Hayrât ve'l-hasenât.`, Ottoman ⇄ Latin. Plan: `/home/batug/.claude/plans/memory-bank-the-translation-m-atomic-kahan-of-808484a5-2be8-4768-9b09-bd66c93d2592.md`. Four steps, one at a time, stopping for the phone test after each:
@@ -210,7 +214,7 @@ Between steps 15 and the next UI step, two data/search changes landed: compound 
 - Data error in the source: the entry `م` has transliteration `lam`, but it should be "mim" (unverified from memory). Put it on the human verification list. Do not fix it from memory.
 
 ## Next steps
-0. GNOME extension: done and confirmed by the user. Still open: the `--panel` mode question and committing the fixes and the auto-fix revert.
+0. GNOME extension: done, confirmed by the user and committed (`2df549d`). Still open: the `--panel` mode question. The `material_ui` migration is uncommitted (analyze clean, 116 tests pass).
 1. Wait for the user's feedback from the phone (Çeviri screen, Ek bekleniyor, Play preparation, splash, license page).
    - Web version on the site: the user's search test at `/app/`, then deploy on "deploy et" (run `tools/build_site_app.py` first if the app or DB changed).
    - Commit the Çeviri color + readings change when the user asks.

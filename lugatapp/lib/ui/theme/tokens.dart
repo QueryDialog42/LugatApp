@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Font family names registered in pubspec.yaml.
 abstract final class LugatFonts {
