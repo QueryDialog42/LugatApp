@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:lugatapp/data/dictionary.dart';
@@ -21,7 +21,7 @@ void main() {
   testWidgets('the Çeviri screen transliterates sentences both ways', (
     t,
   ) async {
-    final dictionary = await SqliteDictionary.open();
+    final dictionary = await openSqliteDictionary();
     await t.pumpWidget(
       LugatApp(
         settings: await AppSettings.load(),

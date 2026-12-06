@@ -11,7 +11,9 @@ everything works offline.
 This script compiles the helper with `fvm dart build cli`, then assembles
 lugatapp/build/gnome/lugat@lugatapp/ with the extension's files, metadata.json
 (with version-name from lugatapp/pubspec.yaml), icon.png (from
-web/splash/logo.png), helper/ (the CLI bundle) and lugat.db, and zips it as
+web/splash/logo.png), icons/translate-symbolic.svg (the phone app's
+Icons.translate glyph, drawn from the Flutter SDK's Material Icons font, with
+its license), helper/ (the CLI bundle) and lugat.db, and zips it as
 lugatapp/build/gnome/lugat@lugatapp.shell-extension.zip.
 
 The zip holds a binary, so extensions.gnome.org would reject it; it is meant
@@ -29,12 +31,16 @@ Usage: tools/.venv/bin/python tools/build_gnome_ext.py [--skip-build]
 
 import argparse
 import json
+import re
 import shutil
 import subprocess
 import sys
 import zipfile
 from pathlib import Path
 
+from fontTools.pens.svgPathPen import SVGPathPen
+from fontTools.pens.transformPen import TransformPen
+from fontTools.ttLib import TTFont
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -48,6 +54,7 @@ OUT = APP / "build/gnome" / UUID
 ZIP = APP / "build/gnome" / f"{UUID}.shell-extension.zip"
 LOGO = APP / "web/splash/logo.png"
 ICON_SIZE = 64
+TRANSLATE_ICON = "translate"
 
 
 def _build():
@@ -66,6 +73,38 @@ def _version():
     sys.exit("error: no version in lugatapp/pubspec.yaml")
 
 
+def _flutter_root():
+    result = subprocess.run(
+        ["fvm", "flutter", "--version", "--machine"],
+        cwd=APP, check=True, capture_output=True, text=True,
+    )
+    return Path(json.loads(result.stdout)["flutterRoot"])
+
+
+def _write_material_icon(name, target):
+    """Writes Flutter's `Icons.<name>` glyph as a symbolic SVG at [target]."""
+    sdk = _flutter_root()
+    fonts = sdk / "bin/cache/artifacts/material_fonts"
+    icons_dart = (sdk / "packages/flutter/lib/src/material/icons.dart").read_text(encoding="utf-8")
+    match = re.search(rf"static const IconData {name} = IconData\((0x[0-9a-f]+)", icons_dart)
+    if not match:
+        sys.exit(f"error: Icons.{name} not found in the Flutter SDK")
+    font = TTFont(fonts / "MaterialIcons-Regular.otf")
+    glyph = font.getBestCmap()[int(match.group(1), 16)]
+    glyphs = font.getGlyphSet()
+    units = font["head"].unitsPerEm
+    descent = font["hhea"].descent
+    pen = SVGPathPen(glyphs)
+    glyphs[glyph].draw(TransformPen(pen, (1, 0, 0, -1, 0, units + descent)))
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 {units} {units}">'
+        f'<path fill="#2e3436" d="{pen.getCommands()}"/></svg>\n',
+        encoding="utf-8",
+    )
+    shutil.copy(fonts / "MaterialIcons_LICENSE.txt", target.parent / "MaterialIcons_LICENSE.txt")
+
+
 def _assemble():
     if OUT.exists():
         shutil.rmtree(OUT)
@@ -79,6 +118,7 @@ def _assemble():
     shutil.copy(DB, OUT / "lugat.db")
     with Image.open(LOGO) as logo:
         logo.resize((ICON_SIZE, ICON_SIZE), Image.Resampling.LANCZOS).save(OUT / "icon.png")
+    _write_material_icon(TRANSLATE_ICON, OUT / f"icons/{TRANSLATE_ICON}-symbolic.svg")
 
 
 def _zip():

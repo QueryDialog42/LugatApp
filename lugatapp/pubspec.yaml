@@ -18,7 +18,6 @@ dependencies:
   url_launcher: ^6.3.3
   web: ^1.1.2
 
-  material_ui: any
 dev_dependencies:
   flutter_test:
     sdk: flutter

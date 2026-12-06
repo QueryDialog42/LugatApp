@@ -52,6 +52,7 @@ export default class LugatExtension extends Extension {
         const dark = this._settings.darkMode ?? systemPrefersDark();
         this._panel = new LugatPanel({
             helper: this._helper,
+            path: this.path,
             version: this.metadata['version-name'] ?? '',
             dark,
             onDarkChanged: value => {

@@ -1,4 +1,5 @@
 import Clutter from 'gi://Clutter';
+import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Pango from 'gi://Pango';
 import St from 'gi://St';
@@ -52,6 +53,8 @@ function hbox(styleClass = '', props = {}) {
 
 function label(text, styleClass, {rtl = false, center = false} = {}) {
     const l = new St.Label({text, style_class: styleClass, x_expand: true});
+    if (center)
+        l.x_align = Clutter.ActorAlign.CENTER;
     const t = l.clutter_text;
     t.line_wrap = true;
     t.line_wrap_mode = Pango.WrapMode.WORD_CHAR;
@@ -63,12 +66,14 @@ function label(text, styleClass, {rtl = false, center = false} = {}) {
     return l;
 }
 
-function iconButton(iconName, accessibleName, onClick) {
+/** [icon] is a themed icon name or a [Gio.Icon]. */
+function iconButton(icon, accessibleName, onClick) {
+    const iconProps = typeof icon === 'string' ? {icon_name: icon} : {gicon: icon};
     const button = new St.Button({
         style_class: 'lugat-icon-button',
         can_focus: true,
         accessible_name: accessibleName,
-        child: new St.Icon({icon_name: iconName, style_class: 'lugat-icon'}),
+        child: new St.Icon({...iconProps, style_class: 'lugat-icon'}),
     });
     button.connect('clicked', onClick);
     return button;
@@ -116,8 +121,9 @@ function addPressHandlers(actor, onClick, onLongPress) {
  * app, drawn with St and fed by the helper.
  */
 export class LugatPanel {
-    constructor({helper, version, dark, onDarkChanged, openUrl}) {
+    constructor({helper, path, version, dark, onDarkChanged, openUrl}) {
         this._helper = helper;
+        this._path = path;
         this._version = version;
         this._dark = dark;
         this._onDarkChanged = onDarkChanged;
@@ -177,7 +183,8 @@ export class LugatPanel {
             y_align: Clutter.ActorAlign.CENTER,
         });
         this._rightSlot = hbox('lugat-appbar-slot', {x_expand: false});
-        this._translateButton = iconButton('preferences-desktop-locale-symbolic', 'Çeviri',
+        const translateIcon = Gio.icon_new_for_string(`${this._path}/icons/translate-symbolic.svg`);
+        this._translateButton = iconButton(translateIcon, 'Çeviri',
             () => this._showPage('translate'));
         this._licensesButton = iconButton('help-about-symbolic', 'Lisanslar',
             () => this._showPage('licenses'));
@@ -539,20 +546,22 @@ export class LugatPanel {
         }
         const colors = PALETTE[this._dark ? 'dark' : 'light'];
         const rtl = answer.toOttoman;
+        const utf8 = new TextEncoder();
         const ranges = [];
         let markup = '';
         let position = 0;
         answer.words.forEach((w, i) => {
             const text = this._wordText(i, w);
+            const bytes = utf8.encode(text).length;
             let piece = escape(text);
             if (w.isWord && w.options.length === 0) {
                 piece = `<span foreground="${colors.error}">${piece}</span>`;
             } else if (w.isWord && w.options.length > 1) {
                 piece = `<span underline="single" underline_color="${colors.primary}">${piece}</span>`;
-                ranges.push({start: position, end: position + text.length, index: i});
+                ranges.push({start: position, end: position + bytes, index: i});
             }
             markup += piece;
-            position += text.length;
+            position += bytes;
         });
         const output = label('', rtl ? 'lugat-translate-ottoman' : 'lugat-translate-latin', {rtl});
         output.clutter_text.set_markup(markup);
@@ -561,7 +570,7 @@ export class LugatPanel {
             if (!ok)
                 return;
             const at = output.clutter_text.coords_to_position(lx, ly);
-            const hit = ranges.find(r => at >= r.start && at < r.end);
+            const hit = ranges.find(r => at >= r.start && at <= r.end);
             if (hit)
                 this._showOptions(hit.index, answer.words[hit.index], rtl);
         }, () => this._copy(this._resultText(), 'Çeviri kopyalandı'));
@@ -625,13 +634,16 @@ export class LugatPanel {
         const row = hbox('lugat-switch-row');
         row.add_child(new St.Label({text: 'Dark mode', style_class: 'lugat-body', x_expand: true, y_align: Clutter.ActorAlign.CENTER}));
         this._darkSwitch = new PopupMenu.Switch(this._dark);
+        this._darkSwitch.reactive = false;
+        this._darkSwitch.connect('notify::state', sw => {
+            if (sw.state === this._dark)
+                return;
+            this.setDark(sw.state);
+            this._onDarkChanged(sw.state);
+        });
         row.add_child(this._darkSwitch);
         const toggle = new St.Button({style_class: 'lugat-switch-button', x_expand: true, can_focus: true, child: row});
-        toggle.connect('clicked', () => {
-            const dark = !this._dark;
-            this.setDark(dark);
-            this._onDarkChanged(dark);
-        });
+        toggle.connect('clicked', () => this._darkSwitch.toggle());
         box.add_child(toggle);
         this._setContent([box]);
     }

@@ -13,12 +13,13 @@ Latest work (2026-12-06, evening): a browser extension and a GNOME Shell extensi
     1. Display code moved from the app into `lugat_core/dictionary_view.dart` (user choice over copying it). App behavior unchanged.
     2. `packages/lugat_helper` JSON-lines CLI (9 tests pass on the real DB).
     3. St popup (`gnome_extension/lugat@lugatapp/`) and `tools/build_gnome_ext.py`.
-  - Installed locally and in `enabled-extensions`. The user logged out and in and reports: "güzel çalışıyor ama bazı sorunları var". The problems have not been described yet; they are the next task.
+  - Installed locally and in `enabled-extensions`. Committed by the user (`5587f6b` "GNOME extension support added", `cfe46de` memory bank).
+  - First user test: "güzel çalışıyor ama bazı sorunları var". The 4 problems were fixed (uncommitted) and the user confirmed after a re-login: "Sorun çıkmadı". Details in progress.md, "GNOME Shell extension".
   - Scope chosen by the user: search, Çeviri, licenses and a dark mode switch; no Ottoman scripts dialog; the system Arabic font, nothing installed. Details in techContext.md, "GNOME Shell extension".
+- IDE auto-fix (user's accident) reverted on the user's request: it had been committed in `5587f6b` and `cfe46de`. It switched 22 app files from `package:flutter/material.dart` to `package:material_ui/material_ui.dart`, added `material_ui: any` to `pubspec.yaml` (which brought `cupertino_ui` into `pubspec.lock`), and put three tests back on the pre-move API (`SqliteDictionary.open()`, `ui/labels.dart`). `main.dart` still used Flutter's Material, so the `ThemeMode`/`ThemeData` types clashed. The fix is in the working tree only; history was not rewritten. Afterwards the analyzer showed only the 25 old infos and 116 tests passed. If the IDE still shows stale errors: "File: Revert File" (do not save an old buffer), then "Dart: Restart Analysis Server".
 - Open:
-  - The unused `--panel` mode in `my_application.cc`: keep or revert? Asked twice, not answered yet.
-  - Not committed: the `lugat_core` move (app files: `dictionary.dart`, `entry_header.dart`, `main.dart`, `search_screen.dart`, deleted `labels.dart`, one test and three integration tests), `packages/lugat_helper/`, `gnome_extension/`, `tools/build_gnome_ext.py`, `my_application.cc`.
-- The user mentioned an accidental IDE "auto fix" that broke something in Flutter. Analyzer, tests and git were clean on Claude's side. The user said to leave it ("IDE'yi boşver").
+  - The unused `--panel` mode in `my_application.cc` (committed in `5587f6b`): keep or revert? Asked twice, not answered yet.
+  - Not committed: the 4 GNOME fixes (`ui.js`, `extension.js`, `tools/build_gnome_ext.py`) and the auto-fix revert (22 app files, `pubspec.yaml`, 3 tests). Commit only when the user asks.
 
 ## Çeviri: Arabic and Persian grammar (2026-12-06, steps 1–2 done, step 2 waiting for the phone test)
 - User request: the Çeviri screen must handle Arabic grammar such as `Sahibü'l-Hayrât ve'l-hasenât.`, Ottoman ⇄ Latin. Plan: `/home/batug/.claude/plans/memory-bank-the-translation-m-atomic-kahan-of-808484a5-2be8-4768-9b09-bd66c93d2592.md`. Four steps, one at a time, stopping for the phone test after each:
@@ -209,7 +210,7 @@ Between steps 15 and the next UI step, two data/search changes landed: compound 
 - Data error in the source: the entry `م` has transliteration `lam`, but it should be "mim" (unverified from memory). Put it on the human verification list. Do not fix it from memory.
 
 ## Next steps
-0. GNOME extension: fix the problems the user is about to list, then ask about the `--panel` mode and committing.
+0. GNOME extension: done and confirmed by the user. Still open: the `--panel` mode question and committing the fixes and the auto-fix revert.
 1. Wait for the user's feedback from the phone (Çeviri screen, Ek bekleniyor, Play preparation, splash, license page).
    - Web version on the site: the user's search test at `/app/`, then deploy on "deploy et" (run `tools/build_site_app.py` first if the app or DB changed).
    - Commit the Çeviri color + readings change when the user asks.
