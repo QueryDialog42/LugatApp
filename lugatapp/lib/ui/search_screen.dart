@@ -10,7 +10,6 @@ import 'components/ottoman_text_style.dart';
 import 'components/rotating_prompt.dart';
 import 'components/search_bar.dart';
 import 'debug_mode.dart';
-import 'labels.dart';
 import 'licenses_screen.dart';
 import 'theme/tokens.dart';
 import 'translate_screen.dart';

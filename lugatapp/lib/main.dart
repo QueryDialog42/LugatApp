@@ -12,7 +12,7 @@ import 'ui/settings_scope.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final dictionary = SqliteDictionary.open()..ignore();
+  final dictionary = openSqliteDictionary()..ignore();
   dictionary.whenComplete(hideSplash).ignore();
   runApp(LugatApp(settings: await AppSettings.load(), dictionary: dictionary));
 }
@@ -35,7 +35,7 @@ class LugatApp extends StatefulWidget {
 
 class _LugatAppState extends State<LugatApp> {
   late final Future<SqliteDictionary> _dictionary =
-      widget.dictionary ?? SqliteDictionary.open();
+      widget.dictionary ?? openSqliteDictionary();
   final ValueNotifier<bool> _debugMode = ValueNotifier(false);
 
   @override

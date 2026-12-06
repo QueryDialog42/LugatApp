@@ -1,0 +1,14 @@
+name: lugat_helper
+description: JSON line dictionary helper for the Lügât GNOME Shell extension.
+publish_to: none
+
+environment:
+  sdk: ^3.0.0
+
+dependencies:
+  lugat_core:
+    path: ../lugat_core
+  sqlite3: ^3.9.2
+
+dev_dependencies:
+  test: ^1.24.0

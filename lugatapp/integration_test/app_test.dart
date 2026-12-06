@@ -9,7 +9,7 @@ void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets('the bundled DB opens and searches end to end', (t) async {
-    final dictionary = await SqliteDictionary.open();
+    final dictionary = await openSqliteDictionary();
     await t.pumpWidget(
       LugatApp(
         settings: await AppSettings.load(),

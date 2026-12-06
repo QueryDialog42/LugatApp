@@ -19,7 +19,7 @@ void main() {
     });
     settings.ottomanFont = null;
     await settings.save();
-    final dictionary = await SqliteDictionary.open();
+    final dictionary = await openSqliteDictionary();
     await t.pumpWidget(
       LugatApp(settings: settings, dictionary: Future.value(dictionary)),
     );

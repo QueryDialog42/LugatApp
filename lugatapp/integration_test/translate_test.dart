@@ -21,7 +21,7 @@ void main() {
   testWidgets('the Çeviri screen transliterates sentences both ways', (
     t,
   ) async {
-    final dictionary = await SqliteDictionary.open();
+    final dictionary = await openSqliteDictionary();
     await t.pumpWidget(
       LugatApp(
         settings: await AppSettings.load(),

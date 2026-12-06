@@ -1,0 +1,7 @@
+{
+  "uuid": "lugat@lugatapp",
+  "name": "Lügât",
+  "description": "Osmanlıca–Türkçe sözlük. Paneldeki simgeye tıklayınca arama, Çeviri ve lisanslar bir açılır menüde gelir. Çevrimdışı çalışır.",
+  "shell-version": ["51"],
+  "url": "https://github.com/QueryDialog42/LugatApp"
+}

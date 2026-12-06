@@ -1,0 +1,220 @@
+/* Colors, sizes and spacing follow lugatapp/lib/ui/theme/tokens.dart. */
+
+.lugat-menu .popup-menu-content {
+  padding: 0;
+  border-radius: 16px;
+}
+
+.lugat-menu-light .popup-menu-content {
+  background-color: #FCF9F8;
+  border: 1px solid #D6C3B9;
+}
+
+.lugat-menu-dark .popup-menu-content {
+  background-color: #2B2C2E;
+  border: 1px solid #555658;
+}
+
+.lugat-root {
+  width: 420px;
+  height: 640px;
+  border-radius: 16px;
+  font-family: "Commissioner", sans-serif;
+  font-size: 14px;
+}
+
+.lugat-light { background-color: #FCF9F8; color: #1B1C1C; }
+.lugat-dark { background-color: #2B2C2E; color: #E8E6E5; }
+
+.lugat-appbar { padding: 8px 8px 0 8px; }
+.lugat-appbar-slot { width: 88px; }
+
+.lugat-title {
+  font-size: 22px;
+  font-weight: 700;
+}
+.lugat-light .lugat-title { color: #4B3621; }
+.lugat-dark .lugat-title { color: #C4A68A; }
+
+.lugat-icon-button {
+  padding: 8px;
+  border-radius: 9999px;
+}
+.lugat-light .lugat-icon-button:hover { background-color: #F0EDED; }
+.lugat-dark .lugat-icon-button:hover { background-color: #37383A; }
+.lugat-light .lugat-icon-button:focus { background-color: #EAE7E7; }
+.lugat-dark .lugat-icon-button:focus { background-color: #404144; }
+.lugat-icon { icon-size: 20px; }
+.lugat-light .lugat-icon { color: #1B1C1C; }
+.lugat-dark .lugat-icon { color: #E8E6E5; }
+
+.lugat-page { padding: 32px 24px; }
+
+.lugat-prompt {
+  font-size: 16px;
+  padding: 0 24px;
+}
+.lugat-light .lugat-prompt { color: #5F5E5E; }
+.lugat-dark .lugat-prompt { color: #B5B3B2; }
+
+.lugat-header { padding-top: 16px; }
+.lugat-headword { spacing: 12px; }
+
+.lugat-latin {
+  font-family: "Crimson Pro", serif;
+  font-size: 40px;
+  font-weight: 600;
+  letter-spacing: -0.5px;
+}
+
+.lugat-ottoman {
+  font-family: "Noto Naskh Arabic", "Amiri", serif;
+  font-size: 40px;
+  font-weight: 600;
+}
+
+.lugat-light .lugat-latin, .lugat-light .lugat-ottoman { color: #4B3621; }
+.lugat-dark .lugat-latin, .lugat-dark .lugat-ottoman { color: #C4A68A; }
+
+.lugat-ottoman-button { border-radius: 12px; padding: 0 4px; }
+.lugat-light .lugat-ottoman-button:hover { background-color: #F0EDED; }
+.lugat-dark .lugat-ottoman-button:hover { background-color: #37383A; }
+
+.lugat-meta {
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.2px;
+}
+.lugat-light .lugat-meta { color: #5F5E5E; }
+.lugat-dark .lugat-meta { color: #B5B3B2; }
+
+.lugat-meta-line { margin-top: 16px; }
+
+.lugat-sense { font-size: 16px; }
+.lugat-light .lugat-sense { color: #5F5E5E; }
+.lugat-dark .lugat-sense { color: #B5B3B2; }
+
+.lugat-gap-sm { margin-top: 8px; }
+.lugat-gap-md { margin-top: 16px; }
+
+.lugat-body { font-size: 14px; }
+
+.lugat-rest { margin-top: 32px; }
+
+.lugat-divider { height: 1px; margin: 0; }
+.lugat-light .lugat-divider { background-color: #D6C3B9; }
+.lugat-dark .lugat-divider { background-color: #555658; }
+
+.lugat-tile {
+  padding: 8px 0;
+  border-radius: 12px;
+}
+.lugat-light .lugat-tile:hover { background-color: #F6F3F2; }
+.lugat-dark .lugat-tile:hover { background-color: #323335; }
+
+.lugat-tile-box { spacing: 2px; }
+
+.lugat-tile-arabic {
+  font-family: "Noto Naskh Arabic", "Amiri", serif;
+  font-size: 24px;
+}
+
+.lugat-tile-vocalized {
+  font-family: "Noto Naskh Arabic", "Amiri", serif;
+  font-size: 20px;
+}
+
+.lugat-tile-text { font-size: 14px; }
+
+.lugat-sources-row { spacing: 4px; }
+.lugat-sources-button { padding: 4px 0; }
+.lugat-sources-list { spacing: 2px; }
+
+.lugat-searchbar {
+  margin: 8px 24px 24px 24px;
+  padding: 4px 8px 4px 16px;
+  border-radius: 16px;
+  spacing: 4px;
+}
+.lugat-light .lugat-searchbar { background-color: #EAE7E7; border: 1px solid #D6C3B9; }
+.lugat-dark .lugat-searchbar { background-color: #404144; border: 1px solid #555658; }
+
+.lugat-entry,
+.lugat-entry:focus,
+.lugat-entry:hover {
+  background-color: transparent;
+  border: none;
+  box-shadow: none;
+  padding: 8px 0;
+  font-size: 16px;
+}
+.lugat-light .lugat-entry { color: #1B1C1C; caret-color: #4B3621; selection-background-color: #D6C3B9; selected-color: #1B1C1C; }
+.lugat-dark .lugat-entry { color: #E8E6E5; caret-color: #C4A68A; selection-background-color: #555658; selected-color: #E8E6E5; }
+.lugat-light .lugat-entry StLabel.hint-text { color: #5F5E5E; }
+.lugat-dark .lugat-entry StLabel.hint-text { color: #B5B3B2; }
+
+.lugat-translate-ottoman {
+  font-family: "Noto Naskh Arabic", "Amiri", serif;
+  font-size: 28px;
+}
+
+.lugat-translate-latin {
+  font-family: "Crimson Pro", serif;
+  font-size: 28px;
+  font-weight: 600;
+}
+
+.lugat-light .lugat-translate-ottoman, .lugat-light .lugat-translate-latin { color: #4B3621; }
+.lugat-dark .lugat-translate-ottoman, .lugat-dark .lugat-translate-latin { color: #C4A68A; }
+
+.lugat-notes { margin-top: 24px; spacing: 4px; }
+
+.lugat-sheet {
+  padding: 16px 24px;
+  border-radius: 16px 16px 0 0;
+  spacing: 4px;
+}
+.lugat-light .lugat-sheet { background-color: #F0EDED; }
+.lugat-dark .lugat-sheet { background-color: #37383A; }
+
+.lugat-sheet-title { font-size: 14px; font-weight: 500; }
+.lugat-light .lugat-sheet-title { color: #5F5E5E; }
+.lugat-dark .lugat-sheet-title { color: #B5B3B2; }
+
+.lugat-option { padding: 8px; border-radius: 12px; }
+.lugat-light .lugat-option:hover { background-color: #EAE7E7; }
+.lugat-dark .lugat-option:hover { background-color: #404144; }
+
+.lugat-option-ottoman {
+  font-family: "Noto Naskh Arabic", "Amiri", serif;
+  font-size: 24px;
+}
+.lugat-option-latin { font-size: 18px; }
+
+.lugat-check { icon-size: 20px; }
+.lugat-light .lugat-check { color: #4B3621; }
+.lugat-dark .lugat-check { color: #C4A68A; }
+
+.lugat-toast {
+  margin-bottom: 16px;
+  padding: 8px 16px;
+  border-radius: 12px;
+  background-color: #4B3621;
+  color: #FFFFFF;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.lugat-licenses { spacing: 18px; padding-top: 16px; }
+
+.lugat-app-name { font-size: 24px; font-weight: 700; }
+.lugat-light .lugat-app-name { color: #4B3621; }
+.lugat-dark .lugat-app-name { color: #C4A68A; }
+
+.lugat-link { font-size: 14px; text-decoration: underline; }
+.lugat-light .lugat-link { color: #4B3621; }
+.lugat-dark .lugat-link { color: #C4A68A; }
+
+.lugat-switch-button { padding: 12px 8px; border-radius: 12px; margin-top: 16px; }
+.lugat-light .lugat-switch-button:hover { background-color: #F0EDED; }
+.lugat-dark .lugat-switch-button:hover { background-color: #37383A; }
