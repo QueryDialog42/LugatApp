@@ -69,8 +69,15 @@ DB keys and query keys must both come from `lugat_core`. The Python pipeline mus
   - Check any change with `tool/translit_eval.dart`.
 
 ## Sentence transliteration (`lib/src/sentence_transliteration.dart`)
-- `SentenceTransliterator` tokenizes, then spells each word alone through `DictionarySearch` (exact and stripped groups only), with `ottomanInflectedForm` / `latinInflectedForm`. Unknown words keep their text. Senses-first re-rank, sentences only.
+- `SentenceTransliterator` tokenizes, then spells each word alone through `DictionarySearch` (exact and stripped groups only), with `ottomanInflectedForm` / `latinInflectedForm`. Unknown words keep their text. Option order below; it applies to sentences only.
 - Each Ottoman option carries a Latin reading from `latinReading` (`latin_form.dart`): the root's source spelling plus the typed suffixes. Root repairs are undone; softening is taken from the typed word.
+- Option order in `spell()` (user decision 2026-12-06, measured on BOUN): 0 exact with senses, 1 exact without senses, 2 stripped with only Turkish suffixes and senses, 3 stripped with a foreign suffix (`foreign` rules of `latinSuffixes`/`arabicSuffixes`) and senses, 4 the rest. So `كتابى` → Kitâbî before kitâbı, `نامه` → Nâme, `قلم` → kalem. Transliteration only; the search screen ranking is separate.
+- Unwritten izafet on a silent h: `_offerUnwrittenIzafet` appends `X-i` as the LAST option of an Arabic-script word ending in ه/ة with an exact hit, when another word follows (`نامه همایون` → Nâme | … | Nâme-i). Never first (BOUN: 44 of 1,298 such words).
+- Persian izafet (`lib/src/izafet.dart`) lives in `spell()`, one token: Latin `X-ı` → head's exact spellings + `ottomanIzafetForms` (ه unchanged then ۀ; +ی after ا/و; ی read â → ای; else unwritten). Arabic `ۀ`/`هٔ`/`ای`/`وی` → `latinIzafetForm` (-i after silent h, -yı/-yi after ا/و, else -ı/-i). Unwritten izafet is never added.
+- A lone `و` reads `ve` first (user rule, `SentenceTransliterator.conjunctionVe`).
+- Arabic article (`lib/src/arabic_article.dart`): query-time grammar, nothing in the DB.
+  - Latin → Ottoman: a word that is not an exact headword and parses as `<head><vowel>'<l|sun letter>-<tail>` (raw input; the sun letter must equal the tail's first letter, so `va'z-ı` is not an article) is split into tokens `Sahibü` | `""`→`" "` | `'l-Hayrât` → `ال`+tail. Particles `ve bi li ke` join the article (`وال`, `بال`, `لل`, `كال`). The head uses exact hits of head+vowel (`fi` → `فی`), else the head without the vowel.
+  - Ottoman → Latin: a `ال`/`وال`/`بال`/`لل`/`كال` word with no exact hit is read as article + word. Whole-word readings come first (Turkish `el` is `ال`: `النده` elinde). A plain `ال` word with no whole readings links to the word before when that word's best reading is an exact (uninflected) hit: separator becomes `""`, the word before takes `latinConnective` (u/ü by harmony, â/î/û shortened), the article token reads `'l-X`/`'s-X`. A phrase the DB has (`دار السلام`) is looked up first and kept as its headword.
 
 ## Unfinished suffixes (`completion` in both strippers)
 - `completion(word)` completes the last 1–5 letters with every suffix surface that starts with them, and accepts when `analyze` strips the completed word with its outermost suffix covering the added letters.

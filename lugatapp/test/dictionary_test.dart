@@ -116,14 +116,28 @@ void main() {
       expect(ottoman.toOttoman, isTrue);
       expect(
         ottoman.words.map((w) => w.options.firstOrNull ?? w.source).join(),
-        'کتابی بورایه براقمشدم.',
+        'كتابی بورایه براقمشدم.',
       );
       final latin = dictionary.transliterate('كتابى براقمشدم.');
       expect(latin.toOttoman, isFalse);
       expect(
         latin.words.map((w) => w.options.firstOrNull ?? w.source).join(),
-        'kitâbı bırakmıştım.',
+        'Kitâbî bırakmıştım.',
       );
+      expect(latin.words.first.options, contains('kitâbı'));
+    });
+
+    test('an Arabic article construction is written in both scripts', () {
+      String best(SentenceView v) =>
+          v.words.map((w) => w.options.firstOrNull ?? w.source).join();
+      final ottoman = dictionary.transliterate("Sahibü'l-Hayrât ve'l-hasenât.");
+      expect(best(ottoman), 'صاحب الخيرات والحسنات.');
+      expect(
+        ottoman.words.map((w) => w.source).join(),
+        "Sahibü'l-Hayrât ve'l-hasenât.",
+      );
+      final latin = dictionary.transliterate('صاحب الخيرات والحسنات.');
+      expect(best(latin), "sahibü'l-Hayrât ve'l-hasenât.");
     });
 
     test('each Ottoman option carries its Latin reading', () {

@@ -117,7 +117,7 @@ String? ottomanSuffix(
   if (_dRules.contains(rule) && surface.startsWith('t')) {
     surface = 'd${surface.substring(1)}';
   }
-  final isBack = _isBack(surface) ?? back;
+  final isBack = latinLastVowelBack(surface) ?? back;
   if (rule == 'part-an') return _participleAn(surface, isBack);
   if (rule == 'prog') return _progressive(surface);
   var variants = all;
@@ -157,7 +157,7 @@ String? ottomanSuffix(
 
 /// Whether the last vowel of [latin] is a back vowel, or null when it has
 /// no vowel.
-bool? _isBack(String latin) {
+bool? latinLastVowelBack(String latin) {
   final key = latinAccentKey(latin);
   for (var i = key.length - 1; i >= 0; i--) {
     if (_latinVowels.contains(key[i])) return _backVowels.contains(key[i]);
@@ -236,7 +236,7 @@ String? ottomanInflectedForm(String rootArabic, StripCandidate candidate) {
     final previous = i == 0 ? null : rules[i - 1];
     final next = i + 1 < rules.length ? rules[i + 1] : null;
     final nextSurface = i + 1 < suffixes.length ? suffixes[i + 1] : null;
-    back = _isBack(surface) ?? back;
+    back = latinLastVowelBack(surface) ?? back;
     final nCase = pronominal && next != null && _pronominalCases.contains(next);
     final String? written;
     if (rule == 'poss3sg' && nCase) {
@@ -288,7 +288,7 @@ bool _startsWithVowel(String latin) {
 /// The Ottoman spelling of the `-DIk` participle before another suffix:
 /// `دیغ` after a back vowel, `دیک` after a front one (UD BOUN: 44 to 0).
 String _participleDik(String latinSurface, bool? back) {
-  final isBack = _isBack(latinSurface) ?? back;
+  final isBack = latinLastVowelBack(latinSurface) ?? back;
   return isBack == false ? '\u062F\u06CC\u06A9' : '\u062F\u06CC\u063A';
 }
 

@@ -99,7 +99,8 @@ void main() {
     test('each Ottoman option has its Latin reading', () {
       final w = t.transliterate('ben').tokens.single;
       expect(w.readings, ['ben', 'beñ']);
-      expect(t.transliterate('kitabı').tokens.single.readings.first, 'kitâbı');
+      expect(
+          t.transliterate('kitabım').tokens.single.readings.first, 'kitâbım');
     });
 
     test('Latin options and passed-through words have no reading', () {
@@ -108,12 +109,21 @@ void main() {
       expect(t.transliterate('ben قلم').tokens.first.readings, [null]);
     });
 
-    test('an entry with a Turkish meaning comes before one without', () {
-      expect(t.transliterate('كتابى').tokens.single.options.first, 'kitâbı');
+    test('an exact entry comes before a stripped root (user decision)', () {
+      expect(
+          t.transliterate('كتابى').tokens.single.options, ['Kitâbî', 'kitâbı']);
     });
 
-    test('an izafet word is not guessed', () {
-      expect(t.transliterate('kitâb-ı').tokens.single.found, isFalse);
+    test('a vav on its own reads ve, the other readings follow', () {
+      final t = _over([
+        _e(1, 'vav', 'و'),
+        _e(2, 've', 'و'),
+        _e(3, 'kalem', 'قلم'),
+      ]);
+      final r = t.transliterate('قلم و قلم');
+      expect(r.text, 'kalem ve kalem');
+      expect(r.tokens[2].options, ['ve', 'vav']);
+      expect(t.transliterate('kalem ve kalem').text, 'قلم و قلم');
     });
 
     test('a word-final keheh shows as kaf only through ottomanDisplay', () {
@@ -122,6 +132,166 @@ void main() {
       expect(
           ottomanDisplay(_over([_e(1, 'pek', 'پک')]).transliterate('pek').text),
           'پك');
+    });
+  });
+
+  group('Arabic article on a small index', () {
+    final t = _over([
+      _e(1, 'sahib', 'صاحب'),
+      _e(2, 'Hayrât', 'خيرات', senses: 0),
+      _e(3, 'hayret', 'حيرت'),
+      _e(4, 'hasenât', 'حسنات'),
+      _e(5, 'fî', 'فی'),
+      _e(6, 'hakîka', 'حقيقه'),
+      _e(7, 'dâr', 'دار'),
+      _e(8, 'selâm', 'سلام'),
+      _e(9, 'el', 'ال'),
+      _e(10, 'nûr', 'نور'),
+    ]);
+
+    String sources(SentenceTransliteration r) =>
+        [for (final w in r.tokens) w.source].join();
+
+    test('a Latin construction is split into its words', () {
+      const s = "Sahibü'l-Hayrât ve'l-hasenât.";
+      final r = t.transliterate(s);
+      expect(r.text, 'صاحب الخيرات والحسنات.');
+      expect(sources(r), s);
+      expect([
+        for (final w in r.tokens)
+          if (w.isWord) w.source
+      ], [
+        'Sahibü',
+        "'l-Hayrât",
+        "ve'l-hasenât"
+      ]);
+      expect(r.tokens.where((w) => w.isWord).every((w) => w.found), isTrue);
+    });
+
+    test('an Ottoman construction is joined with the connecting vowel', () {
+      final r = t.transliterate('صاحب الخيرات والحسنات.');
+      expect(r.text, "sahibü'l-Hayrât ve'l-hasenât.");
+      expect(sources(r), 'صاحب الخيرات والحسنات.');
+    });
+
+    test('the connecting vowel follows vowel harmony', () {
+      expect(t.transliterate('دار الخيرات').text, "dâru'l-Hayrât");
+      expect(t.transliterate('نور الخيرات').text, "nûru'l-Hayrât");
+    });
+
+    test('a final long vowel is shortened before the article', () {
+      expect(t.transliterate('فی الحقيقه').text, "fi'l-hakîka");
+      expect(t.transliterate("fi'l-hakîka").text, 'فی الحقيقه');
+    });
+
+    test('sun letters assimilate the article in Latin only', () {
+      expect(t.transliterate('دار السلام').text, "dâru's-selâm");
+      expect(t.transliterate("Dârü's-selâm").text, 'دار السلام');
+      expect(t.transliterate('es-selâm').text, 'السلام');
+      expect(t.transliterate('السلام').text, 'es-selâm');
+    });
+
+    test('li and the article are written لل', () {
+      expect(t.transliterate("li'l-hasenât").text, 'للحسنات');
+      expect(t.transliterate('للحسنات').text, "li'l-hasenât");
+    });
+
+    test('ayn and hamza apostrophes are not articles', () {
+      expect(parseLatinArticle("va'z-ı"), isNull);
+      expect(parseLatinArticle("Ka'b-ı"), isNull);
+      expect(parseLatinArticle("Murabba'a-i"), isNull);
+      expect(parseLatinArticle("Dârü'r-selâm"), isNull);
+      expect(t.transliterate("Ka'b-ı").tokens, hasLength(1));
+    });
+
+    test('a word that is in the dictionary is not read as an article', () {
+      final w = t.transliterate('اللر').tokens.single;
+      expect(w.options.first, 'eller');
+      expect(w.options, isNot(contains(startsWith("'"))));
+    });
+
+    test('an article word does not link to an inflected word', () {
+      expect(t.transliterate('اللر الخيرات').text, 'eller el-Hayrât');
+    });
+
+    test('an unknown part keeps its source text, the rest is spelled', () {
+      final r = t.transliterate("Sahibü'l-Zeynep");
+      expect(r.tokens.first.text, 'صاحب');
+      expect(r.tokens.last.found, isFalse);
+      expect(r.tokens.last.text, "'l-Zeynep");
+    });
+
+    test('an exact hit comes before a root with a foreign suffix', () {
+      expect(t.spell('hayrât', toOttoman: true).first.text, 'خيرات');
+    });
+
+    test('each article option reads with its article', () {
+      final r = t.transliterate("Sahibü'l-Hayrât ve'l-hasenât");
+      final words = r.tokens.where((w) => w.isWord).toList();
+      expect(words[1].readings.first, 'el-Hayrât');
+      expect(words[2].readings.first, "ve'l-hasenât");
+    });
+  });
+
+  group('Persian izafet on a small index', () {
+    final t = _over([
+      _e(1, 'edebiyât', 'ادبیات'),
+      _e(2, 'cedîde', 'جدیده'),
+      _e(3, 'nâme', 'نامه'),
+      _e(4, 'hümâyûn', 'همایون'),
+      _e(5, 'ma\'nâ', 'معنی'),
+      _e(6, 'temâşâ', 'تماشا'),
+      _e(7, 'serây', 'سرای'),
+      _e(8, 'emr', 'امر'),
+    ]);
+
+    test('after a consonant the izafet is not written', () {
+      expect(t.transliterate('edebiyât-ı cedîde').text, 'ادبیات جدیده');
+      expect(t.transliterate('emr-i').tokens.single.readings, ['emr-i']);
+    });
+
+    test('a silent h stays, then ۀ is offered', () {
+      final w = t.transliterate('nâme-i hümâyûn').tokens.first;
+      expect(w.options, ['نامه', 'نامۀ']);
+      expect(w.readings, ['nâme-i', 'nâme-i']);
+    });
+
+    test('after ا a ی is written, and a final ی read â becomes ای', () {
+      expect(t.transliterate('temâşâ-yı').text, 'تماشای');
+      expect(t.transliterate("ma'nâ-yı").text, 'معنای');
+    });
+
+    test('a written izafet is read in Latin', () {
+      expect(t.transliterate('نامۀ همایون').text, 'nâme-i hümâyûn');
+      expect(t.transliterate('نامهٔ').text, 'nâme-i');
+      expect(t.transliterate('تماشای').text, 'temâşâ-yı');
+    });
+
+    test('an izafet that is not written is not added', () {
+      expect(t.transliterate('ادبیات جدیده').text, 'edebiyât cedîde');
+    });
+
+    test('a word ending in ای keeps its own reading first', () {
+      expect(t.transliterate('سرای').tokens.single.options.first, 'serây');
+    });
+
+    test('an unwritten izafet on a silent h is the last option', () {
+      final r = t.transliterate('نامه همایون');
+      expect(r.text, 'nâme hümâyûn');
+      expect(r.tokens.first.options.last, 'nâme-i');
+      expect(t.transliterate('نامه').tokens.single.options,
+          isNot(contains('nâme-i')));
+    });
+
+    test('pure functions', () {
+      expect(parseLatinIzafet('edebiyât-ı')!.head, 'edebiyât');
+      expect(parseLatinIzafet('ma\'nâ-yı')!.suffix, '-yı');
+      expect(parseLatinIzafet('kitâb'), isNull);
+      expect(arabicIzafetHead('ادبیات'), isNull);
+      expect(latinIzafetForm('edebiyât', 'ادبیات'), 'edebiyât-ı');
+      expect(latinIzafetForm('emr', 'امر'), 'emr-i');
+      expect(latinIzafetForm('saha', 'ساحه'), 'saha-i');
+      expect(latinIzafetForm('semâ', 'سما'), 'semâ-yı');
     });
   });
 
@@ -147,12 +317,46 @@ void main() {
     });
 
     test('Ottoman sentence to Latin', () {
-      expect(t.transliterate('كتابى براقمشدم.').text, 'kitâbı bırakmıştım.');
+      final r = t.transliterate('كتابى براقمشدم.');
+      expect(r.text, 'Kitâbî bırakmıştım.');
+      expect(r.tokens.first.options, contains('kitâbı'));
+    }, skip: skip);
+
+    test('the Arabic article in both directions', () {
+      expect(t.transliterate("Sahibü'l-Hayrât ve'l-hasenât.").text,
+          'صاحب الخيرات والحسنات.');
+      expect(t.transliterate('صاحب الخيرات والحسنات.').text,
+          "sahibü'l-Hayrât ve'l-hasenât.");
+      expect(t.transliterate('فی الحقيقه').text, 'filhakîka');
+    }, skip: skip);
+
+    test('the Persian izafet', () {
+      expect(t.transliterate('edebiyât-ı cedîde').text, 'ادبیات جدیده');
+      expect(t.transliterate('nâme-i hümâyûn').tokens.first.options,
+          containsAllInOrder(['نامه', 'نامۀ']));
+      expect(t.transliterate("ma'nâ-yı").text, 'معنای');
+      expect(t.transliterate('نامۀ همایون').text, 'Nâme-i hümâyûn');
+    }, skip: skip);
+
+    test('a vav on its own is ve', () {
+      expect(t.transliterate('كتاب و قلم').tokens[2].options.first, 've');
+    }, skip: skip);
+
+    test('a phrase the dictionary has keeps its headword', () {
+      expect(t.transliterate('دار السلام').tokens.single.options,
+          contains("Dâru's-Selâm"));
+    }, skip: skip);
+
+    test('Turkish el before a suffix is not an article', () {
+      expect(t.transliterate('اللرينى').tokens.single.options,
+          contains('ellerini'));
+      expect(
+          t.transliterate('اللرينى العقول').text, startsWith('âllarını el-'));
     }, skip: skip);
 
     test('Latin sentence to Ottoman', () {
       final r = t.transliterate('Kitabı buraya');
-      expect(r.text, 'کتابی بورایه');
+      expect(r.text, 'كتابی بورایه');
       expect(r.tokens.every((w) => w.found), isTrue);
     }, skip: skip);
   });

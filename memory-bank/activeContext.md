@@ -3,7 +3,24 @@
 ## Current focus
 Phase 5: translating the user's HTML design ("Top-Anchored with Recent") into Flutter. The user tests every change on their phone (SM-N950F, Android 9) and asks for changes. Done so far: tokens/theme, search bar, EntryHeader, search rule "written like the query", the step-4 changes (prompt, app bar, debug mode, dark mode, splash, back button, Ottoman scripts dialog with font choice), steps 5–12: the derived Ottoman spelling of an inflected query, shown in the header while the ResultTile keeps the root, and step 13: long press copies the Ottoman spelling with an accent-colored AppToast, and step 14: wide dialog samples shrink instead of wrapping, step 15: the -dık participle is written with د, step 16: a sülüs sample (Lugat Sülüs, patched Layla Thuluth) in the scripts dialog, step 17: tapping an entry in a ResultTile searches its Latin spelling (else Arabic), and step 18 (2026-12-06): the empty-screen prompt rotates through six texts every 5 s, the old one fading out before the next fades in (examples in parentheses on their own line), and the search bar accepts at most 100 characters (waiting for the phone test), and step 19 (2026-12-06): an inflected Ottoman query shows its derived Latin form in `EntryHeader.Latin` (`كتابلرمدن` → `kitâblarımdan`; the root's Latin spelling when a suffix has no Latin form), confirmed working on the phone by the user (2026-12-06). Details are in progress.md.
 
-## Çeviri screen and "Ek bekleniyor" (2026-12-06, waiting for the phone test)
+Latest work (2026-12-06): the Çeviri screen learns Arabic/Persian grammar (terkîbler), one step at a time; see the next section.
+
+## Çeviri: Arabic and Persian grammar (2026-12-06, steps 1–2 done, step 2 waiting for the phone test)
+- User request: the Çeviri screen must handle Arabic grammar such as `Sahibü'l-Hayrât ve'l-hasenât.`, Ottoman ⇄ Latin. Plan: `/home/batug/.claude/plans/memory-bank-the-translation-m-atomic-kahan-of-808484a5-2be8-4768-9b09-bd66c93d2592.md`. Four steps, one at a time, stopping for the phone test after each:
+  1. Arabic article (`'l-`, `ve'l-`, `bi'l-`, `li'l-`, sun letters): done, confirmed on the phone by the user.
+  2. Persian izafet: done, waiting for the phone test.
+  3. Persian conjunction ü/u: next.
+  4. Arabic tenvin -en (`tesadüfen` ⇄ `تصادفاً`): needs the user's choice on writing the tenvin mark ً.
+- User decisions:
+  - Article: the Latin connecting vowel follows vowel harmony (back → u, front → ü: `Sâhibü'l-`, `Dâru's-`); the DB sources are split 50/50.
+  - A lone `و` is the conjunction `ve` (first option; `vav`, `u` follow). Step 3 keeps `ve` first.
+  - Izafet: Latin two-way `-ı/-i` (`-i` after a silent h, `-yı/-yi` after ا/و); Ottoman silent ه unchanged first, `ۀ` second; after a consonant the izafet is never added in Ottoman → Latin. An unwritten izafet on ه/ة is offered only as the last option (`نامه همایون` → `Nâme` … `Nâme-i`) when another word follows.
+  - Ranking (after the phone report `نامه همایون` → `nâma hümâyûn`): exact hits rank first in Çeviri, even without senses. Accepted cost: `كتابى` → `Kitâbî` first, `kitâbı` second.
+- Eval, BOUN test split, first right: Latin → Ottoman 63.9% (before) → 69.4%, Ottoman → Latin 58.1% → 64.1%.
+- Phone test for step 2: `cd lugatapp && fvm flutter run --release`, then `edebiyât-ı cedîde`, `nâme-i hümâyûn` (tap: نامه / نامۀ), `ma'nâ-yı`, `نامۀ همایون`, and `نامه همایون` (tap: `Nâme-i` last).
+- Uncommitted at this update: all of steps 1–2 (`arabic_article.dart`, `izafet.dart`, `sentence_transliteration.dart`, tests, memory bank). Details: progress.md, "Çeviri: Arabic article constructions" and "Çeviri: Persian izafet".
+
+## Çeviri screen and "Ek bekleniyor" (2026-12-06, done; the user has used the screen on the phone)
 - User request: a section where a whole sentence is typed in Ottoman or Latin letters and written in the other script. It shows spelling only, never meanings; spelling accuracy comes first. Plan: `/home/batug/.claude/plans/let-s-put-a-translation-prancy-lantern-of-ef8abcac-134e-4698-bbfb-05461aa54f84.md`.
 - User decisions:
   - The screen opens from an app-bar icon (`Icons.translate`, tooltip `Çeviri`) on the search screen, in the current style.
@@ -15,8 +32,7 @@ Phase 5: translating the user's HTML design ("Top-Anchored with Recent") into Fl
   - "Normal kelime aramada" a query cut off inside a suffix (`yapd`) must not say "bulunamadı". It now shows `yapd-` with the meta `Ek bekleniyor` (wording accepted by the user).
   - The Çeviri result is drawn in the highlight color. `accent` (#4B3621) is unreadable on the dark background, so `primary` is used; the user agreed to keep `primary`.
   - Every Ottoman option in the spellings sheet shows its Latin reading.
-- Commits: `3b67766` (Çeviri, suffix fixes, Ek bekleniyor) is on `main`, not pushed. The color and readings change is uncommitted at this update.
-- Phone test: `cd lugatapp && fvm flutter run --release`, then try `Kitabı buraya bırakmıştım.` (→ `کتابی بورایه براقمشدم.`) and the reverse, a tap on an underlined word, and `yapd` in the search screen.
+- Commits on `main`: `3b67766` (Çeviri, suffix fixes, Ek bekleniyor), `9bc58fb` (translator added: color and readings).
 - Details: progress.md, "Çeviri" sections.
 
 On 2026-12-05/06 the app was prepared for Google Play (name, package id, icons, splash logo, store listing, version on the license page); see "Play preparation" below.

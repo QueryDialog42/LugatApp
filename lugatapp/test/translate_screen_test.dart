@@ -23,6 +23,18 @@ class _FakeTranslator implements SentenceTranslator {
   @override
   SentenceView transliterate(String sentence) {
     sentences.add(sentence);
+    if (sentence.contains("'l-")) {
+      return const SentenceView(true, [
+        WordView('Sahibü', isWord: true, options: ['صاحب']),
+        WordView('', isWord: false, options: [' ']),
+        WordView(
+          "'l-Hayrât",
+          isWord: true,
+          options: ['الخيرات', 'الحيرتات'],
+          readings: ['el-Hayrât', null],
+        ),
+      ]);
+    }
     if (sentence.contains('ک')) {
       return const SentenceView(false, [
         WordView('کتابی', isWord: true, options: ['kitâbı', 'Kitâbî']),
@@ -179,6 +191,29 @@ void main() {
     await t.pumpAndSettle();
 
     expect(t.widget<RichText>(_output).text.toPlainText(), 'بك Zeynep اوقودم،');
+  });
+
+  testWidgets('a split article construction joins and stays choosable', (
+    t,
+  ) async {
+    await t.pumpWidget(
+      _app(
+        TranslateScreen(
+          translator: _FakeTranslator(),
+          liveDelay: Duration.zero,
+        ),
+      ),
+    );
+    await t.enterText(find.byType(TextField), "Sahibü'l-Hayrât");
+    await t.pump();
+    expect(t.widget<RichText>(_output).text.toPlainText(), 'صاحب الخيرات');
+
+    (_span(t, 'الخيرات').recognizer! as dynamic).onTap();
+    await t.pumpAndSettle();
+    expect(find.text('el-Hayrât'), findsOneWidget);
+    await t.tap(find.text('الحيرتات'));
+    await t.pumpAndSettle();
+    expect(t.widget<RichText>(_output).text.toPlainText(), 'صاحب الحيرتات');
   });
 
   testWidgets('long-pressing the result copies it', (t) async {

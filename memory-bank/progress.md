@@ -371,6 +371,32 @@
 - Performance: transliteration runs on the UI thread; fast on desktop. If a long sentence stutters on the phone, move it to a background worker.
 - Tests: `sentence_transliteration_test.dart`; `translate_screen_test.dart`; `integration_test/translate_test.dart` (Linux desktop, bundled DB) passes. The project notes say no phone runs and no PNG screenshots, so the screen was checked by the integration test.
 
+## Çeviri: Arabic article constructions (2026-12-06, user request, step 1 of 4)
+- User: Çeviri must handle Arabic grammar, e.g. `Sahibü'l-Hayrât ve'l-hasenât.`, Ottoman ⇄ Latin. Plan: `/home/batug/.claude/plans/memory-bank-the-translation-m-atomic-kahan-of-808484a5-2be8-4768-9b09-bd66c93d2592.md`.
+- User decisions: the connecting vowel follows vowel harmony (back → u, front → ü; the DB's 393 apostrophe compounds split about 50/50, so it is a convention). Scope: Arabic article (step 1), Persian izafet (2), Persian conjunction ü/u (3), Arabic tenvin -en (4), one step at a time.
+- Step 1 done: `lib/src/arabic_article.dart` (`parseLatinArticle`, `parseArabicArticle`, `latinArticleForm`, `latinConnective`, `ottomanArticle`), wired in `SentenceTransliterator` (`_toOttomanWord`, `_toLatinWord`, `_joinArticles`). `ottoman_form.dart` `_isBack` became public `latinLastVowelBack`.
+- Results (real DB): `Sahibü'l-Hayrât ve'l-hasenât.` → `صاحب الخيرات والحسنات.` and back → `sahibü'l-Hayrât ve'l-hasenât.`; `fi'l-hakika` → `فی الحقيقه`; `دار السلام` → `dârüsselam` (DB headword, `Dâru's-Selâm` second).
+- Ranking change (needed: `hayrât` gave `حيرتات` = hayret + Arabic plural first): a stripped hit with a foreign suffix now ranks after exact hits. Eval: BOUN test L→O 63.9 → 64.0% first right, O→L 58.1 → 58.5%; train 63.4 → 63.4%, 60.2 → 60.8%. Plain exact-first scored higher (test 66.0% / 61.8%, train 65.5% / 64.1%) but put `Kitâbî` (no senses) before `kitâbı` for `كتابى`; offered to the user, not applied at first; applied later the same day by user decision (see the izafet section).
+- Limits: fused spellings (`sahibülhayrat`) are split only if the DB has them. `نور الدين` → `nur âledin`: the whole word has stripped readings (âlet + -in), so it is not linked and `ed-din` is only an option. Turkish `el` inflections stay first by design.
+- Tests: lugat_core 289 pass (13 new article tests, 3 real-DB); app 86 pass (real-DB construction, split tokens join and stay choosable).
+- User rule (2026-12-06): a vav written on its own (`و`) is the Turkish conjunction `ve`. `spell()` moves the `ve` option first for a lone `و` (Ottoman → Latin); `vav` and `u` stay as alternatives. Before: `كتاب و قلم` → `kitâb vav gûlum`. Eval BOUN test O→L 58.5 → 60.7% first right. `و الحسنات` written apart still reads `ve'l-hasenât`.
+- Confirmed working on the phone by the user (2026-12-06).
+
+## Çeviri: Persian izafet (2026-12-06, step 2 of 4)
+- Step 1 (Arabic article + lone vav = ve) confirmed working on the phone by the user (2026-12-06).
+- User decisions, from UD BOUN counts (280 izafet tokens):
+  - Latin is two-way: `-ı`/`-i` by the last vowel after a consonant (104/106, `-u` once); `-i` after a silent h (56 of 58: `nokta-i`, `saha-i`); `-yı`/`-yi` after ا/و (`ma'nâ-yı`).
+  - Ottoman: after a consonant nothing is written; a silent ه stays unchanged first (BOUN 51 of 57), `ۀ` second (the DB's compounds use ۀ, 383 entries); after ا/و a ی is added; a final ی read â becomes `ای` (`معنی` → `معنای`, BOUN `معناى`).
+  - Ottoman → Latin: an izafet after a consonant is invisible and never added (`ادبیات جدیده` → `edebiyât cedîde`). Only written ones are read: `ۀ`/`هٔ` (izafet first) and final ی after ا/و (after any exact hit of the whole word: `سرای` → serây).
+- Code: `lib/src/izafet.dart` (`parseLatinIzafet`, `ottomanIzafetForms`, `arabicIzafetHead`, `izafetMarked`, `latinIzafetForm`); `SentenceTransliterator.spell()` handles izafet in both directions (the old "izafet not guessed" early return is gone). The head is spelled from exact hits only (`_spellWord(exactOnly:)`), else any hit: `nâme` has `nâm`+`-e` before the exact `Nâme` with the same spelling.
+- Eval BOUN test, Latin → Ottoman: found 92.4 → 96.2%, first right 64.0 → 67.4%, among options 76.5 → 80.2% (train first right 63.4 → 65.8%). Ottoman → Latin 60.8% (izafet tokens are skipped there).
+- Not handled: a separate hamza token (`نقطه ء`, 6 in BOUN).
+- User phone report (2026-12-06): `نامه همایون` gave `nâma hümâyûn`: `nâm` + dative `-a` (sensed) outranked the exact `Nâme` (no senses), and the izafet is unwritten on an unchanged ه.
+  - User decision: exact hits first. Tiers are now exact+senses, exact, stripped Turkish+senses, stripped foreign+senses, rest. Eval BOUN test: L→O first right 67.4 → 69.4%, O→L 60.8 → 64.1%; train 65.8 → 68.0%, 63.3 → 66.6%. Accepted cost: `كتابى` → `Kitâbî` first, `kitâbı` second; `Kitabı` → `كتابی` (same look as کتابی). Tests that pinned kitâbı were updated.
+  - Only demoting `strippedWeak` was also measured (test L→O 68.2%, O→L 60.8%) and dropped: it also gave Kitâbî and gained less.
+  - User decision: an unwritten izafet on ه/ة is offered as the last option only (`Nâme-i`), for a word with an exact hit followed by another word. BOUN: only 44 of 1,298 ه-final words carry an izafet.
+- Tests: lugat_core 299 pass; app 86 pass. Waiting for the user's phone test.
+
 ## Ottoman suffix spellings measured on UD BOUN (2026-12-06, user approved all six)
 - Evidence: counts from BOUN train + test (`/tmp/.../evidence.py`, not kept). The tables were built for stripping, not generating, so ties used to pick the first listed variant.
 - Fixes in `ottoman_form.dart`:
@@ -441,6 +467,7 @@
 - Website `lugat-site/` (licenses + privacy, TR/EN) built 2026-12-06 (`tools/build_site_assets.py`); hosted at https://lugathome.pages.dev. The in-app license page now shows only the name, version, Powered by Flutter and the site link (url_launcher) (2026-12-06).
 - Play release: 1024×500 feature graphic, screenshots, privacy policy URL, Data safety form, release signing key (release still signs with the debug key), AAB build.
 - Phase 6: performance, APK size, release docs.
+- Çeviri grammar steps 3 (Persian conjunction ü/u ⇄ و, `ve` stays first) and 4 (Arabic tenvin -en; ask about writing ً).
 
 ## Known issues / limits
 - The DB now holds 72,212 entries (73,082 before the broken-spelling cleanup); 11,850 have Turkish glosses (3,479 of them only `en-pivot`), the rest are spelling-only, mostly index headwords. `kalem` exists since the index (#8480, no senses); `kitap` and `hak` still resolve through voicing/skeleton to `kitâb` and `hakk`.
@@ -452,7 +479,8 @@
   - Words with more than 15 suffixes (the limit is the suffix count of the longest Turkish word).
   - `-cesine` is not in the suffix table (not attested in the UD BOUN treebank), so `…denmişcesine` still returns nothing.
   - Passive -n after vowel stems (`yuvarlandı`), excluded on purpose.
-- Stripper does not handle Persian prefixes (bî-, nâ-), the Arabic article el-/'l-, `sabahki`, or `benimki`.
+- Stripper does not handle Persian prefixes (bî-, nâ-), the Arabic article el-/'l-, `sabahki`, or `benimki`. (The Çeviri screen handles the article and the izafet on its own; the search screen does not.)
+- Çeviri limits: fused article spellings (`sahibülhayrat`) only via DB headwords; `نور الدين` → `nur âledin` (whole-word stripped readings block linking); a separate hamza token (`نقطه ء`) is not read as izafet; an izafet after a consonant is never added in Ottoman → Latin.
 - Persian suffixes -nâk, -zâde, -vâr, -bâz, -keş, -perest, -şinâs were added from memory (unverified).
 - Missing roots can yield wrong but grammatical parses (`قلمدن` → `قل` + م + دن because `قلم` is absent).
 - Source data error: entry `م` is transliterated `lam`. Needs human verification.
@@ -514,6 +542,9 @@
 - 2026-12-06, license page name (user): `LicensePage` shows `Lügât` (`LicensesScreen.applicationName`, now `LÜGÂT`) in the app bar title's style: primary color, w700 with `wght` 700. Done by wrapping `LicensePage` in a `Theme` whose `headlineSmall` carries that style (the page draws the name with `headlineSmall`; size unchanged). On 2026-12-06 the user also asked for the text `LÜGÂT` (was `Lügât`); it is a literal in `licenses_screen.dart` because `search_screen.dart` already imports that file. New test for both themes; app 59 tests pass.
 - 2026-12-06, version on the license page (user): `Sürüm 0.1.0 (1)` (`LicensesScreen.versionLabel`; the build number is omitted when empty) via `LicensePage.applicationVersion`, read with `package_info_plus`. The user asked for it under "Powered by Flutter", but `LicensePage` draws name → version → legalese → "Powered by Flutter" in a fixed order; the user chose "under LÜGÂT" over a custom license page. `LicensesScreen` is now a `StatefulWidget` that creates the `PackageInfo` future in its state: a static future, created in the first test's fake-async zone, never completed in later tests. Tests: app 61 pass (version shown under the name; label without build number); `fvm flutter build apk --debug` builds.
 - 2026-12-06, the user committed the Play preparation (`241cdcb`, `91068f5`) and bumped the version to `0.1.1+1` (uncommitted at this update).
+
+- 2026-12-06, Çeviri Arabic article (user): split constructions into words, connecting vowel by harmony; lone `و` = `ve` (user rule). Step 1 confirmed on the phone.
+- 2026-12-06, Çeviri Persian izafet (user): two-way -ı/-i, silent ه unchanged then ۀ, no guessed izafet after a consonant; unwritten izafet on ه/ة only as the last option. Exact hits first in Çeviri ranking (Kitâbî before kitâbı accepted). BOUN test first right: L→O 69.4%, O→L 64.1%.
 
 ## Startup speed: no loading screen (2026-12-06, user request)
 - User: the app should open instantly after the splash. Before, `LugatApp` showed `Sözlük hazırlanıyor…` in a `FutureBuilder` until `SqliteDictionary.open()` finished, so the splash was followed by a plain loading screen.
