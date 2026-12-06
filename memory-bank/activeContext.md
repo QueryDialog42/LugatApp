@@ -3,7 +3,7 @@
 ## Current focus
 Phase 5: translating the user's HTML design ("Top-Anchored with Recent") into Flutter. The user tests every change on their phone (SM-N950F, Android 9) and asks for changes. Done so far: tokens/theme, search bar, EntryHeader, search rule "written like the query", the step-4 changes (prompt, app bar, debug mode, dark mode, splash, back button, Ottoman scripts dialog with font choice), steps 5–12: the derived Ottoman spelling of an inflected query, shown in the header while the ResultTile keeps the root, and step 13: long press copies the Ottoman spelling with an accent-colored AppToast, and step 14: wide dialog samples shrink instead of wrapping, step 15: the -dık participle is written with د, step 16: a sülüs sample (Lugat Sülüs, patched Layla Thuluth) in the scripts dialog, step 17: tapping an entry in a ResultTile searches its Latin spelling (else Arabic), and step 18 (2026-12-06): the empty-screen prompt rotates through six texts every 5 s, the old one fading out before the next fades in (examples in parentheses on their own line), and the search bar accepts at most 100 characters (waiting for the phone test), and step 19 (2026-12-06): an inflected Ottoman query shows its derived Latin form in `EntryHeader.Latin` (`كتابلرمدن` → `kitâblarımdan`; the root's Latin spelling when a suffix has no Latin form), confirmed working on the phone by the user (2026-12-06). Details are in progress.md.
 
-Latest work (2026-12-06, evening): a browser extension and a GNOME Shell extension; see the next section. Before that the Çeviri screen learned Arabic/Persian grammar (terkîbler); see "Çeviri: Arabic and Persian grammar".
+Latest work (2026-12-06, late evening): security audit of the `material_ui` migration (Secure), Flutter pinned to 3.50.2 in the three `.fvmrc` files, `third_party_notices.txt` regenerated, and the site deployed (`5d847bd2`), all uncommitted; see "Browser and GNOME Shell extensions". Before that: a browser extension and a GNOME Shell extension; see the next section. Before that the Çeviri screen learned Arabic/Persian grammar (terkîbler); see "Çeviri: Arabic and Persian grammar".
 
 ## Browser and GNOME Shell extensions (2026-12-06)
 - User question: can the project also be a Linux/GNOME or Chrome extension? The user meant a GNOME Shell extension, not a desktop app. Chrome only on two conditions: no harm to the app or the web support, and no test release.
@@ -20,7 +20,8 @@ Latest work (2026-12-06, evening): a browser extension and a GNOME Shell extensi
 - Material → `material_ui` migration, second time (2026-12-06, uncommitted): all 25 files that imported `package:flutter/material.dart` (lib, test, integration_test, `main.dart` included) now import `package:material_ui/material_ui.dart`. `pubspec.yaml` has `material_ui: ^1.12.0`. The lock adds `material_ui 1.12.0`, `cupertino_ui 1.1.7`, `intl 0.20.3` and `flutter_localizations`, and raises the Flutter floor to 3.47.0. This removes the 25 `deprecated_member_use` infos (Flutter 3.50 deprecates `material.dart`).
   - Security audit by Claude (user request, 2026-12-06), result Secure. The packages are official (`flutter/packages` repo), with their sha256 pinned in the lock. They have no build hooks and no network code: `dart:io` appears only for `Platform`, so the offline rule holds.
   - Verified by the user: `fvm flutter analyze` "No issues found!", `fvm flutter test` 116 pass.
-  - Audit observations, not acted on: `lugatapp/.fvmrc` floats on `stable` while the lock needs ≥ 3.47 (pinning an exact version would make builds reproducible). The bundled packages changed, so regenerate `lugat-site/licenses/third_party_notices.txt` (`tools/build_site_assets.py`) before the next deploy.
+  - Flutter pinned (user request, 2026-12-06, uncommitted): the `.fvmrc` of `lugatapp`, `packages/lugat_core` and `packages/lugat_helper` now say `3.50.2` instead of `stable`. Details in techContext.md. Afterwards lugat_core analyze was clean with 309 tests passing, and the app analyze was clean with 116 tests passing.
+  - `third_party_notices.txt` regenerated (user request, 2026-12-06, uncommitted; deployed in `5d847bd2`): a release APK was built on 3.50.2 (`fvm flutter build apk --release`, 3 GB cap), then `tools/build_site_assets.py` was run. Added: `material_ui`, `cupertino_ui`, `intl`, `vector_math`. `flutter_localizations` falls under the Flutter SDK license. Only the notices file changed; fonts and logos are byte-identical. `REQUIRED_PACKAGES` in the script now includes `material_ui`, so NOTICES from a build before the migration are rejected as stale.
 - Open:
   - The unused `--panel` mode in `my_application.cc` (committed in `5587f6b`): keep or revert? Asked twice, not answered yet.
   - Not committed: the `material_ui` migration (25 files, `pubspec.yaml`, `pubspec.lock`). Commit only when the user asks. The 4 GNOME fixes and the first auto-fix revert were committed in `2df549d`.
@@ -92,19 +93,19 @@ Between steps 15 and the next UI step, two data/search changes landed: compound 
 - `main.dart` no longer registers the font OFL/FONTLOG texts; the files stay bundled as assets (OFL needs the license with each copy).
 - Release manifest still requests no permissions (checked after adding url_launcher); the `https` VIEW intent is in `<queries>`. The site's privacy pages mention the link; `third_party_notices.txt` was regenerated with url_launcher.
 
-## Web version on the site (2026-12-06, done locally, not deployed yet)
+## Web version on the site (2026-12-06, deployed)
 - User request: move the web build of the app into lugat-site. Plan: `/home/batug/.claude/plans/bu-uygulaman-n-weble-al-an-humble-liskov-of-b3a361ad-bac8-4d90-8bd4-909006f4881e.md`.
 - User choices: served at `/app/` (`lugathome.pages.dev/app/`), existing page URLs unchanged; the build output is not committed (`lugat-site/app/` is gitignored, generated by `tools/build_site_app.py`); a menu link and a privacy update.
 - Done: `tools/build_site_app.py` (memory-capped `fvm flutter build web --release --base-href=/app/`, copy without `.map`, 25 MiB per-file check: 60 files, 64.6 MiB, `lugat.db` 21.8 MB); nav link `Web'de kullan` / `Use on the web` on the four pages and in `index.html`; privacy TR/EN: intro covers the web version, new "Web sürümü" / "Web version" section (search in the browser, settings only in localStorage, no update check, no external requests, how to clear), "Bu web sitesi" now says only `/app/` runs scripts. README: new "Web'de kullan" section and a web paragraph under Gizlilik.
 - No `_redirects` rule for `/app`: Pages already redirects `/app` → `/app/` for a folder with index.html, and a manual rule risks a loop.
 - Checked locally (`http.server` on lugat-site): `/app/` 200 with base href `/app/`, DB/wasm/CanvasKit 200, splash screenshot OK, privacy page shows the new nav and text. A search in the browser has not been checked yet (headless capture shows only the splash).
-- Open: the user's search test in Zen, then "deploy et" (the README link to `/app/` is dead until then).
+- Deployed in `5d847bd2` (2026-12-06, rebuilt after the `material_ui` migration). Claude cannot reach pages.dev from its shell, so the user should check a search at `lugathome.pages.dev/app/` and the new `licenses/third_party_notices.txt`.
 
 ## Site deploy (user rule, 2026-12-06)
 - Hosting: Cloudflare Pages project `lugathome` (`https://lugathome.pages.dev`), direct upload, not connected to git. A commit or push does not update the site.
 - Deploy command, run from the repo root: `wrangler pages deploy lugat-site --project-name lugathome --branch main --commit-dirty=true` (`--branch main` is production). Wrangler is installed and logged in on this machine.
-- When the user says "deploy et", Claude runs the deploy itself. Do not deploy without that instruction. If the app version changed, run `tools/build_site_assets.py` first.
-- Deploys by Claude: 2026-12-06 `59587952` (old Turkish file names), then `6816235d` (English file names + `_redirects`), then `2477ec42` (imlâ kılavuzu lead).
+- When the user says "deploy et", Claude runs the deploy itself. Do not deploy without that instruction. If the app version or the bundled packages changed, run `tools/build_site_assets.py` first (after a fresh release APK build). If the app code or DB changed, run `tools/build_site_app.py` first.
+- Deploys by Claude: 2026-12-06 `59587952` (old Turkish file names), then `6816235d` (English file names + `_redirects`), then `2477ec42` (imlâ kılavuzu lead), then `5d847bd2` (2026-12-06: new `third_party_notices.txt` and `/app/` rebuilt with `tools/build_site_app.py` after the `material_ui` migration; wrangler: 5 new files, 79 already uploaded).
 - curl from Claude's shell to pages.dev gets "connection reset", so the live site cannot be checked from here.
 
 ## Sülüs font for the scripts dialog (2026-12-05, step 16, done)
@@ -216,7 +217,8 @@ Between steps 15 and the next UI step, two data/search changes landed: compound 
 ## Next steps
 0. GNOME extension: done, confirmed by the user and committed (`2df549d`). Still open: the `--panel` mode question. The `material_ui` migration is uncommitted (analyze clean, 116 tests pass).
 1. Wait for the user's feedback from the phone (Çeviri screen, Ek bekleniyor, Play preparation, splash, license page).
-   - Web version on the site: the user's search test at `/app/`, then deploy on "deploy et" (run `tools/build_site_app.py` first if the app or DB changed).
+   - Web version on the site: deployed (`5d847bd2`); waiting for the user's check of a search at `/app/` and of the new notices.
+   - Commit when the user asks: the `material_ui` migration, the three `.fvmrc` pins, `lugatapp/.vscode/settings.json`, `tools/build_site_assets.py`, `lugat-site/licenses/third_party_notices.txt` and the memory bank.
    - Commit the Çeviri color + readings change when the user asks.
    - Remaining transliteration errors on UD BOUN, offered to the user as a later round:
      - root spelling ranked second (`doğru` → `طوغری`);

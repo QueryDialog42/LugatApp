@@ -464,7 +464,7 @@
 ## Left to build
 - Phase 5: MatchCard ("öneriler" cards for the other results), overall layout polish, then the license/sources screen design. The hamburger drawer is no longer needed for the theme (the Dark mode switch replaced it); ask the user whether a drawer is still wanted.
 - Remove or hide the Debug mode switch before release.
-- Website `lugat-site/` (licenses + privacy, TR/EN) built 2026-12-06 (`tools/build_site_assets.py`); hosted at https://lugathome.pages.dev. The web app is served at `/app/` from the gitignored `lugat-site/app/` (`tools/build_site_app.py`, 2026-12-06; not deployed yet). The in-app license page now shows only the name, version, Powered by Flutter and the site link (url_launcher) (2026-12-06).
+- Website `lugat-site/` (licenses + privacy, TR/EN) built 2026-12-06 (`tools/build_site_assets.py`); hosted at https://lugathome.pages.dev. The web app is served at `/app/` from the gitignored `lugat-site/app/` (`tools/build_site_app.py`, 2026-12-06; deployed in `5d847bd2`). The in-app license page now shows only the name, version, Powered by Flutter and the site link (url_launcher) (2026-12-06).
 - Play release: 1024×500 feature graphic, screenshots, privacy policy URL, Data safety form, release signing key (release still signs with the debug key), AAB build.
 - Phase 6: performance, APK size, release docs.
 - Çeviri grammar steps 3 (Persian conjunction ü/u ⇄ و, `ve` stays first) and 4 (Arabic tenvin -en; ask about writing ً).
@@ -581,4 +581,5 @@
 - A first, partial IDE auto-fix (`5587f6b`/`cfe46de`) was reverted in `2df549d`. The second migration is complete: 25 files (lib, test, integration_test, `main.dart`) import `package:material_ui/material_ui.dart`, and `pubspec.yaml` has `material_ui: ^1.12.0`. The lock adds `cupertino_ui 1.1.7`, `intl 0.20.3` and `flutter_localizations`. Flutter floor 3.44.0 → 3.47.0.
 - Security audit (Claude, user request): Secure. Official `flutter/packages` packages, sha256 pinned, no `hook/`, no network code (`dart:io` only for `Platform`).
 - `fvm flutter analyze`: no issues (the 25 `material.dart` deprecation infos are gone). `fvm flutter test`: 116 pass (run by the user).
-- To do before the next site deploy: regenerate `licenses/third_party_notices.txt` with `tools/build_site_assets.py`. Suggested, not decided: pin an exact Flutter version in `lugatapp/.fvmrc` instead of `stable`.
+- `third_party_notices.txt` regenerated (user request, 2026-12-06, uncommitted; deployed in `5d847bd2`): a release APK was built on 3.50.2 (`fvm flutter build apk --release`, 3 GB cap), then `tools/build_site_assets.py` was run. Added: `material_ui`, `cupertino_ui`, `intl`, `vector_math`. `flutter_localizations` falls under the Flutter SDK license. Only the notices file changed; fonts and logos are byte-identical. `REQUIRED_PACKAGES` in the script now includes `material_ui`, so NOTICES from a build before the migration are rejected as stale.
+- Done on the user's request: the three `.fvmrc` files pin Flutter `3.50.2` (see techContext.md).

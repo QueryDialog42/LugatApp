@@ -8,9 +8,9 @@
 - `gh` is not installed. SSH to GitHub works.
 
 ## Dart / Flutter
-- fvm 4.3.2; `stable` (Dart 3.13.7) is pinned in `packages/lugat_core/.fvmrc`.
+- fvm 4.3.2. Flutter `3.50.2` (Dart 3.14.2) is pinned in the `.fvmrc` of `lugatapp`, `packages/lugat_core` and `packages/lugat_helper` (user request, 2026-12-06; before that `stable`). `~/fvm/versions/3.50.2` is a btrfs reflink copy of `~/fvm/versions/stable` (that one was at tag 3.50.2), because fvm's `cache.git` has no 3.50.2 tag and `fvm install` would download the SDK again. `lugatapp/.vscode/settings.json` `dart.flutterSdkPath` points there. To upgrade: install the new version, change all three `.fvmrc` files and that path together.
 - User rule (restated 2026-12-05): every Flutter/Dart command starts with `fvm`: `fvm flutter ...`, `fvm dart ...`, never bare `flutter`/`dart`, also inside scripts, `systemd-run` wrappers and commands given to the user. The system Flutter at `/usr/lib/flutter` is broken (snapshot mismatch). Never run `fvm global`, because it hangs.
-- `lugatapp/` was created with `flutter create --empty` and has `.fvmrc` (stable). Android minSdk 24.
+- `lugatapp/` was created with `flutter create --empty` and has `.fvmrc` (3.50.2). Android minSdk 24.
 - App database dependency: `sqlite3` 3.x only; `sqlite3_flutter_libs` is end-of-life and not used (user decision 2026-12-05). Do not use drift or sqflite. Bundle Noto Naskh Arabic (OFL) as an asset; never use `google_fonts`.
 - Material comes from `material_ui` ^1.12.0 (2026-12-06), the official package that Flutter 3.50 splits out of the SDK. Import `package:material_ui/material_ui.dart`, never `package:flutter/material.dart`: mixing the two makes `ThemeMode`/`ThemeData` clash. It pulls in `cupertino_ui`, `intl` and `flutter_localizations`, and needs Flutter ≥ 3.47.0. It has no network code and no build hooks.
 - `url_launcher` ^6.3.3 (added 2026-12-06, user choice) opens `https://lugathome.pages.dev` in the phone's browser from the license page. Only on the user's tap. Also opens the latest-release APK link when the update notice is tapped.
