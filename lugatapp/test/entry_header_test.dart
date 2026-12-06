@@ -153,6 +153,37 @@ void main() {
       expect(d.lines, [const EntryLine('bkz. بن')]);
     });
 
+    test('a derived Latin query keeps the query as typed', () {
+      final d = EntryHeaderData.fromResult(
+        ResultView(MatchGroup.stripped, [_e()], derivedOttoman: 'کتابمدن'),
+        query: ' kitabımdan ',
+      );
+      expect(d.latin, 'kitabımdan');
+      expect(d.ottoman, 'کتابمدن');
+    });
+
+    test('a derived Ottoman query shows its Latin form', () {
+      final d = EntryHeaderData.fromResult(
+        ResultView(
+          MatchGroup.stripped,
+          [_e()],
+          derivedOttoman: 'کتابلرمدن',
+          derivedLatin: 'kitâblarımdan',
+        ),
+        query: 'كتابلرمدن',
+      );
+      expect(d.latin, 'kitâblarımdan');
+      expect(d.ottoman, 'کتابلرمدن');
+    });
+
+    test('an Ottoman query without a Latin form shows the root', () {
+      final d = EntryHeaderData.fromResult(
+        ResultView(MatchGroup.stripped, [_e()], derivedOttoman: 'کتابدقجه'),
+        query: 'كتابدقجه',
+      );
+      expect(d.latin, 'kitâb');
+    });
+
     test('missing fields show placeholders', () {
       final d = EntryHeaderData.fromResult(
         _r([_e(latin: null, arabic: null, pos: null)]),

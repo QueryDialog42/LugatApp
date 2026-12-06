@@ -101,8 +101,17 @@ class ResultView {
   /// The query's Ottoman spelling when a stripped root was found.
   final String? derivedOttoman;
 
+  /// The Latin spelling of an Arabic-script query when a stripped root was
+  /// found; the root's Latin spelling when a suffix has no Latin form.
+  final String? derivedLatin;
+
   /// Creates a result view.
-  const ResultView(this.group, this.entries, {this.derivedOttoman});
+  const ResultView(
+    this.group,
+    this.entries, {
+    this.derivedOttoman,
+    this.derivedLatin,
+  });
 }
 
 /// Dictionary lookups used by the UI.
@@ -177,9 +186,12 @@ class SqliteDictionary implements Dictionary {
   @override
   List<ResultView> search(String query) => [
     for (final r in _search.search(query))
-      ResultView(r.group, [
-        for (final e in r.entries) _view(e.id),
-      ], derivedOttoman: _display(r.derivedOttoman)),
+      ResultView(
+        r.group,
+        [for (final e in r.entries) _view(e.id)],
+        derivedOttoman: _display(r.derivedOttoman),
+        derivedLatin: r.derivedLatin,
+      ),
   ];
 
   EntryView _view(int id) {

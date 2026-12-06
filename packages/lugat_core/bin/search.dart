@@ -36,7 +36,8 @@ void main(List<String> args) {
           '${e.latinDisplay ?? '—'}  ${e.arabic ?? '—'}  '
           'senses=${r.entries.fold<int>(0, (n, x) => n + x.senseCount)}  '
           '$ids'
-          '${r.derivedOttoman == null ? '' : '  → ${r.derivedOttoman}'}');
+          '${r.derivedOttoman == null ? '' : '  → ${r.derivedOttoman}'}'
+          '${r.derivedLatin == null ? '' : '  / ${r.derivedLatin}'}');
     }
   }
   index.close();

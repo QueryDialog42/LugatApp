@@ -532,3 +532,17 @@ List<String> _allSurfaces(String template) {
   set.remove('');
   return set.toList()..sort();
 }
+
+/// Realizes the Latin suffix [template] after [preceding], the text it is
+/// attached to.
+///
+/// Harmony follows the last vowel of [preceding] in [latinAccentKey] space
+/// (`â` counts as `a`), and D/C follow its written final letter, so `DAn`
+/// after `kitâb` gives `dan` and after `et` gives `ten`. Without a vowel in
+/// [preceding], A and I are realized as back vowels.
+String realizeLatinSuffix(String template, String preceding) {
+  final key = latinAccentKey(preceding);
+  final last = key.isEmpty ? '' : key[key.length - 1];
+  return _realize(template, _lastVowel(key) ?? 'a', _voiceless.contains(last),
+      _vowels.contains(last));
+}

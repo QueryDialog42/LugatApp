@@ -310,6 +310,29 @@
 - Sequential fade (user request, 2026-12-06): the old prompt fades out completely before the next fades in; they are never visible together. `AnimatedSwitcher` duration is `promptFade * 2` (1 s) with `switchInCurve` and `switchOutCurve` both `Interval(0.5, 1)`: the incoming child stays at opacity 0 for the first half, and the outgoing child (its controller runs in reverse) is at 0 for the second half. `promptFade` now means the length of each fade (500 ms out, then 500 ms in).
 - Tests: a new widget test reads the `FadeTransition` opacities mid-change (old > 0 and new = 0 in the first half; old = 0 and new > 0 in the second). The rotation test now advances the fake clock to each timer tick (`start + promptInterval * i`) before `pumpAndSettle`: with the 1 s transition, `pump(interval)` + `pumpAndSettle` drifted 1 s per round and a timer tick fell inside a settle. A fixed `pump(transition)` does not finish the switch either, because the ticker starts one frame after the timer fires. App 68 pass; analyze shows the same 22 `material.dart` infos as before; lugat_core 231 pass, analyzer clean. Waiting for the user's phone test.
 
+## Phase 5 step 19: Latin form of an inflected Ottoman query (2026-12-06)
+- User report: an inflected Ottoman query (`كتابلرمدن`) showed Arabic script on both sides of the header, because `EntryHeader.Latin` showed the query as typed.
+- Now `EntryHeader.Latin` shows the root's Latin spelling plus the Latin form of each stripped suffix: `kitâblarımdan`. Latin queries are unchanged (query as typed).
+- User decisions: the root keeps its source spelling and suffixes follow its written final letter (`كتابدن` → `kitâbdan`, not `kitaptan`). If a suffix has no Latin counterpart (`conv-dikce`, `singular-restore`) or the root has no Latin spelling, the Latin side shows the root's Latin spelling.
+- Code:
+  - `lugat_core` `latin_form.dart` `latinInflectedForm`: the mirror of `ottomanInflectedForm`.
+  - `realizeLatinSuffix` in `latin_suffix_stripper.dart`.
+  - `SearchResult.derivedLatin` and `auxiliaryLatin` (for compounds: `یاردم ایتدی` → `yardım etti`).
+  - `ResultView.derivedLatin` and `EntryHeaderData.fromResult`.
+  - `bin/search.dart` prints `/ <derivedLatin>`.
+- Template choice:
+  - Person endings are short after past/conditional.
+  - `غ` selects the ğ template.
+  - A written ا/ه selects A and و/ی selects I (aorist `ار` → ar, `ور`/`یر` → ır/ur).
+  - Otherwise the best consonant match wins.
+  - A copula or `ile` written with `ای` becomes a separate word (`kitâb idi`).
+  - The progressive drops a final vowel (`bekliyor`).
+  - `softening-reversal` softens the Latin stem (`ایدیور` → `ediyor`).
+  - A pronominal-n case without a written possessive gets the poss3 vowel (`لرندن` → `kitâblarından`).
+- Checked on the real DB: kitâbdan, kalemden, yazıyor, yazmıyor, yazdım, yazarım, okunur, okudukları, kitâblığı, kitâblardır.
+- Known limit: harmony exceptions (`saat`, `hâl`) get back-vowel suffixes.
+- Tests: lugat_core 245 pass (new `latin_form_test.dart`, 3 real-DB tests in `ranking_test.dart`); app 71 pass. The user confirmed on the phone that it works (2026-12-06).
+
 ## Play preparation: name, package id, icons, store listing (2026-12-05)
 - Display name `Lügât`: Android `android:label`, `MaterialApp.title` (recents), iOS `CFBundleDisplayName`/`CFBundleName`, Linux window titles. pubspec `name: lugatapp` stays (a Dart package name cannot contain ü/â and renaming breaks `package:lugatapp/` imports); pubspec `description` is `Lügât: çevrimdışı Osmanlı Türkçesi sözlüğü.` App bar stays `LÜGÂT`; the license page shows `LÜGÂT` too (2026-12-06, below); the splash shows the logo above `LÜGÂT`.
 - Package id `com.example.lugatapp` → `com.gencoproducts.lugatapp` (user choice; Play rejects `com.example`, and the id is final after the first upload): Android `namespace`/`applicationId`, `MainActivity.kt` moved to `kotlin/com/gencoproducts/lugatapp/`, iOS `PRODUCT_BUNDLE_IDENTIFIER` (Runner, RunnerTests), Linux `APPLICATION_ID`. On the phone it installs as a new app: the old one must be uninstalled; settings reset.

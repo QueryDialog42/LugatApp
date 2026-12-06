@@ -332,6 +332,25 @@ void main() {
       );
     });
 
+    test('an inflected Ottoman query is spelled in Latin', () {
+      final r = search.search('كتابلرمدن').first;
+      expect(r.primary.latinDisplay, 'kitâb');
+      expect(r.derivedLatin, 'kitâblarımdan');
+      expect(search.search('كتابلرندن').first.derivedLatin, 'kitâblarından');
+      expect(search.search('بكلیور').first.derivedLatin, 'bekliyor');
+    });
+
+    test('an Ottoman compound verb is spelled in Latin', () {
+      final r = search.search('یاردم ایتدی').first;
+      expect(r.primary.latinDisplay, 'yardım');
+      expect(r.derivedLatin, 'yardım etti');
+    });
+
+    test('a Latin query has no derived Latin spelling', () {
+      expect(search.search('kitabımdan').first.derivedLatin, isNull);
+      expect(search.search('yardım etti').first.derivedLatin, isNull);
+    });
+
     test('hak still reaches both hakk entries', () {
       final hakk = search
           .search('hak')

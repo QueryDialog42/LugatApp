@@ -1,4 +1,5 @@
 import 'arabic_normalizer.dart';
+import 'latin_form.dart';
 import 'latin_normalizer.dart';
 import 'ottoman_form.dart';
 import 'search_keys.dart';
@@ -87,9 +88,13 @@ class SearchResult {
   /// such as `yardım etmek`; [entries] are then the noun part.
   final String? auxiliaryOttoman;
 
+  /// The Latin spelling of the auxiliary verb, for compound verb results of
+  /// an Arabic-script query such as `یاردم ایتدی`.
+  final String? auxiliaryLatin;
+
   /// Creates a result.
   const SearchResult(this.entries, this.group,
-      {this.candidate, this.auxiliaryOttoman});
+      {this.candidate, this.auxiliaryOttoman, this.auxiliaryLatin});
 
   /// The best entry.
   EntryFacts get primary => entries.first;
@@ -108,6 +113,23 @@ class SearchResult {
     final aux = auxiliaryOttoman;
     if (aux != null) return head == null ? null : '$head $aux';
     return c == null ? null : head;
+  }
+
+  /// The Latin spelling of an Arabic-script query, built from the root's
+  /// Latin spelling and the stripped suffixes; null for Latin queries and
+  /// when the root has no Latin spelling.
+  ///
+  /// When a suffix has no Latin counterpart it is the root's Latin spelling.
+  /// For compound verb results it is followed by [auxiliaryLatin].
+  String? get derivedLatin {
+    final latin = primary.latinDisplay;
+    if (latin == null) return null;
+    final c = candidate;
+    final arabic = c != null && c.suffixes.any(containsArabicScript);
+    final aux = auxiliaryLatin;
+    if (!arabic && aux == null) return null;
+    final head = arabic ? latinInflectedForm(latin, c) ?? latin : latin;
+    return aux == null ? head : '$head $aux';
   }
 }
 
@@ -178,6 +200,7 @@ class DictionarySearch {
     final tail = text.substring(split + 1).trim();
     if (head.isEmpty || tail.isEmpty) return const [];
     String? auxiliary;
+    String? auxiliaryLatin;
     for (final r in _searchWord(tail)) {
       if (r.group.index > MatchGroup.stripped.index) break;
       final forms = [
@@ -185,7 +208,12 @@ class DictionarySearch {
       ];
       if (!forms.any(auxiliaryVerbs.contains)) continue;
       auxiliary = r.derivedOttoman ?? r.primary.arabic;
-      if (auxiliary != null) break;
+      if (auxiliary != null) {
+        if (containsArabicScript(text)) {
+          auxiliaryLatin = r.derivedLatin ?? r.primary.latinDisplay;
+        }
+        break;
+      }
     }
     if (auxiliary == null) return const [];
     final heads = _searchWord(head);
@@ -198,7 +226,9 @@ class DictionarySearch {
     return [
       for (final r in picked)
         SearchResult(r.entries, r.group,
-            candidate: r.candidate, auxiliaryOttoman: auxiliary),
+            candidate: r.candidate,
+            auxiliaryOttoman: auxiliary,
+            auxiliaryLatin: auxiliaryLatin),
     ];
   }
 

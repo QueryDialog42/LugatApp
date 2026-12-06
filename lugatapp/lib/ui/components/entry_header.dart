@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:lugat_core/lugat_core.dart';
 
 import '../../data/dictionary.dart';
 import '../debug_mode.dart';
@@ -83,14 +84,17 @@ class EntryHeaderData {
   /// senses; otherwise each further group starts with its own label.
   ///
   /// When [query] is given and the result was found by stripping suffixes,
-  /// the Ottoman spelling is the derived form of the query and the Latin
-  /// headword is the query as typed.
+  /// the Ottoman spelling is the derived form of the query. The Latin
+  /// headword is a Latin query as typed; for an Arabic-script query it is the
+  /// derived Latin form, or the root's Latin spelling when there is none.
   factory EntryHeaderData.fromResult(ResultView result, {String? query}) {
     final primary = result.entries.first;
     final derived = result.derivedOttoman;
-    final latin = derived != null && query != null
-        ? query.trim()
-        : primary.latin ?? missing;
+    final latin = derived == null || query == null
+        ? primary.latin ?? missing
+        : containsArabicScript(query)
+        ? result.derivedLatin ?? primary.latin ?? missing
+        : query.trim();
     final ottoman = derived ?? primary.arabic ?? missing;
     final withSenses = [
       for (final e in result.entries)
