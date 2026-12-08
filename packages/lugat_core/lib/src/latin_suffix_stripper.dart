@@ -459,6 +459,9 @@ int _compareEntries(_Entry x, _Entry y) {
   if (c != 0) return c;
   c = _repairCount(a).compareTo(_repairCount(b));
   if (c != 0) return c;
+  final va = x.slots.first == SuffixSlot.voice.index;
+  final vb = y.slots.first == SuffixSlot.voice.index;
+  if (va != vb) return va ? 1 : -1;
   for (var i = 0; i < x.slots.length && i < y.slots.length; i++) {
     c = y.slots[i].compareTo(x.slots[i]);
     if (c != 0) return c;

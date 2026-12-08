@@ -101,6 +101,18 @@ class SentenceTransliterator {
 
   static const String _vav = 'و';
 
+  /// Rules of the copula on a noun (`bâk` + `tı`). A word read only as a
+  /// noun with the copula ranks with the words without senses, so a verb
+  /// that has only hidden pivot senses comes first: `baktı` is `bakmak` +
+  /// past, not `bâk` + copula.
+  static const Set<String> _copulaRules = {
+    'cop-past',
+    'cop3',
+    'cop-evid',
+    'cop-cond',
+    'cop-ken',
+  };
+
   /// The dictionary search used for every word.
   final DictionarySearch search;
 
@@ -601,6 +613,7 @@ class SentenceTransliterator {
             (sensed(r) ? 0 : 1);
       }
       if (c.rules.any(_foreignRules.contains)) return sensed(r) ? 5 : 6;
+      if (c.rules.every(_copulaRules.contains)) return 6;
       return sensed(r) ? 4 : 6;
     }
 

@@ -147,7 +147,7 @@ void main() {
         _c('okumak', ['ya', 'mı', 'yor'],
             ['verb-infinitive', 'pot', 'buffer-y', 'neg', 'prog']),
       ),
-      'اوقویهمیور',
+      'اوقویامیور',
     );
     expect(
       ottomanInflectedForm(
@@ -179,7 +179,7 @@ void main() {
           'cop-past'
         ]),
       ),
-      'اوقویهمیورلردی',
+      'اوقویامیورلردی',
     );
   });
 
@@ -257,7 +257,7 @@ void main() {
         'طالدیغی',
       );
       expect(ottomanSuffix('conv-arak', 'erek'), 'هرک');
-      expect(ottomanSuffix('conv-arak', 'arak'), 'هرق');
+      expect(ottomanSuffix('conv-arak', 'arak'), 'ارق');
       expect(
         ottomanInflectedForm(
             'یازمق', _c('yazmak', ['a'], ['softening-reversal', 'dat'])),
@@ -268,6 +268,16 @@ void main() {
             'ایتمك', _c('etmek', ['e'], ['softening-reversal', 'dat'])),
         'ایتمكه',
       );
+    });
+
+    test('the aorist is written by its vowel (UD BOUN)', () {
+      expect(ottomanSuffix('aor', 'ır'), 'یر');
+      expect(ottomanSuffix('aor', 'ir'), 'یر');
+      expect(ottomanSuffix('aor', 'ur'), 'ور');
+      expect(ottomanSuffix('aor', 'ür'), 'ور');
+      expect(ottomanSuffix('aor', 'ar'), 'ار');
+      expect(ottomanSuffix('aor', 'er'), 'ر');
+      expect(ottomanSuffix('aor', 'r'), 'ر');
     });
 
     test('the participle -(y)An is ن after a front vowel, ان after a back one',
@@ -311,6 +321,56 @@ void main() {
         ottomanInflectedForm('یاناق',
             _c('yanak', ['ları', 'nda'], ['poss3pl', 'loc', 'buffer-n'])),
         'یاناقلرنده',
+      );
+    });
+  });
+
+  group('a is written with elif except at the end of the word', () {
+    String verb(List<String> suffixes, List<String> rules) =>
+        ottomanInflectedForm(
+            'یازمق', _c('yazmak', suffixes, ['verb-infinitive', ...rules]))!;
+
+    test('inside the word', () {
+      expect(verb(['acak'], ['fut']), 'یازاجق');
+      expect(verb(['arak'], ['conv-arak']), 'یازارق');
+      expect(verb(['abil', 'di'], ['abil', 'past']), 'یازابیلدی');
+      expect(verb(['ma', 'dı'], ['neg', 'past']), 'یازمادی');
+      expect(verb(['sa', 'm'], ['cond', 'pers1sg']), 'یازسام');
+      expect(verb(['ma', 'sı'], ['vn-ma', 'poss3sg']), 'یازماسی');
+      expect(
+        ottomanInflectedForm(
+            'طرف',
+            _c('taraf', ['ı', 'nda', 'ki'],
+                ['poss3sg', 'loc', 'buffer-n', 'rel-ki'])),
+        'طرفنداکی',
+      );
+    });
+
+    test('a final a may stay he', () {
+      expect(verb(['sa'], ['cond']), 'یازسه');
+      expect(verb(['ma'], ['vn-ma']), 'یازمه');
+      expect(
+          ottomanInflectedForm('کتاب', _c('kitab', ['a'], ['dat'])), 'کتابه');
+      expect(ottomanInflectedForm('باش', _c('baş', ['ta'], ['loc'])), 'باشده');
+    });
+
+    test('e, the root and Persian suffixes keep he', () {
+      expect(
+        ottomanInflectedForm(
+            'کلمك', _c('gelmek', ['ecek'], ['verb-infinitive', 'fut'])),
+        'کلهجک',
+      );
+      expect(
+        ottomanInflectedForm(
+            'لقمه',
+            _c('lokma', ['sı', 'nı'],
+                ['poss3sg', 'buffer-s', 'acc', 'buffer-n'])),
+        'لقمهسنی',
+      );
+      expect(
+        ottomanInflectedForm(
+            'کتاب', _c('kitab', ['hâne', 'de'], ['persian-hane', 'loc'])),
+        'کتابخانهده',
       );
     });
   });

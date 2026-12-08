@@ -514,6 +514,13 @@ void main() {
       final c = _stripper({'kalem'}).analyze('kalemim').single;
       expect(c.rules, ['poss1sg']);
     });
+
+    test('a word-final -Ir or -Ar is the aorist, not a bare causative', () {
+      expect(_stripper({'kalmak'}).analyze('kalır').single.rules,
+          ['verb-infinitive', 'aor']);
+      expect(_stripper({'çıkmak'}).analyze('çıkar').single.rules,
+          ['verb-infinitive', 'aor']);
+    });
   });
 
   group('Ottoman orthography and Persian/Arabic derivation', () {

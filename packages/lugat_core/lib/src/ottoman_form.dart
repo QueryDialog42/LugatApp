@@ -96,7 +96,10 @@ const Set<String> _personRules = {'pers1sg', 'pers2sg', 'pers1pl', 'pers2pl'};
 /// [_dRules] are written with د also after a voiceless consonant, so `ten`
 /// gives `دن`. The letter for k and ğ follows vowel harmony: after a back
 /// vowel ق and غ, after a front one ک, so `tık` gives `دق` and `erek` gives
-/// `هرک`. [back] tells the harmony when [latinSurface] has no vowel.
+/// `هرک`. An a is written with elif, never with he, except as the last
+/// letter (user rule): `arak` gives `ارق`, `acak` gives `اجق`, but `da`
+/// gives `ده`. The aorist is written by its vowel, so `ir` gives `یر`.
+/// [back] tells the harmony when [latinSurface] has no vowel.
 /// When [beforeProg] is set, only the variants marked for the position
 /// before the progressive are considered, so `mı` gives `می`. When [outer]
 /// is set, the variants written before another suffix are preferred, so the
@@ -120,6 +123,7 @@ String? ottomanSuffix(
   final isBack = latinLastVowelBack(surface) ?? back;
   if (rule == 'part-an') return _participleAn(surface, isBack);
   if (rule == 'prog') return _progressive(surface);
+  if (rule == 'aor') return _aorist(surface);
   var variants = all;
   final marked = [
     for (final v in variants)
@@ -152,7 +156,26 @@ String? ottomanSuffix(
       }
     }
   }
-  return best;
+  return best == null
+      ? null
+      : _elifForA(best, rule, latinSurface, wordFinal: true);
+}
+
+/// [written] with every he that writes the a of the Turkish suffix [rule]
+/// turned into elif, except the last letter of the word when [wordFinal]
+/// is set (user rule): `yazacak` is `یازاجق`, `yazsam` is `یازسام`, but
+/// `yazsa` is `یازسه`. A suffix with an e, or a Persian or Arabic one
+/// (`خانه`), is left as it is.
+String _elifForA(String written, String rule, String latinSurface,
+    {required bool wordFinal}) {
+  if (arabicForeignRules.contains(rule)) return written;
+  final key = latinAccentKey(latinSurface);
+  if (!key.contains('a') || key.contains('e')) return written;
+  const he = '\u0647';
+  const elif = '\u0627';
+  final keepLast = wordFinal && written.endsWith(he);
+  final body = keepLast ? written.substring(0, written.length - 1) : written;
+  return '${body.replaceAll(he, elif)}${keepLast ? he : ''}';
 }
 
 /// Whether the last vowel of [latin] is a back vowel, or null when it has
@@ -187,6 +210,20 @@ String _participleAn(String latinSurface, bool? back) {
   return back == false ? '${y}\u0646' : '$y\u0627\u0646';
 }
 
+/// The Ottoman spelling of the aorist by its vowel: `یر` for ı and i, `ور`
+/// for u and ü, `ار` for a, and `ر` for e and after a vowel, so `kalır` is
+/// `قالیر`, `olur` `اولور`, `çıkar` `چیقار` and `güler` `کولر` (UD BOUN).
+String _aorist(String latinSurface) {
+  final key = latinAccentKey(latinSurface);
+  final vowel = key.length > 1 ? key[0] : '';
+  return switch (vowel) {
+    'ı' || 'i' => '\u06CC\u0631',
+    'u' || 'ü' => '\u0648\u0631',
+    'a' => '\u0627\u0631',
+    _ => '\u0631',
+  };
+}
+
 /// The Ottoman spelling of the progressive: `ویور` when its vowel is u or ü,
 /// `یور` otherwise.
 String _progressive(String latinSurface) {
@@ -206,7 +243,9 @@ String _progressive(String latinSurface) {
 /// pronominal n after a third-person possessive is written with ن, and the
 /// possessive vowel before it is not written: `tarafında` gives `طرفنده`,
 /// `lokmasını` gives `لقمهسنی`. A noun whose k softens to ğ before a vowel
-/// is written with غ: `yazmağa` gives `یازمغه`. Nothing is invented: an
+/// is written with غ: `yazmağa` gives `یازمغه`. The a of a suffix is
+/// written with elif unless it ends the word: `yazacak` gives `یازاجق`,
+/// `tarafındaki` gives `طرفنداکی`, `kitaba` gives `کتابه`. Nothing is invented: an
 /// unmapped suffix or a verb root without an infinitive yields null.
 String? ottomanInflectedForm(String rootArabic, StripCandidate candidate) {
   if (rootArabic.isEmpty) return null;
@@ -275,7 +314,10 @@ String? ottomanInflectedForm(String rootArabic, StripCandidate candidate) {
           : picked;
     }
     if (written == null) return null;
-    buffer.write(_join(buffer.toString(), written));
+    buffer.write(_join(
+        buffer.toString(),
+        _elifForA(written, rule, surface,
+            wordFinal: i == suffixes.length - 1)));
   }
   return buffer.toString();
 }

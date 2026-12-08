@@ -369,8 +369,7 @@ void main() {
       expect(t.transliterate('روحیچون').text, 'rûhıyçün');
       expect(t.transliterate('دینیچون').text, 'dîniyçün');
       expect(t.transliterate('rûhiyçün').text, 'روحیچون');
-      expect(t.transliterate('rûhıyçün').tokens.single.readings,
-          ['rûhıyçün']);
+      expect(t.transliterate('rûhıyçün').tokens.single.readings, ['rûhıyçün']);
     });
 
     test('a built reading does not take a linked article', () {
@@ -443,8 +442,8 @@ void main() {
     }, skip: skip);
 
     test('the Persian conjunction in both directions', () {
-      expect(t.transliterate('عشق و محبت').tokens[2].options.take(2),
-          ['ve', 'u']);
+      expect(
+          t.transliterate('عشق و محبت').tokens[2].options.take(2), ['ve', 'u']);
       expect(t.transliterate('دانا و بينا').tokens[2].options.take(2),
           ['ve', 'vu']);
       expect(t.transliterate('leyl ü nehâr').text, 'ليل و نهار');
@@ -477,6 +476,20 @@ void main() {
       final r = t.transliterate('Kitabı buraya');
       expect(r.text, 'كتابی بورایه');
       expect(r.tokens.every((w) => w.found), isTrue);
+    }, skip: skip);
+
+    test('a suffix a is elif inside the word, he only at its end (user rule)',
+        () {
+      expect(t.transliterate('Kitâbı okuyacak').text, 'كتابی اوقویاجق');
+      expect(t.transliterate('yazamadı').text, 'یازامادی');
+      expect(t.transliterate('kitâba').text, 'کتابه');
+    }, skip: skip);
+
+    test('verb readings before a noun with the copula, aorist by its vowel',
+        () {
+      expect(t.transliterate('baktı').text, 'باقدی');
+      expect(t.transliterate('kalır').text, 'قالیر');
+      expect(t.transliterate('okuyabilirsiniz').text, 'اوقویابیلیرسکز');
     }, skip: skip);
   });
 }

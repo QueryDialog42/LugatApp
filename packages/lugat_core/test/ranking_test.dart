@@ -67,7 +67,8 @@ void main() {
     });
 
     test('a Turkish meaning beats no meaning at equal length', () {
-      final s = searchOver([_e(1, 'kalem', senses: 0), _e(2, 'kilim')]);      expect(latins(s.search('klm')), ['kilim', 'kalem']);
+      final s = searchOver([_e(1, 'kalem', senses: 0), _e(2, 'kilim')]);
+      expect(latins(s.search('klm')), ['kilim', 'kalem']);
     });
 
     test('skeleton hits must be written like the query', () {
@@ -250,7 +251,7 @@ void main() {
         'pers3pl',
         'cop-past',
       ]);
-      expect(r.derivedOttoman, 'اوقویهمیورلردی');
+      expect(r.derivedOttoman, 'اوقویامیورلردی');
     });
 
     test('haberleşemiyorlarmış strips to the verb haberleşmek', () {
@@ -357,7 +358,8 @@ void main() {
           .where((r) => r.primary.latinDisplay == 'hakk')
           .toList();
       expect(hakk, hasLength(2));
-      expect(hakk.every((r) => r.group == MatchGroup.skeletonCompatible), isTrue);
+      expect(
+          hakk.every((r) => r.group == MatchGroup.skeletonCompatible), isTrue);
     });
 
     test('the loose skeleton is only a fallback', () {
