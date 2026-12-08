@@ -38,6 +38,7 @@ flutter:
     - assets/fonts/aref_ruqaa/OFL.txt
     - assets/fonts/aref_ruqaa/FONTLOG.txt
     - assets/fonts/noto_nastaliq_urdu/OFL.txt
+    - assets/fonts/noto_nastaliq_urdu/FONTLOG.txt
     - assets/fonts/lugat_sulus/OFL.txt
     - assets/fonts/lugat_sulus/FONTLOG.txt
     - assets/fonts/dejavu_sans/LICENSE.txt

@@ -153,7 +153,8 @@ class WordView {
   final bool isWord;
 
   /// The displayed spellings in the target script, best first; empty for a
-  /// word that was not found.
+  /// word that was not found. A spelling with kâf-ı nûnî (ڭ) is shown with a
+  /// plain kef and followed by its ڭ form as an alternative.
   final List<String> options;
 
   /// How each of [options] reads in Latin, in the same order; null where
@@ -176,6 +177,22 @@ class WordView {
 
   /// Whether the word has more than one spelling to choose from.
   bool get ambiguous => options.length > 1;
+
+  /// This word without its kâf-ı nûnî (ڭ) spellings, with their readings,
+  /// for a font that writes ڭ only as a plain kef.
+  WordView withoutKafINuni() {
+    final keep = [
+      for (final (i, o) in options.indexed)
+        if (!hasKafINuni(o)) i,
+    ];
+    if (keep.length == options.length) return this;
+    return WordView(
+      source,
+      isWord: isWord,
+      options: [for (final i in keep) options[i]],
+      readings: [for (final i in keep) readingOf(i)],
+    );
+  }
 }
 
 /// A sentence written in the other script, as displayed.
@@ -188,6 +205,11 @@ class SentenceView {
 
   /// Creates a sentence view.
   const SentenceView(this.toOttoman, this.words);
+
+  /// This sentence without kâf-ı nûnî (ڭ) spellings; see
+  /// [WordView.withoutKafINuni].
+  SentenceView withoutKafINuni() =>
+      SentenceView(toOttoman, [for (final w in words) w.withoutKafINuni()]);
 }
 
 /// Writes sentences in the other script; shows spelling, never meanings.
@@ -255,14 +277,30 @@ class SqliteDictionary implements Dictionary, SentenceTranslator {
   SentenceView transliterate(String sentence) {
     final t = _transliterator.transliterate(sentence);
     return SentenceView(t.toOttoman, [
-      for (final w in t.tokens)
-        WordView(
-          ottomanDisplay(w.source),
-          isWord: w.isWord,
-          options: [for (final o in w.options) ottomanDisplay(o)],
-          readings: w.readings,
-        ),
+      for (final w in t.tokens) _wordView(w),
     ]);
+  }
+
+  static WordView _wordView(TransliteratedToken w) {
+    final options = <String>[];
+    final readings = <String?>[];
+    void add(String option, String? reading) {
+      if (options.contains(option)) return;
+      options.add(option);
+      readings.add(reading);
+    }
+
+    for (final (i, o) in w.options.indexed) {
+      final reading = i < w.readings.length ? w.readings[i] : null;
+      add(ottomanDisplay(o), reading);
+      if (hasKafINuni(o)) add(ottomanDisplayKeepingKafINuni(o), reading);
+    }
+    return WordView(
+      ottomanDisplay(w.source),
+      isWord: w.isWord,
+      options: options,
+      readings: readings,
+    );
   }
 
   EntryView _view(int id) {

@@ -157,6 +157,16 @@ void main() {
       expect(pek.options.first, isNot(contains('ک')));
     });
 
+    test('a kâf-ı nûnî is shown as a kef, with its ڭ spelling next', () {
+      final word = dictionary.transliterate('kalemin').words.single;
+      expect(word.options.first, isNot(contains('ڭ')));
+      final i = word.options.indexWhere(hasKafINuni);
+      expect(i, greaterThan(0), reason: '${word.options}');
+      expect(word.options[i - 1], ottomanDisplay(word.options[i]));
+      expect(word.readingOf(i), word.readingOf(i - 1));
+      expect(word.readings, hasLength(word.options.length));
+    });
+
     test('a word cut off inside a suffix awaits it; nonsense does not', () {
       for (final q in ['yapd', 'yapdıkl', 'kitapl', 'bırakmışt', 'یاپیو']) {
         expect(dictionary.search(q), isEmpty, reason: q);

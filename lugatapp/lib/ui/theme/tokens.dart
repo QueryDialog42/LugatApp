@@ -23,12 +23,14 @@ abstract final class LugatFonts {
   /// drawn as a plain ك (`tools/build_fonts.py`).
   static const String ruqaaSample = 'ArefRuqaa';
 
-  /// Nastaliq (ta'lik) sample in the Ottoman scripts dialog.
+  /// Nastaliq (ta'lik) sample in the Ottoman scripts dialog: Noto Nastaliq
+  /// Urdu with ڭ drawn as its kef with three dots on top, without the inner
+  /// stroke (`tools/build_fonts.py`).
   static const String nastaliqSample = 'NotoNastaliqUrdu';
 
   /// Thuluth (sülüs) sample in the Ottoman scripts dialog: Layla Thuluth,
-  /// renamed with its ی joining forms added and ڭ drawn as a plain ك
-  /// (`tools/build_fonts.py`).
+  /// renamed with its ی joining forms added and ڭ added as its kef with three
+  /// dots (`tools/build_fonts.py`).
   static const String thuluthSample = 'LugatSulus';
 }
 

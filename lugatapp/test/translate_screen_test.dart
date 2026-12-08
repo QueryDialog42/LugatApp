@@ -1,10 +1,14 @@
+import 'dart:io';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lugatapp/data/dictionary.dart';
+import 'package:lugatapp/data/settings.dart';
 import 'package:lugatapp/ui/components/app_toast.dart';
 import 'package:lugatapp/ui/debug_mode.dart';
 import 'package:lugatapp/ui/search_screen.dart';
+import 'package:lugatapp/ui/settings_scope.dart';
 import 'package:lugatapp/ui/theme/app_theme.dart';
 import 'package:lugatapp/ui/theme/tokens.dart';
 import 'package:lugatapp/ui/translate_screen.dart';
@@ -32,6 +36,16 @@ class _FakeTranslator implements SentenceTranslator {
           isWord: true,
           options: ['الخيرات', 'الحيرتات'],
           readings: ['el-Hayrât', null],
+        ),
+      ]);
+    }
+    if (sentence.contains('kitabın')) {
+      return const SentenceView(true, [
+        WordView(
+          'kitabın',
+          isWord: true,
+          options: ['کتابك', 'کتابڭ'],
+          readings: ['kitâbın', 'kitâbın'],
         ),
       ]);
     }
@@ -230,6 +244,56 @@ void main() {
     await t.pumpAndSettle();
 
     expect(t.widget<RichText>(_output).text.toPlainText(), 'بك Zeynep اوقودم،');
+  });
+
+  Future<void> showKafINuni(WidgetTester t, String? font) async {
+    final dir = Directory.systemTemp.createTempSync('lugat_font');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final settings = (await t.runAsync(
+      () => AppSettings.fromFile(File('${dir.path}/settings.json')),
+    ))!;
+    settings.ottomanFont = font;
+    await t.pumpWidget(
+      SettingsScope(
+        notifier: settings,
+        child: _app(
+          TranslateScreen(
+            translator: _FakeTranslator(),
+            liveDelay: Duration.zero,
+          ),
+        ),
+      ),
+    );
+    await t.enterText(find.byType(TextField), 'kitabın');
+    await t.pump();
+  }
+
+  Future<void> chooseKafINuni(WidgetTester t, String? font) async {
+    await showKafINuni(t, font);
+    (_span(t, 'کتابك').recognizer! as dynamic).onTap();
+    await t.pumpAndSettle();
+  }
+
+  testWidgets('a chosen kâf-ı nûnî spelling keeps a font that has ڭ', (
+    t,
+  ) async {
+    await chooseKafINuni(t, LugatFonts.nastaliqSample);
+    expect(
+      t.widget<Text>(find.text('کتابڭ')).style!.fontFamily,
+      LugatFonts.nastaliqSample,
+    );
+    await t.tap(find.text('کتابڭ'));
+    await t.pumpAndSettle();
+
+    expect(t.widget<RichText>(_output).text.toPlainText(), 'کتابڭ');
+    expect(_span(t, 'کتابڭ').style!.fontFamily, isNull);
+  });
+
+  testWidgets("in Rık'a no kâf-ı nûnî spelling is offered", (t) async {
+    await showKafINuni(t, LugatFonts.ruqaaSample);
+    expect(t.widget<RichText>(_output).text.toPlainText(), 'کتابك');
+    expect(_span(t, 'کتابك').recognizer, isNull);
+    expect(find.text(TranslateScreen.ambiguousNote), findsNothing);
   });
 
   testWidgets('a split article construction joins and stays choosable', (

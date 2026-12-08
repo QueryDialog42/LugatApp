@@ -18,11 +18,11 @@
 }
 
 .lugat-root {
-  width: 420px;
-  height: 640px;
+  width: 460px;
+  height: 680px;
   border-radius: 16px;
   font-family: "Commissioner", sans-serif;
-  font-size: 14px;
+  font-size: 16px;
 }
 
 .lugat-light { background-color: #FCF9F8; color: #1B1C1C; }
@@ -32,7 +32,7 @@
 .lugat-appbar-slot { width: 88px; }
 
 .lugat-title {
-  font-size: 22px;
+  font-size: 24px;
   font-weight: 700;
 }
 .lugat-light .lugat-title { color: #4B3621; }
@@ -53,7 +53,7 @@
 .lugat-page { padding: 32px 24px; }
 
 .lugat-prompt {
-  font-size: 16px;
+  font-size: 18px;
   padding: 0 24px;
 }
 .lugat-light .lugat-prompt { color: #5F5E5E; }
@@ -64,14 +64,16 @@
 
 .lugat-latin {
   font-family: "Crimson Pro", serif;
-  font-size: 40px;
+  font-size: 44px;
   font-weight: 600;
   letter-spacing: -0.5px;
 }
 
+.lugat-rtl { text-align: right; }
+
 .lugat-ottoman {
   font-family: DejaVu Sans, Noto Naskh Arabic, Amiri, serif;
-  font-size: 40px;
+  font-size: 44px;
   font-weight: 600;
 }
 
@@ -83,7 +85,7 @@
 .lugat-dark .lugat-ottoman-button:hover { background-color: #37383A; }
 
 .lugat-meta {
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 500;
   letter-spacing: 0.2px;
 }
@@ -92,14 +94,14 @@
 
 .lugat-meta-line { margin-top: 16px; }
 
-.lugat-sense { font-size: 16px; }
+.lugat-sense { font-size: 18px; }
 .lugat-light .lugat-sense { color: #5F5E5E; }
 .lugat-dark .lugat-sense { color: #B5B3B2; }
 
 .lugat-gap-sm { margin-top: 8px; }
 .lugat-gap-md { margin-top: 16px; }
 
-.lugat-body { font-size: 14px; }
+.lugat-body { font-size: 16px; }
 
 .lugat-rest { margin-top: 32px; }
 
@@ -118,15 +120,15 @@
 
 .lugat-tile-arabic {
   font-family: DejaVu Sans, Noto Naskh Arabic, Amiri, serif;
-  font-size: 24px;
+  font-size: 28px;
 }
 
 .lugat-tile-vocalized {
   font-family: DejaVu Sans, Noto Naskh Arabic, Amiri, serif;
-  font-size: 20px;
+  font-size: 22px;
 }
 
-.lugat-tile-text { font-size: 14px; }
+.lugat-tile-text { font-size: 16px; }
 
 .lugat-sources-row { spacing: 4px; }
 .lugat-sources-button { padding: 4px 0; }
@@ -148,7 +150,7 @@
   border: none;
   box-shadow: none;
   padding: 8px 0;
-  font-size: 16px;
+  font-size: 18px;
 }
 .lugat-light .lugat-entry { color: #1B1C1C; caret-color: #4B3621; selection-background-color: #D6C3B9; selected-color: #1B1C1C; }
 .lugat-dark .lugat-entry { color: #E8E6E5; caret-color: #C4A68A; selection-background-color: #555658; selected-color: #E8E6E5; }
@@ -157,12 +159,12 @@
 
 .lugat-translate-ottoman {
   font-family: DejaVu Sans, Noto Naskh Arabic, Amiri, serif;
-  font-size: 28px;
+  font-size: 47px;
 }
 
 .lugat-translate-latin {
   font-family: "Crimson Pro", serif;
-  font-size: 28px;
+  font-size: 32px;
   font-weight: 600;
 }
 
@@ -179,7 +181,7 @@
 .lugat-light .lugat-sheet { background-color: #F0EDED; }
 .lugat-dark .lugat-sheet { background-color: #37383A; }
 
-.lugat-sheet-title { font-size: 14px; font-weight: 500; }
+.lugat-sheet-title { font-size: 16px; font-weight: 500; }
 .lugat-light .lugat-sheet-title { color: #5F5E5E; }
 .lugat-dark .lugat-sheet-title { color: #B5B3B2; }
 
@@ -189,9 +191,9 @@
 
 .lugat-option-ottoman {
   font-family: DejaVu Sans, Noto Naskh Arabic, Amiri, serif;
-  font-size: 24px;
+  font-size: 28px;
 }
-.lugat-option-latin { font-size: 18px; }
+.lugat-option-latin { font-size: 20px; }
 
 .lugat-check { icon-size: 20px; }
 .lugat-light .lugat-check { color: #4B3621; }
@@ -203,33 +205,33 @@
   border-radius: 12px;
   background-color: #4B3621;
   color: #FFFFFF;
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 500;
 }
 
 .lugat-licenses { spacing: 18px; padding-top: 16px; }
 
-.lugat-app-name { font-size: 24px; font-weight: 700; }
+.lugat-app-name { font-size: 28px; font-weight: 700; }
 .lugat-light .lugat-app-name { color: #4B3621; }
 .lugat-dark .lugat-app-name { color: #C4A68A; }
 
 .lugat-missing { spacing: 12px; padding-top: 16px; }
 
-.lugat-missing-title { font-size: 16px; font-weight: 700; }
+.lugat-missing-title { font-size: 18px; font-weight: 700; }
 
 .lugat-command { padding: 8px 12px; border-radius: 12px; }
 .lugat-light .lugat-command { background-color: #F0EDED; }
 .lugat-dark .lugat-command { background-color: #37383A; }
 
-.lugat-command-text { font-family: monospace; font-size: 13px; }
+.lugat-command-text { font-family: monospace; font-size: 15px; }
 
-.lugat-link { font-size: 14px; text-decoration: underline; }
+.lugat-link { font-size: 16px; text-decoration: underline; }
 .lugat-light .lugat-link { color: #4B3621; }
 .lugat-dark .lugat-link { color: #C4A68A; }
 
 .lugat-font-section { spacing: 4px; margin-top: 8px; }
 
-.lugat-section-title { font-size: 14px; font-weight: 500; padding: 0 8px 4px 8px; }
+.lugat-section-title { font-size: 16px; font-weight: 500; padding: 0 8px 4px 8px; }
 .lugat-light .lugat-section-title { color: #5F5E5E; }
 .lugat-dark .lugat-section-title { color: #B5B3B2; }
 
@@ -240,7 +242,7 @@
 
 .lugat-font-sample {
   font-family: DejaVu Sans, Noto Naskh Arabic, Amiri, serif;
-  font-size: 28px;
+  font-size: 32px;
 }
 .lugat-light .lugat-font-sample { color: #4B3621; }
 .lugat-dark .lugat-font-sample { color: #C4A68A; }
@@ -248,3 +250,11 @@
 .lugat-switch-button { padding: 12px 8px; border-radius: 12px; margin-top: 16px; }
 .lugat-light .lugat-switch-button:hover { background-color: #F0EDED; }
 .lugat-dark .lugat-switch-button:hover { background-color: #37383A; }
+
+/* Sülüs is drawn 10px larger: at the sizes above it is hard to read. */
+.lugat-thuluth .lugat-ottoman { font-size: 54px; }
+.lugat-thuluth .lugat-tile-arabic { font-size: 38px; }
+.lugat-thuluth .lugat-tile-vocalized { font-size: 32px; }
+.lugat-thuluth .lugat-translate-ottoman { font-size: 57px; }
+.lugat-thuluth .lugat-option-ottoman { font-size: 38px; }
+.lugat-font-sample-thuluth { font-size: 42px; }

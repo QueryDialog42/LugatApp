@@ -25,6 +25,19 @@ void main() {
       expect(ottomanDisplay('سمکلر'), 'سمکلر');
     });
 
+    test('a kâf-ı nûnî is shown as a plain kef', () {
+      expect(ottomanDisplay('قلمڭ'), 'قلمك');
+      expect(ottomanDisplay('یالڭز'), 'یالکز');
+      expect(ottomanDisplay('سنڭ کتابڭ'), 'سنك کتابك');
+    });
+
+    test('ottomanDisplayKeepingKafINuni keeps the kâf-ı nûnî', () {
+      expect(ottomanDisplayKeepingKafINuni('قلمڭ'), 'قلمڭ');
+      expect(ottomanDisplayKeepingKafINuni('سمک قلمڭ'), 'سمك قلمڭ');
+      expect(hasKafINuni('قلمڭ'), isTrue);
+      expect(hasKafINuni('قلمك'), isFalse);
+    });
+
     test('Latin text and the Arabic kaf are unchanged', () {
       expect(ottomanDisplay('semek'), 'semek');
       expect(ottomanDisplay('ملك'), 'ملك');

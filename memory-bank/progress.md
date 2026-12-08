@@ -629,3 +629,13 @@
 - Checks: helper package and `install.sh` in a scratch dir; `fonts.js` and Pango rendering with gjs; `node --check`; schema `--strict --dry-run`; lugat_core analyze clean, 319 tests pass. Confirmed by the user on 2026-12-08 after a re-login.
 - DejaVu Sans (2026-12-08, user request "bu fontları eklemeden önce kullandığımız fontu da bütün platformlara ekle"): it is the font the GNOME extension drew Ottoman text in before the choice (system fallback). Now the GNOME default (Regular + Bold) and an option in the app's scripts dialog (Regular, lazy) on phone, web and browser extension; the app default stays Noto Naskh (user decision). License: Bitstream Vera + Arev, DejaVu changes public domain; shown on the site's license pages.
 - Confirmed by the user (2026-12-08) on GNOME, phone, web and the browser extension: "tamam, bir sorun yok". Uncommitted; the site is not deployed yet.
+
+## GNOME extension: RTL Ottoman text (2026-12-08, user request)
+- Ottoman labels were left-aligned. St resets `line_alignment` from CSS `text-align` on each style change, so JS alignment is lost; the fix is the CSS class `lugat-rtl` (`text-align: right`) plus RTL text direction and a leading RLM (Latin-first Çeviri output stays RTL). Tap ranges in `_renderTranslate` start after the RLM's 3 bytes.
+- Checks: measured in a headless GNOME Shell 51 with a throwaway extension (line x: old 0, fixed ≈330 of 400; `coords_to_position` returns byte indexes); `node --check`. Confirmed by the user after a re-login: "Tamam, çalışıyor". Uncommitted; the EGO zip is not rebuilt yet.
+
+## Kâf-ı nûnî, Ottoman fonts and GNOME extension sizes (2026-12-08, user requests, confirmed)
+- `ottomanDisplay` shows ڭ as a plain kef on every platform; copying gives the kef form. Çeviri `Yazımlar` offers the ڭ spelling right after its kef form, in the chosen font; in Rık'a no ڭ spelling is offered.
+- Fonts: Ta'lik (Noto Nastaliq Urdu `3.009-lugat1`) keeps its ڭ without the inner stroke; Sülüs (`2.0-lugat2`) gets a ڭ built from its kef forms + theh's three dots (initial/medial dots above the upper stroke); Rık'a still maps ڭ to kaf. All 414 Arabic-script DB ڭ values verified with HarfBuzz; renders checked.
+- GNOME extension: font sizes about +15%, popup 460×680; Sülüs +10px; Ottoman Çeviri output +15px (47px); three leading spaces before Ta'lik text and before every Ottoman Çeviri output.
+- Uncommitted; site not deployed; EGO zip and helper tarball not rebuilt for release.

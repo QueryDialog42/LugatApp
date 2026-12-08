@@ -1,0 +1,13 @@
+FONTLOG for the Noto Nastaliq Urdu font bundled with the LÜGÂT app
+
+This is a Modified Version of Noto Nastaliq Urdu Version 3.009 by The Noto
+Project Authors (https://github.com/notofonts/nastaliq), taken from
+https://github.com/google/fonts/tree/main/ofl/notonastaliqurdu
+It is licensed under the SIL Open Font License, Version 1.1 (OFL.txt).
+
+ChangeLog
+
+08 December 2026 (LÜGÂT app) Noto Nastaliq Urdu Version 3.009-lugat1
+- Removed SharetKafNS from the isolated and final decompositions of U+06AD
+  ARABIC LETTER NG, so it is drawn as the kaf with three dots on top in
+  every position; no outline was changed

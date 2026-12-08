@@ -21,6 +21,14 @@ To contribute to the project, contact the author at [mohammed_isam1984@yahoo.com
 
 ChangeLog
 
+08 December 2026 (LÜGÂT app) Lugat Sulus Version 2.0-lugat2
+- Added U+06AD ARABIC LETTER NG as the kaf with three dots: a new glyph
+  threedotsabove holds the three dot contours of theh, and composite glyphs
+  (arabickaf, kafisolated, kafinitial, kafmedial and arabickaffinal, each
+  with threedotsabove, suffixed .nuni) are added to the isol, init, medi,
+  fina and mset lookups beside the glyphs they copy; no outline was changed
+- Removed the hdmx, LTSH and VDMX tables, which list every glyph
+
 05 December 2026 (LÜGÂT app) Lugat Sulus Version 2.0-lugat1, a Modified Version of LaylaThuluth Version 2.0
 - Renamed to Lugat Sulus, because LaylaThuluth is a Reserved Font Name
 - Added the initial and medial forms of U+06CC ARABIC LETTER FARSI YEH by

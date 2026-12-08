@@ -28,6 +28,12 @@ const TRANSLATE_PROMPTS = [
 ];
 
 const PROMPT_INTERVAL_MS = 5000;
+const RLM = '\u200F';
+const KAF_I_NUNI = '\u06AD';
+const NASTALIQ = 'nastaliq';
+const RUQAA = 'ruqaa';
+const THULUTH = 'thuluth';
+const TRANSLATE_LEAD = '   ';
 const PROMPT_FADE_MS = 500;
 const LIVE_MIN_LENGTH = 2;
 const TRANSLATE_DELAY_MS = 300;
@@ -60,16 +66,20 @@ function hbox(styleClass = '', props = {}) {
 }
 
 function label(text, styleClass, {rtl = false, center = false} = {}) {
-    const l = new St.Label({text, style_class: styleClass, x_expand: true});
+    const l = new St.Label({
+        text: rtl ? RLM + text : text,
+        style_class: rtl ? `${styleClass} lugat-rtl` : styleClass,
+        x_expand: true,
+    });
+    if (rtl)
+        l.set_text_direction(Clutter.TextDirection.RTL);
     if (center)
         l.x_align = Clutter.ActorAlign.CENTER;
     const t = l.clutter_text;
     t.line_wrap = true;
     t.line_wrap_mode = Pango.WrapMode.WORD_CHAR;
     t.ellipsize = Pango.EllipsizeMode.NONE;
-    if (rtl)
-        t.line_alignment = Pango.Alignment.RIGHT;
-    else if (center)
+    if (center && !rtl)
         t.line_alignment = Pango.Alignment.CENTER;
     return l;
 }
@@ -154,6 +164,7 @@ export class LugatPanel {
         this._buildBody();
         this._buildInput();
         this.setDark(dark);
+        this._applyFontClass();
         this._showPage('search');
         this.actor.connect('destroy', () => this._clearTimers());
     }
@@ -176,6 +187,7 @@ export class LugatPanel {
     refreshFonts() {
         const newlyRegistered = !this._fonts.isRegistered(this._ottomanFont) &&
             this._fonts.ensure(this._ottomanFont);
+        this._applyFontClass();
         if (this._page === 'licenses')
             this._renderLicenses();
         else if (newlyRegistered && this._page === 'search')
@@ -201,10 +213,50 @@ export class LugatPanel {
         return `font-family: ${this._fonts.cssFamily(id)};`;
     }
 
+    /**
+     * The text put before Ottoman text: three spaces in Ta'lik, whose first kef
+     * stroke reaches past the start of the line and would be cut off.
+     */
+    _ottomanLead(id = this._ottomanFont) {
+        return id === NASTALIQ && this._fonts.ensure(id) ? '   ' : '';
+    }
+
     _ottomanLabel(text, styleClass) {
-        const l = label(text, styleClass, {rtl: true});
+        const l = label(this._ottomanLead() + text, styleClass, {rtl: true});
         l.style = this._ottomanStyle();
         return l;
+    }
+
+    /**
+     * Marks the popup with `lugat-thuluth` while Sülüs draws its Ottoman
+     * text, so the stylesheet can draw that small font larger.
+     */
+    _applyFontClass() {
+        if (this._ottomanFont === THULUTH && this._fonts.ensure(THULUTH))
+            this.actor.add_style_class_name('lugat-thuluth');
+        else
+            this.actor.remove_style_class_name('lugat-thuluth');
+    }
+
+    /**
+     * The Çeviri answer as shown: in Rık'a, which writes kâf-ı nûnî only as
+     * a plain kef, without the ڭ spellings (user rule).
+     */
+    _shownAnswer() {
+        const answer = this._translateAnswer;
+        if (!answer?.words || !answer.toOttoman || this._ottomanFont !== RUQAA)
+            return answer;
+        const words = answer.words.map(w => {
+            const keep = w.options.flatMap((o, j) => o.includes(KAF_I_NUNI) ? [] : [j]);
+            if (keep.length === w.options.length)
+                return w;
+            return {
+                ...w,
+                options: keep.map(j => w.options[j]),
+                readings: keep.map(j => w.readings[j] ?? null),
+            };
+        });
+        return {...answer, words};
     }
 
     _clearTimers() {
@@ -573,7 +625,7 @@ export class LugatPanel {
     }
 
     _resultText() {
-        const answer = this._translateAnswer;
+        const answer = this._shownAnswer();
         return answer.words.map((w, i) => this._wordText(i, w)).join('');
     }
 
@@ -583,7 +635,7 @@ export class LugatPanel {
             return;
         }
         this._hidePrompts();
-        const answer = this._translateAnswer;
+        const answer = this._shownAnswer();
         if (!answer) {
             this._setContent([]);
             return;
@@ -600,8 +652,8 @@ export class LugatPanel {
         const rtl = answer.toOttoman;
         const utf8 = new TextEncoder();
         const ranges = [];
-        let markup = '';
-        let position = 0;
+        let markup = rtl ? RLM + TRANSLATE_LEAD : '';
+        let position = utf8.encode(markup).length;
         answer.words.forEach((w, i) => {
             const text = this._wordText(i, w);
             const bytes = utf8.encode(text).length;
@@ -750,7 +802,8 @@ export class LugatPanel {
             const texts = vbox();
             const name = `${font.script} · ${font.name}`;
             texts.add_child(label(installed ? name : `${name} · kurulu değil`, 'lugat-meta'));
-            const preview = label(sample, 'lugat-font-sample', {rtl: true});
+            const sampleClass = font.id === THULUTH ? 'lugat-font-sample lugat-font-sample-thuluth' : 'lugat-font-sample';
+            const preview = label(this._ottomanLead(font.id) + sample, sampleClass, {rtl: true});
             if (installed && this._fonts.ensure(font.id))
                 preview.style = `font-family: ${this._fonts.cssFamily(font.id)};`;
             texts.add_child(preview);
@@ -775,6 +828,8 @@ export class LugatPanel {
             });
             button.connect('clicked', () => {
                 this._ottomanFont = font.id;
+                this._chosen.clear();
+                this._applyFontClass();
                 this._onOttomanFontChanged(font.id);
                 for (const [id, icon] of checks)
                     icon.visible = id === font.id;

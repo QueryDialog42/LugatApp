@@ -20,3 +20,10 @@ TextStyle ottomanTextStyle(BuildContext context, TextStyle base) {
     textBaseline: TextBaseline.alphabetic,
   );
 }
+
+/// Whether the Ottoman font chosen in the scripts dialog writes kâf-ı nûnî
+/// (ڭ) only as a plain kef: in Rık'a (Aref Ruqaa, `tools/build_fonts.py`)
+/// no ڭ spelling is offered (user rule).
+bool chosenFontHidesKafINuni(BuildContext context) =>
+    OttomanScriptsDialog.chosenFont(SettingsScope.of(context)?.ottomanFont) ==
+    LugatFonts.ruqaaSample;

@@ -20,7 +20,8 @@ import 'theme/tokens.dart';
 /// The result is drawn in the highlight color of the Ottoman headword
 /// (`primary`; the same as `accent` in light mode, readable in dark mode). Words with several spellings
 /// are underlined; tapping one lists the others to choose from, each
-/// Ottoman spelling with its Latin reading. Words that were not found keep their source text
+/// Ottoman spelling with its Latin reading. In Rık'a, which writes kâf-ı
+/// nûnî (ڭ) only as a plain kef, no ڭ spelling is offered. Words that were not found keep their source text
 /// in the error color. Long-pressing the result copies it.
 class TranslateScreen extends StatefulWidget {
   /// The transliterator, or a future of it. The screen shows at once; a
@@ -174,8 +175,15 @@ class _TranslateScreenState extends State<TranslateScreen> {
   String _text(int i, WordView w) =>
       w.found ? w.options[_chosen[i] ?? 0] : w.source;
 
-  String get _resultText {
+  /// The result as shown: without kâf-ı nûnî spellings in Rık'a.
+  SentenceView? get _shown {
     final result = _result;
+    if (result == null || !result.toOttoman) return result;
+    return chosenFontHidesKafINuni(context) ? result.withoutKafINuni() : result;
+  }
+
+  String get _resultText {
+    final result = _shown;
     if (result == null) return '';
     return [for (final (i, w) in result.words.indexed) _text(i, w)].join();
   }
@@ -349,7 +357,7 @@ class _TranslateScreenState extends State<TranslateScreen> {
   @override
   Widget build(BuildContext context) {
     final c = LugatColors.of(context);
-    final result = _result;
+    final result = _shown;
     const padding = EdgeInsets.fromLTRB(
       LugatSpacing.pageMargin,
       LugatSpacing.gutterXl,
