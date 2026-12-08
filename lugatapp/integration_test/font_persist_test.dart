@@ -30,7 +30,7 @@ void main() {
     await t.pumpAndSettle();
     final dialog = find.byType(OttomanScriptsDialog);
     await t.longPress(
-      find.descendant(of: dialog, matching: find.text('قلم')).at(1),
+      find.descendant(of: dialog, matching: find.text('قلم')).at(2),
     );
     await t.pumpAndSettle();
     expect(settings.ottomanFont, 'ArefRuqaa');

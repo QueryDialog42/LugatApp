@@ -15,6 +15,10 @@ abstract final class LugatFonts {
   /// Naskh (nesih) sample in the Ottoman scripts dialog.
   static const String naskhSample = 'Amiri';
 
+  /// DejaVu Sans sample in the Ottoman scripts dialog: the font the GNOME
+  /// extension drew Ottoman text in before it had a font choice.
+  static const String dejavuSample = 'DejaVuSans';
+
   /// Ruq'ah (rık'a) sample in the Ottoman scripts dialog: Aref Ruqaa with ڭ
   /// drawn as a plain ك (`tools/build_fonts.py`).
   static const String ruqaaSample = 'ArefRuqaa';

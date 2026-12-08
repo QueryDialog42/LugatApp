@@ -40,7 +40,9 @@ flutter:
     - assets/fonts/noto_nastaliq_urdu/OFL.txt
     - assets/fonts/lugat_sulus/OFL.txt
     - assets/fonts/lugat_sulus/FONTLOG.txt
+    - assets/fonts/dejavu_sans/LICENSE.txt
     - assets/fonts/amiri/Amiri-Regular.ttf
+    - assets/fonts/dejavu_sans/DejaVuSans.ttf
     - assets/fonts/aref_ruqaa/ArefRuqaa-Regular.ttf
     - assets/fonts/noto_nastaliq_urdu/NotoNastaliqUrdu-VariableFont_wght.ttf
     - assets/fonts/lugat_sulus/LugatSulus-Regular.ttf

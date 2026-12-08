@@ -8,6 +8,7 @@ import St from 'gi://St';
 
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
+import {OTTOMAN_FONTS, OttomanFonts} from './fonts.js';
 import {HELPER_MISSING} from './helper.js';
 
 const SEARCH_PROMPTS = [
@@ -36,6 +37,7 @@ const SITE_URL = 'https://lugathome.pages.dev';
 const SITE_LABEL = 'lugathome.pages.dev';
 const RELEASES_URL = 'https://github.com/QueryDialog42/LugatApp/releases/latest';
 const HELPER_ARCHIVE = 'lugat-helper-linux-x64.tar.gz';
+const FONT_SAMPLE = 'لغات';
 
 const PALETTE = {
     light: {primary: '#4B3621', error: '#BA1A1A'},
@@ -124,11 +126,15 @@ function addPressHandlers(actor, onClick, onLongPress) {
 
 /**
  * The popup's content: the search, Çeviri and license pages of the phone
- * app, drawn with St and fed by the helper.
+ * app, drawn with St and fed by the helper. Ottoman text is drawn in the
+ * font chosen on the license page.
  */
 export class LugatPanel {
-    constructor({helper, path, version, dark, onDarkChanged, openUrl}) {
+    constructor({helper, fonts, path, version, dark, onDarkChanged, ottomanFont, onOttomanFontChanged, openUrl}) {
         this._helper = helper;
+        this._fonts = fonts;
+        this._ottomanFont = OttomanFonts.find(ottomanFont).id;
+        this._onOttomanFontChanged = onOttomanFontChanged;
         this._path = path;
         this._version = version;
         this._dark = dark;
@@ -163,10 +169,42 @@ export class LugatPanel {
             this._renderTranslate();
     }
 
+    /**
+     * Registers the chosen Ottoman font if it was installed after the popup
+     * was built, and redraws the license page, whose font list may change.
+     */
+    refreshFonts() {
+        const newlyRegistered = !this._fonts.isRegistered(this._ottomanFont) &&
+            this._fonts.ensure(this._ottomanFont);
+        if (this._page === 'licenses')
+            this._renderLicenses();
+        else if (newlyRegistered && this._page === 'search')
+            this._renderSearch();
+        else if (newlyRegistered && this._page === 'translate')
+            this._renderTranslate();
+    }
+
     /** Puts the keyboard focus in the input of the current page. */
     focusInput() {
         if (this._page !== 'licenses')
             global.stage.set_key_focus(this._entry.clutter_text);
+    }
+
+    /**
+     * The inline style that draws Ottoman text in the chosen font; empty,
+     * so the stylesheet's DejaVu Sans applies, while the font is missing.
+     */
+    _ottomanStyle() {
+        const id = this._ottomanFont;
+        if (!this._fonts.ensure(id))
+            return '';
+        return `font-family: ${this._fonts.cssFamily(id)};`;
+    }
+
+    _ottomanLabel(text, styleClass) {
+        const l = label(text, styleClass, {rtl: true});
+        l.style = this._ottomanStyle();
+        return l;
     }
 
     _clearTimers() {
@@ -453,7 +491,7 @@ export class LugatPanel {
         const box = vbox('lugat-header');
         const latin = label(h.latin, 'lugat-latin');
         if (h.ottoman !== null) {
-            const ottoman = label(h.ottoman, 'lugat-ottoman', {rtl: true});
+            const ottoman = this._ottomanLabel(h.ottoman, 'lugat-ottoman');
             const button = new St.Button({
                 style_class: 'lugat-ottoman-button',
                 can_focus: true,
@@ -485,9 +523,9 @@ export class LugatPanel {
 
     _tile(entry) {
         const box = vbox('lugat-tile-box');
-        box.add_child(label(entry.arabic, 'lugat-tile-arabic', {rtl: true}));
+        box.add_child(this._ottomanLabel(entry.arabic, 'lugat-tile-arabic'));
         for (const v of entry.vocalized)
-            box.add_child(label(v, 'lugat-tile-vocalized', {rtl: true}));
+            box.add_child(this._ottomanLabel(v, 'lugat-tile-vocalized'));
         box.add_child(label(entry.latin, 'lugat-tile-text'));
         box.add_child(label(entry.meta, 'lugat-tile-text'));
         for (const s of entry.senses)
@@ -577,7 +615,9 @@ export class LugatPanel {
             markup += piece;
             position += bytes;
         });
-        const output = label('', rtl ? 'lugat-translate-ottoman' : 'lugat-translate-latin', {rtl});
+        const output = rtl
+            ? this._ottomanLabel('', 'lugat-translate-ottoman')
+            : label('', 'lugat-translate-latin');
         output.clutter_text.set_markup(markup);
         addPressHandlers(output, (x, y) => {
             const [ok, lx, ly] = output.clutter_text.transform_stage_point(x, y);
@@ -610,7 +650,9 @@ export class LugatPanel {
         word.options.forEach((option, j) => {
             const row = hbox('lugat-option-row');
             const texts = vbox();
-            texts.add_child(label(option, rtl ? 'lugat-option-ottoman' : 'lugat-option-latin', {rtl}));
+            texts.add_child(rtl
+                ? this._ottomanLabel(option, 'lugat-option-ottoman')
+                : label(option, 'lugat-option-latin'));
             if (word.readings[j])
                 texts.add_child(label(word.readings[j], 'lugat-meta'));
             row.add_child(texts);
@@ -692,6 +734,56 @@ export class LugatPanel {
         const toggle = new St.Button({style_class: 'lugat-switch-button', x_expand: true, can_focus: true, child: row});
         toggle.connect('clicked', () => this._darkSwitch.toggle());
         box.add_child(toggle);
+        box.add_child(this._fontSection());
         this._setContent([box]);
+    }
+
+    _fontSection() {
+        const section = vbox('lugat-font-section');
+        section.add_child(label('Osmanlıca font', 'lugat-section-title'));
+        const sample = this._searchAnswer?.header?.ottoman || FONT_SAMPLE;
+        const checks = new Map();
+        let anyInstalled = false;
+        for (const font of OTTOMAN_FONTS) {
+            const installed = this._fonts.isInstalled(font.id);
+            anyInstalled ||= installed;
+            const texts = vbox();
+            const name = `${font.script} · ${font.name}`;
+            texts.add_child(label(installed ? name : `${name} · kurulu değil`, 'lugat-meta'));
+            const preview = label(sample, 'lugat-font-sample', {rtl: true});
+            if (installed && this._fonts.ensure(font.id))
+                preview.style = `font-family: ${this._fonts.cssFamily(font.id)};`;
+            texts.add_child(preview);
+            const check = new St.Icon({
+                icon_name: 'object-select-symbolic',
+                style_class: 'lugat-check',
+                y_align: Clutter.ActorAlign.CENTER,
+                visible: font.id === this._ottomanFont,
+            });
+            checks.set(font.id, check);
+            const row = hbox('lugat-font-row-box');
+            row.add_child(texts);
+            row.add_child(check);
+            const button = new St.Button({
+                style_class: 'lugat-font-row',
+                opacity: installed ? 255 : 128,
+                x_expand: true,
+                can_focus: installed,
+                reactive: installed,
+                accessible_name: name,
+                child: row,
+            });
+            button.connect('clicked', () => {
+                this._ottomanFont = font.id;
+                this._onOttomanFontChanged(font.id);
+                for (const [id, icon] of checks)
+                    icon.visible = id === font.id;
+            });
+            section.add_child(button);
+        }
+        if (!anyInstalled)
+            section.add_child(label('Fontlar sözlük verisiyle birlikte kurulur.', 'lugat-meta'));
+        section.add_child(label('DejaVu Sans, Bitstream Vera lisansıyla; diğer fontlar SIL Open Font License 1.1 ile dağıtılır.', 'lugat-meta lugat-gap-sm'));
+        return section;
     }
 }

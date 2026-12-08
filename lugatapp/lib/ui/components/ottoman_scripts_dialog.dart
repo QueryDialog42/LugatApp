@@ -65,6 +65,7 @@ class OttomanScriptsDialog extends StatelessWidget {
   static const List<ScriptSample> samples = [
     defaultSample,
     ScriptSample('Nesih', LugatFonts.naskhSample, 'Amiri', 'amiri'),
+    ScriptSample('Nesih', LugatFonts.dejavuSample, 'DejaVu Sans', 'dejavu'),
     ScriptSample("Rık'a", LugatFonts.ruqaaSample, 'Aref Ruqaa', 'ruqaa'),
     ScriptSample(
       "Ta'lik",

@@ -21,6 +21,9 @@ rm -rf "$TMP"
 mkdir -p "$TMP"
 cp -R "$SRC/helper" "$TMP/helper"
 cp "$SRC/lugat.db" "$TMP/lugat.db"
+if [ -d "$SRC/fonts" ]; then
+    cp -R "$SRC/fonts" "$TMP/fonts"
+fi
 for f in VERSION README.txt third_party_notices.txt; do
     if [ -f "$SRC/$f" ]; then
         cp "$SRC/$f" "$TMP/$f"

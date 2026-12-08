@@ -12,5 +12,18 @@
       <summary>Popup color scheme</summary>
       <description>'system' follows the desktop's color-scheme; 'light' and 'dark' are set by the switch on the licenses page.</description>
     </key>
+    <key name="ottoman-font" type="s">
+      <choices>
+        <choice value="dejavu"/>
+        <choice value="naskh"/>
+        <choice value="amiri"/>
+        <choice value="ruqaa"/>
+        <choice value="nastaliq"/>
+        <choice value="thuluth"/>
+      </choices>
+      <default>'dejavu'</default>
+      <summary>Ottoman font</summary>
+      <description>The font of Ottoman text, chosen on the licenses page from the fonts the helper package installs; 'dejavu' is DejaVu Sans, which drew Ottoman text before the choice existed.</description>
+    </key>
   </schema>
 </schemalist>

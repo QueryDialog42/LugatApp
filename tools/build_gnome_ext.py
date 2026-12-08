@@ -18,7 +18,7 @@ while neither has it. Every output goes to lugatapp/build/gnome/:
              app's Icons.translate glyph, drawn from the Flutter SDK's
              Material Icons font, with its license), LICENSE (GPL-3.0-or-later,
              from gnome_extension/LICENSE), helper/ (the CLI bundle
-             compiled with `fvm dart build cli`) and lugat.db, zipped as
+             compiled with `fvm dart build cli`), lugat.db and fonts/, zipped as
              lugat@querydialog42.github.io.shell-extension.zip. It holds a
              binary, so it is for local installs only:
                  gnome-extensions install --force lugatapp/build/gnome/lugat@querydialog42.github.io.shell-extension.zip
@@ -28,9 +28,12 @@ while neither has it. Every output goes to lugatapp/build/gnome/:
              The zip is checked for ELF files, helper/ and lugat.db.
   --helper   The helper and the DB for users of the extensions.gnome.org
              build: lugat-helper-linux-x64.tar.gz, one lugat-helper/ folder
-             with helper/, lugat.db, install.sh, VERSION, README.txt and
-             third_party_notices.txt (the licenses of the Dart SDK and the
-             helper's packages). Users unpack it and run
+             with helper/, lugat.db, fonts/ (the Ottoman fonts of the
+             phone app's scripts dialog and DejaVu Sans, chosen on the
+             extension's Lisanslar page, each with its license file),
+             install.sh, VERSION,
+             README.txt and third_party_notices.txt (the licenses of the
+             Dart SDK and the helper's packages). Users unpack it and run
              `sh lugat-helper/install.sh`.
 
 On Wayland, log out and back in after installing so GNOME Shell loads the
@@ -77,6 +80,8 @@ SITE_LICENSES = "https://lugathome.pages.dev/licenses-tur.html"
 SOURCE_URL = "https://github.com/QueryDialog42/LugatApp"
 LOGO = APP / "web/splash/logo.png"
 ICON_SIZE = 64
+FONTS = APP / "assets/fonts"
+OTTOMAN_FONT_DIRS = ["dejavu_sans", "noto_naskh_arabic", "amiri", "aref_ruqaa", "noto_nastaliq_urdu", "lugat_sulus"]
 TRANSLATE_ICON = "translate"
 
 
@@ -139,6 +144,21 @@ def _assemble_extension(out):
 def _add_helper(out):
     shutil.copytree(BUNDLE, out / "helper")
     shutil.copy(DB, out / "lugat.db")
+    _add_fonts(out / "fonts")
+
+
+def _add_fonts(target):
+    """Copies the Ottoman font dirs, each with its font and license files."""
+    for name in OTTOMAN_FONT_DIRS:
+        source = FONTS / name
+        licensed = (source / "OFL.txt").is_file() or (source / "LICENSE.txt").is_file()
+        if not any(source.glob("*.ttf")) or not licensed:
+            sys.exit(f"error: {source} needs a .ttf and OFL.txt or LICENSE.txt")
+        shutil.copytree(source, target / name)
+    listed = re.findall(r"'([^']+\.ttf)'", (SOURCE / "fonts.js").read_text(encoding="utf-8"))
+    missing = [p for p in listed if not (target / p).is_file()]
+    if not listed or missing:
+        sys.exit(f"error: fonts.js lists fonts missing from {target}: {', '.join(missing) or 'none listed'}")
 
 
 def _zip(out, target):
@@ -202,6 +222,10 @@ def _write_notices(target):
         "Third-party licenses of the Lügât helper (packages/lugat_helper).",
         f"Dart SDK\n\n{(_flutter_root() / 'bin/cache/dart-sdk/LICENSE').read_text(encoding='utf-8').strip()}",
         "SQLite\n\nThe SQLite library (lib/libsqlite3.so) is in the public domain: https://sqlite.org/copyright.html",
+        "Fonts\n\nDejaVu Sans (fonts/dejavu_sans/) is under the Bitstream Vera and Arev fonts "
+        "license, with the DejaVu changes in the public domain (fonts/dejavu_sans/LICENSE.txt). "
+        "The other fonts in fonts/ are licensed under the SIL Open Font License 1.1; "
+        "each folder holds its OFL.txt (and FONTLOG.txt where the font was changed).",
     ]
     parts += [f"{name}\n\n{text}" for name, text in _package_licenses().items()]
     target.write_text(f"\n\n{rule}\n\n".join(parts) + "\n", encoding="utf-8")
@@ -219,6 +243,11 @@ Kurulum (root yetkisi ve internet gerekmez):
 
 Dosyalar ~/.local/share/lugat/ altına kopyalanır. Kaldırmak için o klasörü
 silmeniz yeterlidir.
+
+fonts/ klasöründeki Osmanlıca fontlar eklentinin Lisanslar sayfasından
+seçilir. Yalnızca GNOME Shell içinde kullanılır, sisteme font olarak
+kurulmaz. DejaVu Sans, Bitstream Vera lisansıyla (fonts/dejavu_sans/LICENSE.txt);
+diğerleri SIL Open Font License 1.1 ile dağıtılır (fonts/*/OFL.txt).
 
 Sözlük verisi Creative Commons Atıf-AynıLisanslaPaylaş 4.0 (CC BY-SA 4.0)
 lisansıyla dağıtılır. Kaynaklar ve atıflar: {SITE_LICENSES}

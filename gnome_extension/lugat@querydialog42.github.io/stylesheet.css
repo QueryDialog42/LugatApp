@@ -70,7 +70,7 @@
 }
 
 .lugat-ottoman {
-  font-family: "Noto Naskh Arabic", "Amiri", serif;
+  font-family: DejaVu Sans, Noto Naskh Arabic, Amiri, serif;
   font-size: 40px;
   font-weight: 600;
 }
@@ -117,12 +117,12 @@
 .lugat-tile-box { spacing: 2px; }
 
 .lugat-tile-arabic {
-  font-family: "Noto Naskh Arabic", "Amiri", serif;
+  font-family: DejaVu Sans, Noto Naskh Arabic, Amiri, serif;
   font-size: 24px;
 }
 
 .lugat-tile-vocalized {
-  font-family: "Noto Naskh Arabic", "Amiri", serif;
+  font-family: DejaVu Sans, Noto Naskh Arabic, Amiri, serif;
   font-size: 20px;
 }
 
@@ -156,7 +156,7 @@
 .lugat-dark .lugat-entry StLabel.hint-text { color: #B5B3B2; }
 
 .lugat-translate-ottoman {
-  font-family: "Noto Naskh Arabic", "Amiri", serif;
+  font-family: DejaVu Sans, Noto Naskh Arabic, Amiri, serif;
   font-size: 28px;
 }
 
@@ -188,7 +188,7 @@
 .lugat-dark .lugat-option:hover { background-color: #404144; }
 
 .lugat-option-ottoman {
-  font-family: "Noto Naskh Arabic", "Amiri", serif;
+  font-family: DejaVu Sans, Noto Naskh Arabic, Amiri, serif;
   font-size: 24px;
 }
 .lugat-option-latin { font-size: 18px; }
@@ -226,6 +226,24 @@
 .lugat-link { font-size: 14px; text-decoration: underline; }
 .lugat-light .lugat-link { color: #4B3621; }
 .lugat-dark .lugat-link { color: #C4A68A; }
+
+.lugat-font-section { spacing: 4px; margin-top: 8px; }
+
+.lugat-section-title { font-size: 14px; font-weight: 500; padding: 0 8px 4px 8px; }
+.lugat-light .lugat-section-title { color: #5F5E5E; }
+.lugat-dark .lugat-section-title { color: #B5B3B2; }
+
+.lugat-font-row { padding: 8px; border-radius: 12px; }
+.lugat-light .lugat-font-row:hover { background-color: #F0EDED; }
+.lugat-dark .lugat-font-row:hover { background-color: #37383A; }
+.lugat-font-row-box { spacing: 8px; }
+
+.lugat-font-sample {
+  font-family: DejaVu Sans, Noto Naskh Arabic, Amiri, serif;
+  font-size: 28px;
+}
+.lugat-light .lugat-font-sample { color: #4B3621; }
+.lugat-dark .lugat-font-sample { color: #C4A68A; }
 
 .lugat-switch-button { padding: 12px 8px; border-radius: 12px; margin-top: 16px; }
 .lugat-light .lugat-switch-button:hover { background-color: #F0EDED; }

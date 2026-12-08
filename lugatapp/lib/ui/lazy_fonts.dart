@@ -10,6 +10,7 @@ abstract final class LazyFonts {
   /// Asset path of each lazily loaded font family.
   static const Map<String, String> assets = {
     LugatFonts.naskhSample: 'assets/fonts/amiri/Amiri-Regular.ttf',
+    LugatFonts.dejavuSample: 'assets/fonts/dejavu_sans/DejaVuSans.ttf',
     LugatFonts.ruqaaSample: 'assets/fonts/aref_ruqaa/ArefRuqaa-Regular.ttf',
     LugatFonts.nastaliqSample:
         'assets/fonts/noto_nastaliq_urdu/NotoNastaliqUrdu-VariableFont_wght.ttf',

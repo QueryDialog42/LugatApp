@@ -32,7 +32,7 @@ Widget _header(String? ottoman) => MaterialApp(
 void main() {
   setUpAll(loadAppFonts);
 
-  testWidgets('tapping the Ottoman spelling shows it in four scripts', (
+  testWidgets('tapping the Ottoman spelling shows it in five fonts', (
     t,
   ) async {
     await t.pumpWidget(_header('قلم'));
@@ -51,6 +51,7 @@ void main() {
       [for (final s in samples) s.style!.fontFamily],
       [
         LugatFonts.naskhSample,
+        LugatFonts.dejavuSample,
         LugatFonts.ruqaaSample,
         LugatFonts.nastaliqSample,
         LugatFonts.thuluthSample,
@@ -61,6 +62,7 @@ void main() {
       expect(s.textDirection, TextDirection.rtl);
     }
     expect(find.text("Rık'a · Aref Ruqaa"), findsOneWidget);
+    expect(find.text('Nesih · DejaVu Sans'), findsOneWidget);
     expect(find.text('Sülüs · Lugat Sülüs'), findsOneWidget);
     expect(
       find.descendant(of: dialog, matching: find.byType(ButtonStyleButton)),
@@ -111,13 +113,13 @@ void main() {
     await t.tap(find.text('قلم'));
     await t.pumpAndSettle();
     final dialog = find.byType(OttomanScriptsDialog);
-    await t.tap(find.descendant(of: dialog, matching: find.text('قلم')).at(1));
+    await t.tap(find.descendant(of: dialog, matching: find.text('قلم')).at(2));
     await t.pumpAndSettle();
     expect(dialog, findsOneWidget);
     expect(settings.ottomanFont, isNull);
 
     await t.longPress(
-      find.descendant(of: dialog, matching: find.text('قلم')).at(1),
+      find.descendant(of: dialog, matching: find.text('قلم')).at(2),
     );
     await t.pumpAndSettle();
     expect(dialog, findsNothing);
@@ -136,6 +138,7 @@ void main() {
     expect(shownFonts(), [
       LugatFonts.ottoman,
       LugatFonts.naskhSample,
+      LugatFonts.dejavuSample,
       LugatFonts.nastaliqSample,
       LugatFonts.thuluthSample,
     ]);
@@ -154,6 +157,7 @@ void main() {
     await t.pumpAndSettle();
     expect(shownFonts(), [
       LugatFonts.naskhSample,
+      LugatFonts.dejavuSample,
       LugatFonts.ruqaaSample,
       LugatFonts.nastaliqSample,
       LugatFonts.thuluthSample,
@@ -208,7 +212,7 @@ void main() {
       of: find.byType(OttomanScriptsDialog),
       matching: find.text(word),
     );
-    expect(samples, findsNWidgets(4));
+    expect(samples, findsNWidgets(5));
     for (final e in samples.evaluate()) {
       final text = e.widget as Text;
       expect(text.maxLines, 1);

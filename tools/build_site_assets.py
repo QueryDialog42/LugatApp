@@ -4,7 +4,7 @@ Writes into the site folder (default lugat-site/ in the repo root):
   assets/fonts/   Commissioner and Crimson Pro subset to Latin and Turkish
                   letters as WOFF, with their OFL.txt
   assets/         logo circle and favicons from lugatapp/assets/app_logo_duz.png
-  licenses/       OFL.txt and FONTLOG.txt of every bundled app font, and the
+  licenses/       OFL.txt, FONTLOG.txt or LICENSE.txt of every bundled app font, and the
                   Flutter NOTICES of the latest release build as plain text
 
 The HTML pages and site.css are written by hand and are not touched. Every
@@ -78,7 +78,7 @@ def _web_fonts(out):
 
 def _font_licenses(out):
     for directory in sorted(p for p in FONTS.iterdir() if p.is_dir()):
-        for name in ("OFL.txt", "FONTLOG.txt"):
+        for name in ("OFL.txt", "FONTLOG.txt", "LICENSE.txt"):
             if (directory / name).exists():
                 _copy(directory / name, out / "licenses" / directory.name / name)
 
