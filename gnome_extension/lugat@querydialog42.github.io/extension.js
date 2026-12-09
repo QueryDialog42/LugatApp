@@ -9,6 +9,7 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import {OttomanFonts} from './fonts.js';
 import {HelperClient, INSTALL_DIR} from './helper.js';
+import {HelperInstaller} from './installer.js';
 import {LugatPanel} from './ui.js';
 
 function systemPrefersDark() {
@@ -19,12 +20,14 @@ function systemPrefersDark() {
 /**
  * A top panel icon whose popup holds the Lügât dictionary: search, Çeviri,
  * licenses with a dark mode switch and the Ottoman font choice, answered
- * offline by the bundled helper.
+ * offline by the helper. Until the helper is installed, the popup offers to
+ * download and install it.
  */
 export default class LugatExtension extends Extension {
     enable() {
         this._settings = this.getSettings();
         this._helper = new HelperClient(this.path);
+        this._installer = new HelperInstaller();
         this._button = new PanelMenu.Button(0.5, 'Lügât');
         this._button.add_child(new St.Icon({
             gicon: Gio.icon_new_for_string(`${this.path}/icon.png`),
@@ -36,6 +39,7 @@ export default class LugatExtension extends Extension {
         const fontMap = this._button.get_pango_context().get_font_map();
         this._panel = new LugatPanel({
             helper: this._helper,
+            installer: this._installer,
             fonts: new OttomanFonts([this.path, INSTALL_DIR], fontMap),
             path: this.path,
             version: this.metadata['version-name'] ?? '',
@@ -68,6 +72,8 @@ export default class LugatExtension extends Extension {
         this._button.destroy();
         this._button = null;
         this._panel = null;
+        this._installer.destroy();
+        this._installer = null;
         this._helper.destroy();
         this._helper = null;
         this._settings = null;

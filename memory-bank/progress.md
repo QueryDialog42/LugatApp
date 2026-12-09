@@ -639,3 +639,9 @@
 - Fonts: Ta'lik (Noto Nastaliq Urdu `3.009-lugat1`) keeps its ڭ without the inner stroke; Sülüs (`2.0-lugat2`) gets a ڭ built from its kef forms + theh's three dots (initial/medial dots above the upper stroke); Rık'a still maps ڭ to kaf. All 414 Arabic-script DB ڭ values verified with HarfBuzz; renders checked.
 - GNOME extension: font sizes about +15%, popup 460×680; Sülüs +10px; Ottoman Çeviri output +15px (47px); three leading spaces before Ta'lik text and before every Ottoman Çeviri output.
 - Uncommitted; site not deployed; EGO zip and helper tarball not rebuilt for release.
+
+## GNOME extension: "İndir ve kur" button (2026-12-09, user request, confirmed)
+- The extension downloads and installs `lugat-helper-linux-x64.tar.gz` itself when the user taps "İndir ve kur" (`installer.js`: Soup 3 stream with progress, `tar xzf`, the archive's `install.sh`, cleanup). This is the second allowed network call in AGENTS.md; reverses the 2026-12-08 "no download button" decision.
+- The install card lost the copyable command; the button shows progress text and the Shell `Spinner`, errors with "Tekrar dene"; success re-sends the queries and shows the in-panel toast "Sözlük kuruldu" (deferred to the next open if closed). A `Main.notify` system notification was tried and removed at the user's request.
+- metadata description, README, `install.sh` header and the build docstring updated.
+- Checks: gjs tests (local success/404/broken archive, real GitHub asset), EGO zip, `node --check`, lugat_core analyze clean + 324 tests. Confirmed by the user after a re-login: "işte şimdi istediğim gibi oldu". Committed; release 0.1.4 files (EGO zip, helper tarball, APK) built.

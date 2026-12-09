@@ -9,8 +9,9 @@ answers from the dictionary DB with the same lugat_core code as the app, so
 everything works offline.
 
 The extension looks for the helper first in its own folder, then in
-~/.local/share/lugat/ (where install.sh puts it), and shows install steps
-while neither has it. Every output goes to lugatapp/build/gnome/:
+~/.local/share/lugat/ (where install.sh puts it). While neither has it, the
+popup offers an "İndir ve kur" button that downloads --helper's archive from
+the GitHub releases/latest page and runs its install.sh. Every output goes to lugatapp/build/gnome/:
 
   (no flag)  A local full build: the extension's files, metadata.json (with
              version-name from lugatapp/pubspec.yaml), icon.png (from
@@ -33,8 +34,10 @@ while neither has it. Every output goes to lugatapp/build/gnome/:
              extension's Lisanslar page, each with its license file),
              install.sh, VERSION,
              README.txt and third_party_notices.txt (the licenses of the
-             Dart SDK and the helper's packages). Users unpack it and run
-             `sh lugat-helper/install.sh`.
+             Dart SDK and the helper's packages). Attach it to every
+             GitHub release under this exact name: the extension's
+             install button downloads releases/latest/download/<name>.
+             Users can also unpack it and run `sh lugat-helper/install.sh`.
 
 On Wayland, log out and back in after installing so GNOME Shell loads the
 extension. Nothing is published by this script.

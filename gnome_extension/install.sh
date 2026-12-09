@@ -2,8 +2,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 # Installs the Lügât helper and dictionary for the GNOME Shell extension into
-# ${XDG_DATA_HOME:-$HOME/.local/share}/lugat/. Run it from the unpacked
-# lugat-helper folder: sh lugat-helper/install.sh
+# ${XDG_DATA_HOME:-$HOME/.local/share}/lugat/. The extension's "İndir ve kur"
+# button runs it after unpacking the archive; by hand, run it from the
+# unpacked lugat-helper folder: sh lugat-helper/install.sh
 # It needs no root rights and no network. An earlier install is replaced.
 
 set -eu
@@ -22,7 +23,7 @@ mkdir -p "$TMP"
 cp -R "$SRC/helper" "$TMP/helper"
 cp "$SRC/lugat.db" "$TMP/lugat.db"
 if [ -d "$SRC/fonts" ]; then
-    cp -R "$SRC/fonts" "$TMP/fonts"
+    cp -RL "$SRC/fonts" "$TMP/fonts"
 fi
 for f in VERSION README.txt third_party_notices.txt; do
     if [ -f "$SRC/$f" ]; then

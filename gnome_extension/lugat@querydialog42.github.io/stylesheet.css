@@ -219,11 +219,16 @@
 
 .lugat-missing-title { font-size: 18px; font-weight: 700; }
 
-.lugat-command { padding: 8px 12px; border-radius: 12px; }
-.lugat-light .lugat-command { background-color: #F0EDED; }
-.lugat-dark .lugat-command { background-color: #37383A; }
+.lugat-install { padding: 10px 20px; border-radius: 20px; }
+.lugat-light .lugat-install { background-color: #4B3621; color: #FFFFFF; }
+.lugat-dark .lugat-install { background-color: #C4A68A; color: #3A2A1A; }
 
-.lugat-command-text { font-family: monospace; font-size: 15px; }
+.lugat-install-content { spacing: 10px; }
+
+.lugat-install-text { font-size: 16px; font-weight: 500; }
+
+.lugat-light .lugat-install-error { color: #BA1A1A; }
+.lugat-dark .lugat-install-error { color: #FFB4AB; }
 
 .lugat-link { font-size: 16px; text-decoration: underline; }
 .lugat-light .lugat-link { color: #4B3621; }
