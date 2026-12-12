@@ -38,6 +38,18 @@ void main() {
       expect(hasKafINuni('قلمك'), isFalse);
     });
 
+    test('a maddah above is dropped unless it sits on an alef', () {
+      expect(ottomanDisplay('قو\u0653قو'), 'قوقو');
+      expect(ottomanDisplay('آبگو\u0653ن'), 'آبگون');
+      expect(ottomanDisplay('ق\u0653وچی'), 'قوچی');
+      expect(ottomanDisplay('ا\u0653ب'), 'ا\u0653ب');
+      expect(ottomanDisplayKeepingKafINuni('قو\u0653قولی'), 'قوقولی');
+    });
+
+    test('a dropped maddah does not hide a final kef', () {
+      expect(ottomanDisplay('کو\u0653ک'), 'کوك');
+    });
+
     test('Latin text and the Arabic kaf are unchanged', () {
       expect(ottomanDisplay('semek'), 'semek');
       expect(ottomanDisplay('ملك'), 'ملك');

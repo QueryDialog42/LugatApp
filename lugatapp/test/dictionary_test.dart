@@ -167,6 +167,21 @@ void main() {
       expect(word.readings, hasLength(word.options.length));
     });
 
+    test('a maddah above a vav is not shown, nor offered as a spelling', () {
+      final word = dictionary.transliterate('kokulu').words.single;
+      expect(word.options, isNotEmpty);
+      expect(word.options, everyElement(isNot(contains('\u0653'))));
+      expect(word.options.toSet(), hasLength(word.options.length));
+      final koku = dictionary
+          .search('koku')
+          .expand((r) => r.entries)
+          .where((e) => e.arabic != null);
+      expect(
+        koku.map((e) => e.arabic),
+        everyElement(isNot(contains('\u0653'))),
+      );
+    });
+
     test('a word cut off inside a suffix awaits it; nonsense does not', () {
       for (final q in ['yapd', 'yapdıkl', 'kitapl', 'bırakmışt', 'یاپیو']) {
         expect(dictionary.search(q), isEmpty, reason: q);

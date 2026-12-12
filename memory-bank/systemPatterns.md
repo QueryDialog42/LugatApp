@@ -99,4 +99,4 @@ DB keys and query keys must both come from `lugat_core`. The Python pipeline mus
 - Details and limits: `docs/suffix_stripper.md`.
 
 ## Display rules (`lib/src/ottoman_display.dart`)
-- `ottomanDisplay(text)`: a word-final keheh ک is shown as ك (user rule). A kef is word-final when no Arabic letter follows it (diacritics are skipped). Display only; DB spellings and keys are unchanged. The app applies it in `SqliteDictionary` to every Ottoman-script string it shows.
+- `ottomanDisplay(text)`: a word-final keheh ک is shown as ك (user rule). A kef is word-final when no Arabic letter follows it (diacritics are skipped). It also drops every maddah above (U+0653) not on an alef: Kâmûs-ı Türkî's o/ö mark on vav, e.g. `قوٓقو` (user rule, 2026-12-10). Display only; DB spellings and keys are unchanged. The app applies it in `SqliteDictionary` to every Ottoman-script string it shows.
