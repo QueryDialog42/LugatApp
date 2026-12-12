@@ -71,6 +71,19 @@ void main() {
       expect(latins(s.search('klm')), ['kilim', 'kalem']);
     });
 
+    test('seni is always the Turkish word (user rule)', () {
+      final s = searchOver([
+        _e(1, "Senî'", arabic: 'سنیع', senses: 0),
+        _e(2, 'seni', arabic: 'سنی', senses: 0, formOf: true),
+        _e(3, 'su’âl', arabic: 'سؤال'),
+      ]);
+      for (final q in ['seni', 'Seni', 'senî']) {
+        expect(latins(s.search(q)), ['seni'], reason: q);
+      }
+      expect(latins(s.search("senî'")), contains("Senî'"));
+      expect(latins(s.search('sual')), ['su’âl']);
+    });
+
     test('skeleton hits must be written like the query', () {
       final s = searchOver([
         _e(1, 'kalem'),

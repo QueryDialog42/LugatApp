@@ -200,6 +200,21 @@ class DictionarySearch {
 
   static final RegExp _space = RegExp(r'\s');
 
+  /// Latin queries, as [latinAccentKey]s, that are always the Turkish word
+  /// and never an entry with an ayn or hemze that reads alike: `seni` is
+  /// `سنی`, never `Senî'` `سنیع` (user rule). Such an entry is still found
+  /// by its Arabic spelling or when the query writes the apostrophe.
+  static const Set<String> alwaysTurkish = {'seni'};
+
+  static final RegExp _apostrophe = RegExp("['’‘ʿʾ`´]");
+
+  static bool _neverMeant(EntryFacts f, String queryKey) {
+    final latin = f.latinDisplay;
+    return latin != null &&
+        _apostrophe.hasMatch(latin) &&
+        latinAccentKey(latin) == queryKey;
+  }
+
   List<SearchResult> _compound(String text) {
     final split = text.lastIndexOf(_space);
     if (split <= 0) return const [];
@@ -247,6 +262,10 @@ class DictionarySearch {
     final queryKey =
         arabicQuery ? normalizeArabicLoose(text) : latinAccentKey(text);
 
+    final turkishOnly = !arabicQuery &&
+        alwaysTurkish.contains(queryKey) &&
+        !_apostrophe.hasMatch(text);
+
     final lean =
         arabicQuery ? KeyKind.arabicSkeletonLean : KeyKind.latinSkeletonLean;
     ShapeMatcher? fullShape;
@@ -258,6 +277,7 @@ class DictionarySearch {
       final order = l.source == MatchSource.stripped ? strippedOrder++ : 0;
       for (final id in index.lookup(l.kind, l.key)) {
         final facts = best[id]?.facts ?? index.entry(id);
+        if (turkishOnly && _neverMeant(facts, queryKey)) continue;
         if (l.source == MatchSource.skeleton &&
             !_sameShape(
                 facts,

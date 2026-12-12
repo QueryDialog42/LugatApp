@@ -83,7 +83,10 @@ class SentenceTransliteration {
 /// vowels. A stripped word is spelled with `ottomanInflectedForm` or
 /// `latinInflectedForm`, and dropped when they cannot spell every suffix.
 /// Nothing is invented: a word without hits keeps its source text and is
-/// marked as not found. Arabic article constructions and the Persian izafet
+/// marked as not found. An Ottoman alternative is offered only when the
+/// dictionary spells the best option's word another way: the same root and
+/// the same suffixes, never another analysis of the typed letters (user
+/// rule). Arabic article constructions and the Persian izafet
 /// are read from their words (`arabic_article.dart`, `izafet.dart`); an
 /// izafet that Arabic script does not write is never added. A written
 /// tenvin is read on the word's head (`tenvin.dart`), and so is a joined
@@ -622,10 +625,13 @@ class SentenceTransliterator {
     ];
     final options = <SpellingOption>[];
     final seen = <String>{};
+    SearchResult? best;
     for (final r in ranked) {
+      if (toOttoman && best != null && !_sameWord(best, r)) continue;
       final spelling = toOttoman ? _ottoman(r) : _latin(r);
       if (spelling == null || spelling.trim().isEmpty) continue;
       if (!seen.add(_sameLook(spelling))) continue;
+      best ??= r;
       options.add(SpellingOption(spelling, r,
           reading: toOttoman ? _reading(r, word) : null));
       if (options.length == maxOptions) break;
@@ -635,6 +641,29 @@ class SentenceTransliterator {
       if (ve > 0) options.insert(0, options.removeAt(ve));
     }
     return options;
+  }
+
+  /// Whether [a] and [b] are the same word: the same root by
+  /// [latinAccentKey] of its Latin spelling and the same suffix analysis,
+  /// so they differ only in how the dictionary spells the root in Arabic
+  /// script (user rule).
+  static bool _sameWord(SearchResult a, SearchResult b) {
+    final la = a.primary.latinDisplay;
+    final lb = b.primary.latinDisplay;
+    if (la == null || lb == null) return identical(a, b);
+    if (latinAccentKey(la) != latinAccentKey(lb)) return false;
+    final ca = a.candidate;
+    final cb = b.candidate;
+    if (ca == null || cb == null) return ca == null && cb == null;
+    return _sameList(ca.rules, cb.rules) && _sameList(ca.suffixes, cb.suffixes);
+  }
+
+  static bool _sameList(List<String> a, List<String> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
   }
 
   static String? _ottoman(SearchResult r) {

@@ -96,6 +96,43 @@ void main() {
       expect(w.options, ['بن', 'بك']);
     });
 
+    test('Ottoman alternatives are only DB spellings of the best word', () {
+      final t = _over([
+        _e(1, 'deñiz', 'دكز'),
+        _e(2, 'de', 'ده', senses: 0),
+        _e(3, 'evde', 'اوده', senses: 0),
+        _e(4, 'Evmek', 'اومك', senses: 0),
+        _e(5, 'gitmek', 'كیتمك'),
+        _e(6, 'gitmek', 'كتمك', senses: 0),
+        _e(7, 'Git', 'گيت', senses: 0),
+      ]);
+      expect(t.transliterate('denize').tokens.single.options, ['دكزه']);
+      expect(t.transliterate('evde').tokens.single.options, ['اوده']);
+      expect(
+          t.transliterate('gittik').tokens.single.options, ['كیتدک', 'كتدک']);
+    });
+
+    test('seni is always the Turkish word (user rule)', () {
+      final t = _over([
+        _e(1, "Senî'", 'سنیع', senses: 0),
+        _e(2, 'seni', 'سنی', senses: 0),
+        _e(3, 'sen', 'سن'),
+        _e(4, 'sual', 'سوال'),
+        _e(5, 'su’âl', 'سؤال'),
+      ]);
+      for (final w in ['seni', 'Seni', 'senî']) {
+        final token = t.transliterate(w).tokens.single;
+        expect(token.options, ['سنی'], reason: w);
+        expect(token.readings, ['seni'], reason: w);
+      }
+      expect(t.transliterate('sual').tokens.single.options, ['سوال', 'سؤال']);
+    });
+
+    test('Latin readings of an Ottoman word keep every analysis', () {
+      expect(t.transliterate('كتابى').tokens.single.options,
+          ['Kitâbî', 'kitâbı']);
+    });
+
     test('each Ottoman option has its Latin reading', () {
       final w = t.transliterate('ben').tokens.single;
       expect(w.readings, ['ben', 'beñ']);
