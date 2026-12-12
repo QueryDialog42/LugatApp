@@ -2,7 +2,7 @@
 
 ## Environment
 - CachyOS Linux, zsh 5.9.1, GNOME. Btrfs (root mounted with compress=zstd). Swap: the user recreated `/swap` as a subvolume with a 16 GB `btrfs filesystem mkswapfile` swapfile on 2026-12-05 and enabled it (`swapon`; fstab entry is the user's choice). The old COW swapfile failed with "Invalid argument".
-- Memory: 15 GB RAM. The editor's Gradle extension starts several Gradle daemons (8.14 / 9.2.0 / 9.3.1, ~5 GB together); the session crashed twice from memory pressure. Keep Android builds under `systemd-run --user --scope -p MemoryMax=3G`.
+- Memory: 15 GB RAM. The editor's Gradle extension starts several Gradle daemons (8.14 / 9.2.0 / 9.3.1, ~5 GB together); the session crashed twice from memory pressure. Keep Android builds under `systemd-run --user --scope -p MemoryMax=3G`. The two-ABI release APK comes close to that cap: on 2026-12-12 it was OOM-killed twice (once with a Gradle daemon left from the build before), then passed with a fresh daemon after each ABI had been built alone. `build_release_apk.py` then leaves the old `lugat.apk` in place, so check its date.
 - Test phone: Samsung SM-N950F, Android 9 (API 28). The user runs and tests the app on the phone; do not run or install on it.
 - Repo root: `/home/batug/Projects/LugatApp`, local git with branch `main`. No remote configured yet; the user is creating a private GitHub repo.
 - `gh` is not installed. SSH to GitHub works.

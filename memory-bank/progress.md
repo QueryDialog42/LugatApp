@@ -645,3 +645,12 @@
 - The install card lost the copyable command; the button shows progress text and the Shell `Spinner`, errors with "Tekrar dene"; success re-sends the queries and shows the in-panel toast "Sözlük kuruldu" (deferred to the next open if closed). A `Main.notify` system notification was tried and removed at the user's request.
 - metadata description, README, `install.sh` header and the build docstring updated.
 - Checks: gjs tests (local success/404/broken archive, real GitHub asset), EGO zip, `node --check`, lugat_core analyze clean + 324 tests. Confirmed by the user after a re-login: "işte şimdi istediğim gibi oldu". Committed; release 0.1.4 files (EGO zip, helper tarball, APK) built.
+
+## Çeviri: Latin→Ottoman alternatives only from the DB (2026-12-10/12, user request, version 0.1.5)
+- User rule: `Yazımlar` offers an Ottoman alternative only when the DB spells the best option's word another way, never another grammatical analysis of the typed letters. Kâf-ı nûnî alternatives stay. Scope chosen by the user: Latin→Ottoman only (Ottoman→Latin readings unchanged); the izafet pair `نامه | نامۀ` stays.
+- `SentenceTransliterator._spellWord` + `_sameWord`: after the best result, a result is kept only with the same root (`latinAccentKey` of `latinDisplay`: case, circumflex, ñ/n, apostrophes folded) and the same analysis (both exact, or equal `rules` and `suffixes`).
+- Real DB: `denize` دكزه (was 5 options), `evde` اوده, `sevdi` سودی, `yalnız` یالكز, `gönlüm` كوكلم, `çok` چوق; `gittik` كیتدك | كتدك, `sonra` صكره | صوكره, `kaldım` قلعدم | قالدم | كلدم kept.
+- UD BOUN test: L→O first right 69.7% (unchanged), right among options 79.9% → 75.5%; O→L unchanged (65.1% / 78.9%). Ranking errors now cost more: when the best option is the wrong word (`kaldım` → kal’), its other analyses are gone.
+- User rule (2026-12-12): `seni` is always the Turkish word, `سنی`, never Lugat-ı Remzi's `Senî'` `سنیع`, in search and Çeviri (`DictionarySearch.alwaysTurkish`, Latin queries without an apostrophe). The DB entry stays and is found by `سنیع` or `senî'`. A general rule that drops ayn/hemze entries was tried and rejected: it also removed real words (`tabi` تابع, `kani` قانع, `arabi` اعرابی).
+- lugat_core analyze clean, 330 tests pass; lugat_helper 9 and lugatapp 123 tests pass. Eval unchanged by the `seni` rule. Committed (`0f95e0a`), site deployed (`082b1b26`).
+
