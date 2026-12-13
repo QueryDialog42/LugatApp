@@ -94,6 +94,7 @@ class LatinSuffixStripper {
         final completed = head + surface;
         if (!tried.add(completed)) continue;
         final added = surface.length - t;
+        if (!_mayStrip(completed, added + 1)) continue;
         for (final c in analyze(completed)) {
           if (c.suffixes.isNotEmpty && c.suffixes.last.length > added) {
             return c;
@@ -104,12 +105,24 @@ class LatinSuffixStripper {
     return null;
   }
 
+  /// Whether [analyze] can give [word] a root with an outermost suffix of at
+  /// least [minOuter] letters. False is certain; true still needs [analyze].
+  /// [completion] asks this first, because almost every completed word of a
+  /// query without results has no such root.
+  bool _mayStrip(String word, int minOuter) {
+    final key = latinAccentKey(word);
+    final ctx = _Context(rootKey(key), _findBoundary(word, key));
+    if (latinPronounForm(key) != null) return true;
+    _search(ctx, _State.initial(key), minOuter: minOuter);
+    return ctx.best.isNotEmpty;
+  }
+
   late final List<String> _completions = {
     for (final list in _surfaces.values) ...list,
   }.where((s) => s.isNotEmpty).toList()
     ..sort((a, b) => a.length.compareTo(b.length));
 
-  void _search(_Context ctx, _State st) {
+  void _search(_Context ctx, _State st, {int minOuter = 0}) {
     if (st.steps.length >= maxSuffixes) return;
     final hyphenAt = ctx.boundary?.hyphen == true ? ctx.boundary!.at : null;
     for (final suffix in latinSuffixes) {
@@ -117,6 +130,7 @@ class LatinSuffixStripper {
       for (final step in _match(st.form, suffix)) {
         final atHyphen = hyphenAt != null && step.stem.length == hyphenAt;
         if (atHyphen != suffix.hyphenOnly) continue;
+        if (step.surface.length < minOuter) continue;
         final next = st.after(step);
         if (_canEmit(suffix)) _emit(ctx, next);
         _search(ctx, next);

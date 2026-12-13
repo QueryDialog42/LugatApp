@@ -76,6 +76,7 @@ class ArabicSuffixStripper {
         final completed = head + surface;
         if (!tried.add(completed)) continue;
         final added = surface.length - t;
+        if (!_mayStrip(completed, added + 1)) continue;
         for (final c in analyze(completed)) {
           if (c.suffixes.isNotEmpty && c.suffixes.last.length > added) {
             return c;
@@ -86,17 +87,31 @@ class ArabicSuffixStripper {
     return null;
   }
 
+  /// Whether [analyze] can give [word] a root with an outermost suffix of at
+  /// least [minOuter] letters. False is certain; true still needs [analyze].
+  /// [completion] asks this first, because almost every completed word of a
+  /// query without results has no such root.
+  bool _mayStrip(String word, int minOuter) {
+    final key = arabicRootKey(word);
+    final best = <String, _Entry>{};
+    _search(key, best, _State.initial(key), minOuter: minOuter);
+    return best.isNotEmpty;
+  }
+
   late final List<String> _completions = {
     for (final list in _surfaces.values) ...list,
   }.where((s) => s.isNotEmpty).toList()
     ..sort((a, b) => a.length.compareTo(b.length));
 
-  void _search(String input, Map<String, _Entry> best, _State st) {
+  void _search(String input, Map<String, _Entry> best, _State st,
+      {int minOuter = 0}) {
     if (st.steps.length >= maxSuffixes) return;
     for (final suffix in arabicSuffixes) {
       if (!st.allows(suffix)) continue;
       for (final surface in _surfaces[suffix]!) {
-        if (st.form.length <= surface.length || !st.form.endsWith(surface)) {
+        if (surface.length < minOuter ||
+            st.form.length <= surface.length ||
+            !st.form.endsWith(surface)) {
           continue;
         }
         final stem = st.form.substring(0, st.form.length - surface.length);

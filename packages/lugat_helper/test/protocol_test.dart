@@ -33,6 +33,22 @@ void main() {
             for (final e in r as List) e as Map<String, Object?>,
         ];
 
+    test('a text over the limit gets an error, at the limit an answer', () {
+      for (final (op, key, max) in [
+        ('search', 'q', HelperProtocol.maxQueryLength),
+        ('translate', 'text', HelperProtocol.maxSentenceLength),
+      ]) {
+        final long = protocol.handle({'id': 7, 'op': op, key: 'a' * (max + 1)});
+        expect(long, {
+          'id': 7,
+          'error': 'Metin çok uzun (en fazla $max karakter)',
+        });
+        final full =
+            protocol.handle({'id': 8, 'op': op, key: ' ${'a' * max} '});
+        expect(full.containsKey('error'), isFalse, reason: op);
+      }
+    });
+
     test('kalem heads with its Ottoman spelling', () {
       final answer = protocol.handle({'id': 1, 'op': 'search', 'q': 'kalem'});
       expect(answer['id'], 1);

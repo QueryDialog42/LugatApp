@@ -20,7 +20,15 @@ class HelperProtocol {
   /// The line written once the dictionary is open.
   static const Map<String, Object?> ready = {'ready': true};
 
-  /// Answers one decoded [request].
+  /// Most characters of a search query, as in the phone app.
+  static const int maxQueryLength = 100;
+
+  /// Most characters of a Çeviri sentence, as in the phone app.
+  static const int maxSentenceLength = 500;
+
+  /// Answers one decoded [request]. Longer texts than [maxQueryLength] and
+  /// [maxSentenceLength] get an error: requests are answered one at a time,
+  /// and a very long word would hold up every later one for seconds.
   ///
   /// `{"op": "search", "q": …}` gives [search]; `{"op": "translate",
   /// "text": …}` gives [translate].
@@ -30,8 +38,8 @@ class HelperProtocol {
     final id = request['id'];
     try {
       final result = switch (request['op']) {
-        'search' => search(_string(request, 'q')),
-        'translate' => translate(_string(request, 'text')),
+        'search' => search(_string(request, 'q', maxQueryLength)),
+        'translate' => translate(_string(request, 'text', maxSentenceLength)),
         final op => throw FormatException('unknown op: $op'),
       };
       return {'id': id, ...result};
@@ -114,9 +122,12 @@ class HelperProtocol {
         'term': e.latin ?? e.arabic,
       };
 
-  static String _string(Map<Object?, Object?> request, String key) {
+  static String _string(Map<Object?, Object?> request, String key, int max) {
     final value = request[key];
-    if (value is String) return value;
-    throw FormatException('"$key" must be a string');
+    if (value is! String) throw FormatException('"$key" must be a string');
+    if (value.trim().runes.length > max) {
+      throw FormatException('Metin çok uzun (en fazla $max karakter)');
+    }
+    return value;
   }
 }

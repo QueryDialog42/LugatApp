@@ -39,6 +39,8 @@ const TRANSLATE_LEAD = '   ';
 const PROMPT_FADE_MS = 500;
 const LIVE_MIN_LENGTH = 2;
 const TRANSLATE_DELAY_MS = 300;
+/** Most characters per page; the helper refuses longer texts. */
+const MAX_LENGTH = {search: 100, translate: 500};
 const TOAST_MS = 2000;
 const LONG_PRESS_MS = 500;
 const SITE_URL = 'https://lugathome.pages.dev';
@@ -173,13 +175,20 @@ export class LugatPanel {
         this._applyFontClass();
         this._showPage('search');
         const removeInstallListener = installer.onChanged(state => this._onInstallChanged(state));
-        this.actor.connect('notify::mapped', () => {
-            if (this.actor.mapped && this._pendingToast) {
+        const mappedId = this.actor.connect('notify::mapped', () => {
+            if (!this.actor.mapped) {
+                this._stopPromptTimer();
+                return;
+            }
+            if (this._prompt.visible)
+                this._startPromptTimer();
+            if (this._pendingToast) {
                 this._toastMessage(this._pendingToast);
                 this._pendingToast = null;
             }
         });
         this.actor.connect('destroy', () => {
+            this.actor.disconnect(mappedId);
             this._clearTimers();
             removeInstallListener();
         });
@@ -376,6 +385,7 @@ export class LugatPanel {
         this._submitButton.accessible_name = page === 'search' ? 'Ara' : 'Çevir';
         this._submitButton.child.icon_name = page === 'search' ? 'system-search-symbolic' : 'go-next-symbolic';
         this._restoring = true;
+        this._entry.clutter_text.set_max_length(MAX_LENGTH[page]);
         this._entry.set_text(this._texts[page]);
         this._restoring = false;
         if (page === 'search')
@@ -459,13 +469,18 @@ export class LugatPanel {
         this._prompt.visible = true;
         if (this._prompts === prompts && this._promptTimer)
             return;
+        this._stopPromptTimer();
         this._prompts = prompts;
         this._promptIndex = 0;
-        this._prompt.remove_all_transitions();
-        this._prompt.opacity = 255;
         this._prompt.text = prompts[0];
+        if (this.actor.mapped)
+            this._startPromptTimer();
+    }
+
+    /** Changes the prompt in turn; runs only while the popup is open. */
+    _startPromptTimer() {
         if (this._promptTimer)
-            GLib.source_remove(this._promptTimer);
+            return;
         this._promptTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, PROMPT_INTERVAL_MS, () => {
             this._prompt.ease({
                 opacity: 0,
@@ -485,11 +500,16 @@ export class LugatPanel {
         });
     }
 
-    _hidePrompts() {
+    _stopPromptTimer() {
         if (this._promptTimer)
             GLib.source_remove(this._promptTimer);
         this._promptTimer = 0;
         this._prompt.remove_all_transitions();
+        this._prompt.opacity = 255;
+    }
+
+    _hidePrompts() {
+        this._stopPromptTimer();
         this._prompt.visible = false;
         this._scroll.visible = true;
     }
