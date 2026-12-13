@@ -34,6 +34,7 @@ flutter:
     - assets/fonts/noto_naskh_arabic/OFL.txt
     - assets/fonts/crimson_pro/OFL.txt
     - assets/fonts/commissioner/OFL.txt
+    - assets/fonts/commissioner/FONTLOG.txt
     - assets/fonts/amiri/OFL.txt
     - assets/fonts/aref_ruqaa/OFL.txt
     - assets/fonts/aref_ruqaa/FONTLOG.txt

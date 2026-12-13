@@ -1,5 +1,5 @@
-"""Builds the bundled fonts the app patches: Lugat Sulus, Aref Ruqaa and Noto
-Nastaliq Urdu.
+"""Builds the bundled fonts the app patches: Lugat Sulus, Aref Ruqaa, Noto
+Nastaliq Urdu and Commissioner.
 
 Neither Lugat Sulus nor Aref Ruqaa has U+06AD ARABIC LETTER NG (kâf-ı nûnî,
 ڭ). By the user's choice, Aref Ruqaa maps it to its own kaf glyph, the one
@@ -32,6 +32,12 @@ too; version `3.009-lugat1`. Writes
 `NotoNastaliqUrdu-VariableFont_wght.ttf` and `FONTLOG.txt` to
 `lugatapp/assets/fonts/noto_nastaliq_urdu/`; its `OFL.txt` is kept.
 
+Commissioner 1.012 (SIL OFL 1.1, no Reserved Font Name) is only made smaller:
+its slant, flare and volume axes are fixed at their defaults, because the app
+and the site vary only the weight. Version `1.012-lugat1`. Writes
+`Commissioner-VariableFont.ttf` and `FONTLOG.txt` to
+`lugatapp/assets/fonts/commissioner/`; its `OFL.txt` is kept.
+
 Inputs, in `data/raw/fonts/` (gitignored):
 - `layla-thuluth.zip`, from
   https://fontlibrary.org/assets/downloads/layla-thuluth/51787362b708714d8a4b97fc9eff3c1d/layla-thuluth.zip
@@ -40,6 +46,8 @@ Inputs, in `data/raw/fonts/` (gitignored):
 - `NotoNastaliqUrdu-VariableFont_wght.ttf`, the unmodified font first
   committed to `lugatapp/assets/fonts/noto_nastaliq_urdu/` (google/fonts,
   `ofl/notonastaliqurdu/`)
+- `Commissioner-VariableFont.ttf`, the unmodified font first committed to
+  `lugatapp/assets/fonts/commissioner/` (google/fonts, `ofl/commissioner/`)
 
 The output is reproducible.
 
@@ -64,6 +72,7 @@ from fontTools.ttLib.tables._g_l_y_f import (
     GlyphComponent,
     GlyphCoordinates,
 )
+from fontTools.varLib import instancer
 
 ROOT = Path(__file__).resolve().parent.parent
 RAW = ROOT / "data/raw/fonts"
@@ -148,6 +157,27 @@ ChangeLog
   ARABIC LETTER NG, so it is drawn as the kaf with three dots on top in
   every position; no outline was changed
 """
+COMMISSIONER_SOURCE = RAW / "Commissioner-VariableFont.ttf"
+COMMISSIONER_SHA256 = "866b403dd8ab4168858e1e8fca6485eea5c3ea7b99f7342039d083f28d561912"
+COMMISSIONER_OUT = ASSETS / "commissioner"
+COMMISSIONER_VERSION = "1.012-lugat1"
+COMMISSIONER_FIXED_AXES = {"slnt": 0, "FLAR": 0, "VOLM": 0}
+COMMISSIONER_FONTLOG = """\
+FONTLOG for the Commissioner font bundled with the LÜGÂT app
+
+This is a Modified Version of Commissioner Version 1.012 by The Commissioner
+Project Authors (https://github.com/kosbarts/Commissioner), taken from
+https://github.com/google/fonts/tree/main/ofl/commissioner
+It is licensed under the SIL Open Font License, Version 1.1 (OFL.txt).
+
+ChangeLog
+
+13 December 2026 (LÜGÂT app) Commissioner Version 1.012-lugat1
+- Fixed the slant, flare and volume axes at their defaults to make the file
+  smaller; the weight axis and every character are kept, and the upright
+  shapes are unchanged
+"""
+
 SHARET = "SharetKafNS"
 KAF_I_NUNI_DOTS = {"ThreeDotsUpEnclNS", "ThreeDotsUpAboveNS"}
 
@@ -503,10 +533,45 @@ def build_nastaliq():
     _report(path, data)
 
 
+def _check_weight_only(before, after):
+    """Fails unless [after] has only the weight axis of [before], and the same
+    characters."""
+    axes = [a.axisTag for a in after["fvar"].axes]
+    if axes != ["wght"]:
+        sys.exit(f"unexpected axes {axes}")
+    if after.getBestCmap() != before.getBestCmap():
+        sys.exit("the characters of the font changed")
+
+
+def build_commissioner():
+    source = _read(COMMISSIONER_SOURCE, COMMISSIONER_SHA256)
+    font = instancer.instantiateVariableFont(
+        TTFont(io.BytesIO(source), recalcTimestamp=False), COMMISSIONER_FIXED_AXES
+    )
+    unique = font["name"].getDebugName(3)
+    if not unique.startswith("1.012;"):
+        sys.exit(f"unexpected unique ID {unique}")
+    _set_names(
+        font,
+        {
+            3: unique.replace("1.012;", f"{COMMISSIONER_VERSION};", 1),
+            5: f"Version {COMMISSIONER_VERSION}",
+        },
+    )
+    data = _save(font)
+    _check_weight_only(TTFont(io.BytesIO(source)), TTFont(io.BytesIO(data)))
+
+    path = COMMISSIONER_OUT / "Commissioner-VariableFont.ttf"
+    path.write_bytes(data)
+    (COMMISSIONER_OUT / "FONTLOG.txt").write_text(COMMISSIONER_FONTLOG, encoding="utf-8")
+    _report(path, data)
+
+
 def main():
     build_sulus()
     build_ruqaa()
     build_nastaliq()
+    build_commissioner()
 
 
 if __name__ == "__main__":

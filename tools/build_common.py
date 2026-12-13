@@ -21,6 +21,9 @@ DEBUG_FILES = ("*.map", "*.symbols")
 SKWASM_FILES = ("skwasm*", "wimp*")
 """Renderer files that only a dart2wasm (skwasm) build loads."""
 
+WEB_PARAGRAPH_FILES = ("webparagraph",)
+"""The CanvasKit variant that only a `preferWebParagraph` config loads."""
+
 ROBOTO_FALLBACK = Path("assets/fonts/fallback/roboto/v32/KFOmCnqEu92Fr1Me4GZLCzYlKw.woff2")
 """The default font the web engine fetches from `fontFallbackBaseUrl`
 (web/flutter_bootstrap.js) when no `fonts:` family is named Roboto. Files put
@@ -46,7 +49,8 @@ def unused_web_files(build):
     """Patterns of files in the web [build] that the browser never loads.
 
     The skwasm/wimp renderer files are listed only when no build in
-    `_flutter.buildConfig` uses the skwasm renderer.
+    `_flutter.buildConfig` uses the skwasm renderer, and the webparagraph
+    CanvasKit only when the loader call after it does not ask for it.
     """
     text = (build / "flutter_bootstrap.js").read_text(encoding="utf-8")
     match = BUILD_CONFIG.search(text)
@@ -55,7 +59,10 @@ def unused_web_files(build):
     builds = json.loads(match.group(1))["builds"]
     if any(b.get("renderer") == "skwasm" or b.get("compileTarget") == "dart2wasm" for b in builds):
         return DEBUG_FILES
-    return DEBUG_FILES + SKWASM_FILES
+    unused = DEBUG_FILES + SKWASM_FILES
+    if "preferWebParagraph" not in text[match.end():]:
+        unused += WEB_PARAGRAPH_FILES
+    return unused
 
 
 def copy_web_build(build, target, extra_skipped=()):

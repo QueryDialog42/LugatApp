@@ -1,0 +1,13 @@
+FONTLOG for the Commissioner font bundled with the LÜGÂT app
+
+This is a Modified Version of Commissioner Version 1.012 by The Commissioner
+Project Authors (https://github.com/kosbarts/Commissioner), taken from
+https://github.com/google/fonts/tree/main/ofl/commissioner
+It is licensed under the SIL Open Font License, Version 1.1 (OFL.txt).
+
+ChangeLog
+
+13 December 2026 (LÜGÂT app) Commissioner Version 1.012-lugat1
+- Fixed the slant, flare and volume axes at their defaults to make the file
+  smaller; the weight axis and every character are kept, and the upright
+  shapes are unchanged

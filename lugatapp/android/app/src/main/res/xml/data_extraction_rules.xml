@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The dictionary is copied from the APK on first start, so it is not backed up.
+     settings.json is. Android 12 and newer. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="file" path="lugat.db"/>
+        <exclude domain="file" path="lugat.db.tmp"/>
+        <exclude domain="file" path="lugat.db.version"/>
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="file" path="lugat.db"/>
+        <exclude domain="file" path="lugat.db.tmp"/>
+        <exclude domain="file" path="lugat.db.version"/>
+    </device-transfer>
+</data-extraction-rules>
