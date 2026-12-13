@@ -84,6 +84,29 @@ void main() {
       expect(latins(s.search('sual')), ['su’âl']);
     });
 
+    test('a pronoun takes a pronominal n before its case ending', () {
+      final s = searchOver([
+        _e(1, 'o', arabic: 'او'),
+        _e(2, 'Önü', arabic: 'اوڭی', senses: 0),
+        _e(3, 'on', arabic: 'اون'),
+        _e(4, 'bû', arabic: 'بو'),
+        _e(5, "Bû'", arabic: 'بوع', senses: 0),
+      ]);
+      for (final (q, spelling) in [
+        ('onu', 'اونی'),
+        ('Onu', 'اونی'),
+        ('onun', 'اونڭ'),
+        ('onda', 'اونده'),
+        ('ondan', 'اوندن'),
+      ]) {
+        final r = s.search(q).first;
+        expect(r.primary.latinDisplay, 'o', reason: q);
+        expect(r.derivedOttoman, spelling, reason: q);
+      }
+      expect(latins(s.search('bunu')).first, 'bû');
+      expect(latins(s.search('önü')).first, 'Önü');
+    });
+
     test('skeleton hits must be written like the query', () {
       final s = searchOver([
         _e(1, 'kalem'),

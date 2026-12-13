@@ -42,6 +42,10 @@ const Map<String, String> _transliteration = {
 
 final RegExp _letterOrDigit = RegExp(r'[\p{L}\p{Nd}]', unicode: true);
 
+/// The marks that write an ayn, a hemze or an apostrophe in Latin
+/// transcriptions (`Senî'`, `su’âl`, `ʿayb`).
+final RegExp latinApostrophe = RegExp("['’‘ʿʾ`´]");
+
 /// Builds the accent-preserving comparison key for Latin transcription text.
 String latinAccentKey(String s) {
   final buffer = StringBuffer();

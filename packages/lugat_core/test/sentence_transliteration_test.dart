@@ -128,9 +128,73 @@ void main() {
       expect(t.transliterate('sual').tokens.single.options, ['سوال', 'سؤال']);
     });
 
+    test('onu is the pronoun o, in both directions', () {
+      final t = _over([
+        _e(1, 'o', 'او'),
+        _e(2, 'Önü', 'اوڭی', senses: 0),
+        _e(3, 'ev', 'او'),
+        _e(4, 'şu', 'شو', senses: 0),
+        _e(5, 'şuûn', 'شئون'),
+      ]);
+      List<String> options(String w) =>
+          t.transliterate(w).tokens.single.options;
+      expect(options('onu'), ['اونی']);
+      expect(options('önü').first, 'اوڭی');
+      expect(options('اونی'), ['onu', 'evini']);
+      expect(options('اوندن').first, 'ondan');
+      expect(options('شونی').first, 'şunu');
+      expect(options('شئونك').first, 'şuûnun');
+    });
+
+    test('sana, bana, sizi and benden are the pronouns', () {
+      final t = _over([
+        _e(1, "san'a", 'صنعا'),
+        _e(2, 'Sanâ', 'صناء', senses: 0),
+        _e(3, 'saña', 'سكا', senses: 0),
+        _e(4, 'bana', 'بانه'),
+        _e(5, 'baña', 'بكا', senses: 0),
+        _e(6, 'sızı', 'صیزی'),
+        _e(7, 'siz', 'سز', senses: 0),
+        _e(8, '-siz', 'ـسز', senses: 0),
+        _e(9, 'ben', 'بن'),
+        _e(10, 'bende', 'بنده', senses: 2),
+        _e(11, 'sizde', 'سزده', senses: 0),
+        _e(12, 'beñ', 'بك', senses: 0),
+      ]);
+      List<String> options(String w) =>
+          t.transliterate(w).tokens.single.options;
+      expect(options('sana'), ['سكا']);
+      expect(options('Sana'), ['سكا']);
+      expect(options('Sanâ'), contains('صناء'));
+      expect(options("san'a").first, 'صنعا');
+      expect(options('sana-i'), isNot(contains(startsWith('سك'))));
+      expect(options('bana'), ['بكا']);
+      expect(options('sizi'), ['سزی']);
+      expect(options('sızı').first, 'صیزی');
+      expect(options('benden'), ['بندن']);
+      expect(options('sizden'), ['سزدن']);
+      expect(options('bende'), ['بنده']);
+      expect(options('سكا').first, 'saña');
+      expect(options('سزی').first, 'sizi');
+    });
+
+    test('سنی reads seni first, then the other words (user rule)', () {
+      final t = _over([
+        _e(1, 'Sünnî', 'سنی', senses: 0),
+        _e(2, 'Sinî', 'سنی', senses: 0),
+        _e(3, 'seni', 'سنی', senses: 0),
+        _e(4, 'sen', 'سن'),
+      ]);
+      for (final w in ['سنی', 'سنى']) {
+        expect(
+            t.transliterate(w).tokens.single.options, ['seni', 'Sünnî', 'Sinî'],
+            reason: w);
+      }
+    });
+
     test('Latin readings of an Ottoman word keep every analysis', () {
-      expect(t.transliterate('كتابى').tokens.single.options,
-          ['Kitâbî', 'kitâbı']);
+      expect(
+          t.transliterate('كتابى').tokens.single.options, ['Kitâbî', 'kitâbı']);
     });
 
     test('each Ottoman option has its Latin reading', () {

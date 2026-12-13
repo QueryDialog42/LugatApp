@@ -654,3 +654,14 @@
 - User rule (2026-12-12): `seni` is always the Turkish word, `سنی`, never Lugat-ı Remzi's `Senî'` `سنیع`, in search and Çeviri (`DictionarySearch.alwaysTurkish`, Latin queries without an apostrophe). The DB entry stays and is found by `سنیع` or `senî'`. A general rule that drops ayn/hemze entries was tried and rejected: it also removed real words (`tabi` تابع, `kani` قانع, `arabi` اعرابی).
 - lugat_core analyze clean, 330 tests pass; lugat_helper 9 and lugatapp 123 tests pass. Eval unchanged by the `seni` rule. Committed (`0f95e0a`), site deployed (`082b1b26`).
 
+## Pronouns `onu`, `سنی`, `sana`, `sizi` (2026-12-12, user request, version 0.1.5)
+- Cause of `onu` → `اوگۏ` (Önü): the strippers did not know the pronominal n on a pronoun (`o` + `nu`). New `lib/src/pronoun.dart`: `o`, `bu`, `şu` + `nu/nun/nda/ndan` (`latinPronounForm`, `isPronounForm`). Such a hit joins `MatchGroup.exactNormalized`, first in it, after exact spellings; an Arabic-script query must start with the pronoun's own letters (`شئونك` stays `şuûnun`). `latinInflectedForm` adds no possessive on these pronouns (`اونی` → `onu`, was `osunu`). The dative is left out: the DB has `Ona` `اوکا`, `buña`, `şuña`.
+- User rule: `سنی` reads `seni` first, the others (`şünnî`, `Sinî`, …) stay as alternatives (`DictionarySearch.alwaysTurkish`, Arabic queries).
+- Both hold in search and Çeviri. Diff over 128k words (DB + UD BOUN): only `onu`, `onun`, `ondan`, `اونی`, `اونك`, `اوندن`, `سنی` and lower options of `بو`/`شو` forms changed.
+- UD BOUN test, first right: L→O 69.7 → 69.9%, O→L 65.1 → 65.4%; among options 75.5 → 75.8% and 78.9%.
+- lugat_core analyze clean, 333 tests; lugat_helper 9, lugatapp 123. All platforms rebuilt as 0.1.5+5 (v0.1.5 was not released yet); GNOME helper installed locally.
+- Then `sana`, `sizi` (user request) and, from the same causes, `bana`, `benden`, `sizden`:
+  - `ben/sen/biz/siz` + `i/de/den` are pronoun forms too: `sizi` `سزی` (was sızı `صیزی`), `benden` `بندن` (was `بندهنك`, read as `bende` + `n`), `sizden` `سزدن`.
+  - `listedPronounForms`: `seni`, `saña`, `baña` come first when typed plainly or in Arabic script: `sana` `سكا` (was `صنعا`), `bana` `بكا` (was `بانه`). `Sanâ` and `san'a` typed as such keep their entries.
+  - Çeviri offers no look-alike entry beside a pronoun (`Sanâ`, `beñ` + `den`, `-siz` + `i`); search still lists them below it.
+  - UD BOUN L→O first right 70.0%; the rest as above. lugat_core 334 tests. All platforms rebuilt again as 0.1.5+5.

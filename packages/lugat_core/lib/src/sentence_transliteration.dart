@@ -8,6 +8,7 @@ import 'latin_form.dart';
 import 'latin_normalizer.dart';
 import 'latin_suffixes.dart';
 import 'ottoman_form.dart';
+import 'pronoun.dart';
 import 'search_keys.dart';
 import 'tenvin.dart';
 
@@ -286,13 +287,11 @@ class SentenceTransliterator {
       for (final o in t.options)
         if (o != conjunctionVe && latinAccentKey(o) != conjunction) o,
     ];
-    return TransliteratedToken(t.source,
-        isWord: true,
-        options: [
-          if (t.options.contains(conjunctionVe)) conjunctionVe,
-          conjunction,
-          ...rest,
-        ]);
+    return TransliteratedToken(t.source, isWord: true, options: [
+      if (t.options.contains(conjunctionVe)) conjunctionVe,
+      conjunction,
+      ...rest,
+    ]);
   }
 
   static const String _latinVowelKeys = 'aeıioöuü';
@@ -605,16 +604,22 @@ class SentenceTransliterator {
     final results = [
       for (final r in search.search(word))
         if (_usedGroups.contains(r.group) &&
-            (!exactOnly || r.candidate == null))
+            (!exactOnly ||
+                r.candidate == null &&
+                    !listedPronounForms.containsValue(r.primary.latinDisplay)))
           r,
     ];
     bool sensed(SearchResult r) => r.entries.any((e) => e.senseCount > 0);
     int tier(SearchResult r) {
       final c = r.candidate;
       if (c == null) {
+        if (isListedPronoun(r.primary.latinDisplay, word)) {
+          return 0;
+        }
         return (r.group == MatchGroup.exactSpelling ? 0 : 2) +
             (sensed(r) ? 0 : 1);
       }
+      if (r.group == MatchGroup.exactNormalized) return 1;
       if (c.rules.any(_foreignRules.contains)) return sensed(r) ? 5 : 6;
       if (c.rules.every(_copulaRules.contains)) return 6;
       return sensed(r) ? 4 : 6;
@@ -646,11 +651,17 @@ class SentenceTransliterator {
   /// Whether [a] and [b] are the same word: the same root by
   /// [latinAccentKey] of its Latin spelling and the same suffix analysis,
   /// so they differ only in how the dictionary spells the root in Arabic
-  /// script (user rule).
+  /// script (user rule). A pronoun form (`saña`, `benden`) is never the same
+  /// word as an entry that reads alike (`Sanâ`, `beñ` + `den`).
   static bool _sameWord(SearchResult a, SearchResult b) {
     final la = a.primary.latinDisplay;
     final lb = b.primary.latinDisplay;
     if (la == null || lb == null) return identical(a, b);
+    if (la != lb &&
+        (listedPronounForms.containsValue(la) ||
+            isPronounForm(la, a.candidate))) {
+      return false;
+    }
     if (latinAccentKey(la) != latinAccentKey(lb)) return false;
     final ca = a.candidate;
     final cb = b.candidate;

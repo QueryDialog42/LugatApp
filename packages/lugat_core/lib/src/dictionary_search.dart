@@ -4,6 +4,7 @@ import 'arabic_normalizer.dart';
 import 'latin_form.dart';
 import 'latin_normalizer.dart';
 import 'ottoman_form.dart';
+import 'pronoun.dart';
 import 'search_keys.dart';
 import 'skeleton.dart';
 import 'suffix_types.dart';
@@ -55,7 +56,9 @@ enum MatchGroup {
   /// Same spelling as the query (accent key or strict Arabic).
   exactSpelling,
 
-  /// Same normalized key (voicing, ASCII, loose or root Arabic).
+  /// Same normalized key (voicing, ASCII, loose or root Arabic), or a case
+  /// form of a pronoun (`onu`, `sizi`, see [isPronounForm]),
+  /// which comes first.
   exactNormalized,
 
   /// A root found by suffix stripping.
@@ -206,12 +209,10 @@ class DictionarySearch {
   /// by its Arabic spelling or when the query writes the apostrophe.
   static const Set<String> alwaysTurkish = {'seni'};
 
-  static final RegExp _apostrophe = RegExp("['’‘ʿʾ`´]");
-
   static bool _neverMeant(EntryFacts f, String queryKey) {
     final latin = f.latinDisplay;
     return latin != null &&
-        _apostrophe.hasMatch(latin) &&
+        latinApostrophe.hasMatch(latin) &&
         latinAccentKey(latin) == queryKey;
   }
 
@@ -264,7 +265,7 @@ class DictionarySearch {
 
     final turkishOnly = !arabicQuery &&
         alwaysTurkish.contains(queryKey) &&
-        !_apostrophe.hasMatch(text);
+        !latinApostrophe.hasMatch(text);
 
     final lean =
         arabicQuery ? KeyKind.arabicSkeletonLean : KeyKind.latinSkeletonLean;
@@ -274,7 +275,8 @@ class DictionarySearch {
     var hasExact = false;
     for (final l in lookups) {
       if (l.kind == lean) continue;
-      final order = l.source == MatchSource.stripped ? strippedOrder++ : 0;
+      final lookupOrder =
+          l.source == MatchSource.stripped ? strippedOrder++ : 0;
       for (final id in index.lookup(l.kind, l.key)) {
         final facts = best[id]?.facts ?? index.entry(id);
         if (turkishOnly && _neverMeant(facts, queryKey)) continue;
@@ -286,11 +288,20 @@ class DictionarySearch {
           continue;
         }
         var group = _group(l);
+        var order = lookupOrder;
         if (l.source == MatchSource.exact) hasExact = true;
         if (group == MatchGroup.stripped &&
             hasExact &&
             _suffixLetters(l) == 1) {
           group = MatchGroup.strippedWeak;
+        }
+        if (isPronounForm(facts.latinDisplay, l.candidate) &&
+            (!arabicQuery || _writtenOn(text, facts))) {
+          group = MatchGroup.exactNormalized;
+          order = -1;
+        } else if (l.source == MatchSource.exact &&
+            isListedPronoun(facts.latinDisplay, text)) {
+          order = -1;
         }
         final old = best[id];
         if (old == null ||
@@ -339,6 +350,12 @@ class DictionarySearch {
         ),
     ];
   }
+
+  /// Whether [query] starts with the spelling of [f] letter by letter, so
+  /// `شئونك`, with a hemze, is not read as `شو` + `نك`.
+  static bool _writtenOn(String query, EntryFacts f) =>
+      f.arabic != null &&
+      normalizeArabicStrict(query).startsWith(normalizeArabicStrict(f.arabic!));
 
   static MatchGroup _group(KeyLookup l) => switch (l.source) {
         MatchSource.exact =>

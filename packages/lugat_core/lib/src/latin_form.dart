@@ -2,6 +2,7 @@ import 'arabic_suffixes.dart';
 import 'latin_normalizer.dart';
 import 'latin_suffix_stripper.dart';
 import 'latin_suffixes.dart';
+import 'pronoun.dart';
 import 'search_keys.dart';
 import 'suffix_types.dart';
 
@@ -94,7 +95,8 @@ final RegExp _archiphoneme = RegExp(r'[AIDC(]');
 /// so `كتابدن` gives `kitâbdan`. Where a rule has several Latin templates,
 /// the Ottoman surface chooses: `ار` gives the aorist `ar`, `یر` gives `ır`.
 /// A pronominal-n case written without its possessive (`لرندن`) gets the
-/// unwritten third-person possessive vowel: `kitâblarından`. Nothing is
+/// unwritten third-person possessive vowel: `kitâblarından`, except on a
+/// pronoun, which takes the n itself: `اونی` gives `onu`. Nothing is
 /// invented: an unmapped suffix yields null.
 String? latinInflectedForm(String rootLatin, StripCandidate candidate) {
   if (rootLatin.trim().isEmpty) return null;
@@ -117,6 +119,7 @@ String? latinInflectedForm(String rootLatin, StripCandidate candidate) {
     if (rule == 'prog') text = _dropFinalVowel(text);
     final previous = i == 0 ? null : rules[i - 1];
     if (rule.endsWith('-n') &&
+        !(i == 0 && isPronominalNPronoun(rootLatin)) &&
         (previous == null || !_poss3Rules.contains(previous))) {
       text += realizeLatinSuffix(_poss3Template, text);
     }

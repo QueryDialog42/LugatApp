@@ -1,5 +1,6 @@
 import 'latin_normalizer.dart';
 import 'latin_suffixes.dart';
+import 'pronoun.dart';
 import 'suffix_types.dart';
 
 const Set<String> _vowels = {'a', 'e', 'ı', 'i', 'o', 'ö', 'u', 'ü'};
@@ -48,7 +49,9 @@ class LatinSuffixStripper {
     this.rootKey = latinVoicingKey,
   });
 
-  /// Returns validated root candidates for [word], best first.
+  /// Returns validated root candidates for [word], best first. A case form
+  /// of a pronoun (`onu`, see [latinPronounForm]) is the first one, whatever
+  /// [minRootLength] is.
   List<StripCandidate> analyze(String word) {
     final key = latinAccentKey(word);
     if (key.isEmpty) return const [];
@@ -59,7 +62,15 @@ class LatinSuffixStripper {
       entries = entries.where((e) => e.aligned).toList();
     }
     entries.sort(_compareEntries);
-    return [for (final e in entries) e.candidate];
+    final pronoun = latinPronounForm(key);
+    if (pronoun == null || !exists(pronoun.root)) {
+      return [for (final e in entries) e.candidate];
+    }
+    return [
+      pronoun,
+      for (final e in entries)
+        if (e.candidate.root != pronoun.root) e.candidate,
+    ];
   }
 
   /// Returns a root analysis of a completion of [word] when its last
