@@ -1,13 +1,13 @@
 # Active Context (2026-12-13)
 
-## Second optimization pass (2026-12-13, user request, applied and pushed; site not deployed)
+## Second optimization pass (2026-12-13, user request, applied and pushed; site deployed as `e3a26950`)
 - Audit and patch: `OPTIMIZATIONS.md`. Details and numbers: progress.md, "Second optimization pass". A security audit of the pronoun diff came first and found nothing.
 - Commits on `main`: `a2ede1a` pronouns, `b05e455` DB schema 3, `edf75b2` web/Android/Chrome, `dc3bd10` GNOME and `completion()`.
 - All platforms rebuilt as 0.1.5+5. The DB has schema 3: never pair it with older code.
 - Installed locally: the EGO build of the extension and the helper, both 0.1.5. The new popup shows after a logout.
-- Release 0.1.5 files: `lugatapp/build/release-0.1.5/` (APK, helper archive, EGO zip, Chrome zip, Turkish release notes draft, SHA256SUMS).
+- Release 0.1.5 files: `lugatapp/build/release-0.1.5/` (APK, helper archive, EGO zip, Chrome zip, English release notes, SHA256SUMS).
 - APK fix (2026-12-13): `build.gradle.kts` leaves out the libraries of ABIs missing from `--target-platform`. The ARM-only APK had a lone `lib/x86_64/libdartjni.so`, so x86 devices would install it and crash.
-- Left to the user: logout and a look at the popup, the phone test (an update from 0.1.5 or older must replace the DB), site deploy, the GitHub release. `ui.js`, `metadata.json` and README give the new helper download size, about 11 MB.
+- Left to the user: logout and a look at the popup, the phone test (an update from 0.1.5 or older must replace the DB), the GitHub release. `ui.js`, `metadata.json` and README give the new helper download size, about 11 MB.
 
 ## Çeviri: Latin→Ottoman alternatives only from the DB (2026-12-10/12, done, confirmed by the user in the GNOME extension, committed)
 - User report: Çeviri offered spellings that do not exist ("dilbilgisi açısından mümkün olan tüm alternatifleri göstermesin"). User rule: an alternative is shown only if the DB writes the same word another way; kâf-ı nûnî alternatives stay. User choices: Latin→Ottoman only; keep the izafet `نامۀ` form.
