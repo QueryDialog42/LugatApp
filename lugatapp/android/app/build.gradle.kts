@@ -14,6 +14,18 @@ val keystoreProperties = Properties().apply {
     }
 }
 
+val flutterAbis = mapOf(
+    "android-arm" to "armeabi-v7a",
+    "android-arm64" to "arm64-v8a",
+    "android-x64" to "x86_64",
+)
+val targetPlatforms = (findProperty("target-platform") as String?)?.split(",")
+val unbuiltAbis = if (targetPlatforms == null) {
+    emptyList()
+} else {
+    flutterAbis.filterKeys { it !in targetPlatforms }.values
+}
+
 android {
     namespace = "com.gencoproducts.lugatapp"
     compileSdk = flutter.compileSdkVersion
@@ -44,6 +56,12 @@ android {
             keyPassword = keystoreProperties.getProperty("keyPassword")
             storeFile = keystoreProperties.getProperty("storeFile")?.let { file(it) }
             storePassword = keystoreProperties.getProperty("storePassword")
+        }
+    }
+
+    packaging {
+        jniLibs {
+            excludes += unbuiltAbis.map { "lib/$it/**" }
         }
     }
 
