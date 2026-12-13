@@ -63,7 +63,7 @@
 - **Fix:** leave it out unless the loader call asks for it.
 - **Tradeoffs:** none now; the check keeps the files if the option is set later.
 - **Expected impact:** −3.83 MB in each output.
-- **Removal Safety:** safe by the loader code; confirm in Chromium after the rebuild.
+- **Removal Safety:** safe; search and Çeviri work without it in Chromium.
 - **Reuse Scope:** `build_common.py`, both web builds.
 
 ### F6. Android backs up the copied dictionary
@@ -85,7 +85,7 @@
 - **Fix:** start it when the popup is mapped, stop it when unmapped.
 - **Tradeoffs:** the current prompt stays until 5 s after reopening.
 - **Expected impact:** no timer while closed.
-- **Removal Safety:** syntax-checked only; needs a test in GNOME Shell.
+- **Removal Safety:** safe; tested in an isolated GNOME Shell.
 - **Reuse Scope:** `ui.js`.
 
 ### F8. A double click opens two extension windows
@@ -125,7 +125,22 @@
 
 **Correctness, run on a scratch copy with the patch below:** `lugat_core` 334 tests and `lugat_helper` 10 tests pass, analyzer clean; 6,346 queries and 88 sentences byte-identical; the other rebuilt fonts are byte-identical.
 
-**Not tested yet:** the Flutter app, the Android build, a browser, GNOME Shell.
+**After applying (2026-12-13):**
+
+| Build | Before | After |
+|---|---|---|
+| Android APK | 46.3 MB | 43.4 MB |
+| Site app | 33.8 MB | 26.9 MB |
+| Chrome extension | 33.9 MB | 27.0 MB |
+| GNOME helper archive | 13.9 MB | 11.2 MB |
+| Site's Commissioner WOFF | 126 KB | 50 KB |
+
+- **App:** 123 tests pass, analyzer clean.
+- **Web:** search and Çeviri screenshots in headless Chromium are pixel-identical to the old build.
+- **Android:** the backup rules are in the APK.
+- **GNOME:** limits and timer (F2, F7) confirmed in an isolated headless GNOME Shell 51.2, old and new side by side.
+
+**Not tested:** a phone, a real Android backup, the toolbar click in a real Chrome.
 
 **Profiling strategy:** `fvm flutter run --profile` on a phone, typing a word that is not in the dictionary (F3); the browser's network panel on a cold `/app/` load (F1, F4, F5).
 
@@ -135,7 +150,7 @@
 
 [CODE]
 
-One patch for F1–F8, tested as above. Save it as `second_pass.patch`, then:
+Applied in `b05e455`, `edf75b2` and `dc3bd10`. One patch for F1–F8, against `a2ede1a`. To repeat it, save it as `second_pass.patch`, then:
 
 ```sh
 git apply second_pass.patch

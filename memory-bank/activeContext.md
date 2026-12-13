@@ -1,4 +1,11 @@
-# Active Context (2026-12-12)
+# Active Context (2026-12-13)
+
+## Second optimization pass (2026-12-13, user request, applied; not pushed, not deployed)
+- Audit and patch: `OPTIMIZATIONS.md`. Details and numbers: progress.md, "Second optimization pass". A security audit of the pronoun diff came first and found nothing.
+- Commits on `main`: `a2ede1a` pronouns, `b05e455` DB schema 3, `edf75b2` web/Android/Chrome, `dc3bd10` GNOME and `completion()`.
+- All platforms rebuilt as 0.1.5+5. The DB has schema 3: never pair it with older code.
+- Installed locally: the EGO build of the extension and the helper, both 0.1.5. The new popup shows after a logout.
+- Left to the user: logout and a look at the popup, the phone test (an update from 0.1.5 or older must replace the DB), push, site deploy, the GitHub release. `ui.js`, `metadata.json` and README give the new helper download size, about 11 MB.
 
 ## Çeviri: Latin→Ottoman alternatives only from the DB (2026-12-10/12, done, confirmed by the user in the GNOME extension, committed)
 - User report: Çeviri offered spellings that do not exist ("dilbilgisi açısından mümkün olan tüm alternatifleri göstermesin"). User rule: an alternative is shown only if the DB writes the same word another way; kâf-ı nûnî alternatives stay. User choices: Latin→Ottoman only; keep the izafet `نامۀ` form.
@@ -6,7 +13,7 @@
 - User rule (2026-12-12): `seni` is always `سنی`, never `Senî'` `سنیع`, in search and Çeviri (`DictionarySearch.alwaysTurkish`).
 - The GNOME extension answers from the compiled helper: after a `lugat_core` change run `build_gnome_ext.py --helper`, `lugat-helper/install.sh`, then `pkill -x lugat_helper`; a logout alone shows nothing new. Installed locally on 2026-12-12 (VERSION 0.1.4, same code as 0.1.5).
 - Version 0.1.5+5 (2026-12-12, user request): `lugat.apk`, `lugat-site/app`, `chrome_extension`, `lugat-helper-linux-x64.tar.gz` and the EGO zip rebuilt; `seni` checked in headless Chromium on the site build. Committed (`a56435f` maddah, `0f95e0a` Çeviri + version), not pushed. Site deployed (`082b1b26`). Left to the user: push, the GitHub release v0.1.5 with `lugat.apk` and `lugat-helper-linux-x64.tar.gz`, the phone test. The user confirmed the GNOME extension works.
-- Fixed on 2026-12-12 (user request): `onu` → `اونی` and `سنی` → `seni` first, both directions and both screens; all platforms rebuilt as 0.1.5+5. Uncommitted, site not redeployed. Details: progress.md, "Pronouns `onu`, `سنی`, `sana`, `sizi`". The same day also `sana`, `bana`, `sizi`, `benden`, `sizden`.
+- Fixed on 2026-12-12 (user request): `onu` → `اونی` and `سنی` → `seni` first, both directions and both screens; all platforms rebuilt as 0.1.5+5. Committed (`a2ede1a`), site not redeployed. Details: progress.md, "Pronouns `onu`, `سنی`, `sana`, `sizi`". The same day also `sana`, `bana`, `sizi`, `benden`, `sizden`.
 
 ## GNOME "İndir ve kur" button (2026-12-09, done, confirmed by the user, committed)
 - Question from the user: must users really unpack the helper tarball by hand? Answer: EGO bans binaries inside the zip but allows downloads on an explicit user action; only AGENTS.md's offline rule required the manual step. User decision: the extension downloads it itself. This reverses the 2026-12-08 "no download button" decision. AGENTS.md now lists this as the second allowed network call.

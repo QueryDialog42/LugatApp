@@ -19,7 +19,7 @@
 ## Key rule: one implementation of keys
 DB keys and query keys must both come from `lugat_core`. The Python pipeline must call Dart via `fvm dart run`. Never reimplement normalization in Python.
 - `lib/src/search_keys.dart` is the single source of truth:
-  - `KeyKind` enum: the DB `match_keys.kind` ids.
+  - `KeyKind` enum: the DB `key_kinds` names; a kind's id is its bit in `match_keys.kinds` (schema 3).
   - `indexKeys(text)`: the keys of one spelling.
   - `containsArabicScript`.
   - `QueryPlanner.plan(query)`: lookups ordered exact → stripped → skeleton, deduplicated; each carries a `MatchSource`.

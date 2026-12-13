@@ -773,7 +773,7 @@ export class LugatPanel {
         case 'failed':
             return 'Tekrar dene';
         default:
-            return 'İndir ve kur (yaklaşık 13 MB)';
+            return 'İndir ve kur (yaklaşık 11 MB)';
         }
     }
 

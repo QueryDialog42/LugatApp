@@ -33,7 +33,7 @@ Lügât, GNOME Shell'in üst panelinde bir simge olarak da çalışır. Simgeye 
 **Kurulum**
 
 1. Eklentiyi [extensions.gnome.org](https://extensions.gnome.org)'da "Lügât" diye aratıp kurun. Eklentiyi bir uygulama üzerinden kurmak isterseniz Extension Manager'ı da kullanabilirsiniz.
-2. extensions.gnome.org derlenmiş program kabul etmediği için sözlük verisi, onu okuyan yardımcı program ve Osmanlıca fontlar ayrı bir pakette gelir. Eklentide ilk aramayı yaptığınızda çıkan **İndir ve kur** düğmesine basın. Eklenti `lugat-helper-linux-x64.tar.gz` dosyasını (yaklaşık 13 MB) [Releases](https://github.com/QueryDialog42/LugatApp/releases/latest) sayfasından indirip `~/.local/share/lugat/` altına kurar ve hemen aramaya başlar. Root yetkisi gerekmez.
+2. extensions.gnome.org derlenmiş program kabul etmediği için sözlük verisi, onu okuyan yardımcı program ve Osmanlıca fontlar ayrı bir pakette gelir. Eklentide ilk aramayı yaptığınızda çıkan **İndir ve kur** düğmesine basın. Eklenti `lugat-helper-linux-x64.tar.gz` dosyasını (yaklaşık 11 MB) [Releases](https://github.com/QueryDialog42/LugatApp/releases/latest) sayfasından indirip `~/.local/share/lugat/` altına kurar ve hemen aramaya başlar. Root yetkisi gerekmez.
 
    Elle kurmak isterseniz dosyayı Releases sayfasından indirin, indirdiğiniz klasörde bir terminal açın ve şunu çalıştırın:
 

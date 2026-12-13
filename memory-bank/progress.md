@@ -31,7 +31,7 @@
   - Result: 460 entries flagged `no_latin_transliteration`. Latin key set: 7,634 (was 7,636).
 - `bin/entry_keys.dart` plus `tools/pipeline/03_keys.py` → `data/staging/entry_keys.jsonl` and `entry_keys.log.json`. Ten key kinds, all computed by `lugat_core`.
 - `tools/pipeline/04_build_db.py` → `data/build/lugat.db` (gitignored); report in `data/staging/build_db.log.json`.
-  - Tables: meta, entries, latin_forms, arabic_vocalized, senses, provenance, match_keys (kind, key, entry_id), en_index.
+  - Tables: meta, entries, latin_forms, arabic_vocalized, senses, provenance, match_keys (kind, key, entry_id; since schema 3: key, entry_id, kinds), en_index.
   - 4.9 MB. Integrity ok, 0 FK violations.
   - Lookups hit the PK index, about 0.005 ms on desktop (lean `t`: 158 hits, 0.08 ms).
 - EN-only words imported (user decision 2026-12-05):
@@ -600,7 +600,7 @@
   - GNOME `helper.js` spawn backoff, 0.5 s × 2ⁿ up to 30 s (100 → 3 spawns of a broken helper in 2 s).
   - `EntryView.latinLine/metaLine/senseLines/hasPivotMeaning`, shared by the app and `lugat_helper`.
   - `tools/build_release_apk.py`: ARM-only APK, 62.9 → 43.8 MiB.
-  - `tools/pipeline/05_bundle_db.py --slim` (opt-in): drops `corpus_forms`, `provenance.source_lines` and `entries.headword` from the bundled copy (21.8 → 19.8 MB). Not run yet.
+  - `tools/pipeline/05_bundle_db.py --slim` (opt-in): drops `corpus_forms`, `provenance.source_lines` and `entries.headword` from the bundled copy (21.8 → 19.8 MB). Used since 2026-12-13.
 - Measured and rejected:
   - a sliver results layout (no frame-time change)
   - a `contains()` cache (≤22 calls per query)
@@ -665,3 +665,17 @@
   - `listedPronounForms`: `seni`, `saña`, `baña` come first when typed plainly or in Arabic script: `sana` `سكا` (was `صنعا`), `bana` `بكا` (was `بانه`). `Sanâ` and `san'a` typed as such keep their entries.
   - Çeviri offers no look-alike entry beside a pronoun (`Sanâ`, `beñ` + `den`, `-siz` + `i`); search still lists them below it.
   - UD BOUN L→O first right 70.0%; the rest as above. lugat_core 334 tests. All platforms rebuilt again as 0.1.5+5.
+
+## Second optimization pass (2026-12-13, user request, version 0.1.5)
+- Only what the 2026-12-07 pass missed. Measured on the desktop (AOT) and in headless Chromium; nothing on a phone.
+- DB schema 3: `match_keys(key, entry_id, kinds)`, one bit per `key_kinds.id`; 724,595 → 411,482 rows. Bundled with `05_bundle_db.py --slim`: 21.8 → 14.1 MB, gzip 8.3 → 5.7 MB. `en_index` is kept.
+- `completion()` in both strippers asks `_mayStrip` first: is there a root whose outermost suffix is longer than the added letters? p99 16 → 4.7 ms.
+- Commissioner: only the `wght` axis (`tools/build_fonts.py`, `1.012-lugat1`, FONTLOG, note on the license pages); 729 → 333 KB, site WOFF 126 → 50 KB. The original must be in `data/raw/fonts/`.
+- `build_common.py` leaves out `canvaskit/webparagraph/` unless `preferWebParagraph` is set.
+- Android: `res/xml/backup_rules.xml` and `data_extraction_rules.xml` exclude `lugat.db*`; settings are still backed up.
+- Chrome extension: clicks during a running call share it, so a double click opens one window.
+- GNOME: at most 100 (search) and 500 (Çeviri) characters, also checked by `HelperProtocol`; the prompt timer runs only while the popup is mapped.
+- Sizes: APK 46.3 → 43.4 MB, site app 33.8 → 26.9 MB, Chrome extension 33.9 → 27.0 MB, helper archive 13.9 → 11.2 MB.
+- Rejected after measuring: building the GNOME source rows on first expand (9% of the actors), remembering `exists()` answers in `completion()` (about 15%).
+- Checks: 6,346 queries and 88 sentences byte-identical to before; web screenshots pixel-identical; popup tested in an isolated headless GNOME Shell 51.2; lugat_core 334, helper 10, app 123 tests; analyze clean.
+- A clean APK build can hit the 3 GB cap (Gradle plus two AOT compiles). Running it again under the same cap worked.
