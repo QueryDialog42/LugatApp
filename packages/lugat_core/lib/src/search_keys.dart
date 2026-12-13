@@ -45,7 +45,8 @@ enum KeyKind {
 
   const KeyKind(this.id, {required this.skeleton});
 
-  /// The id stored in the DB's `match_keys.kind` column.
+  /// The name in the DB's `key_kinds` table, whose id is this kind's bit in
+  /// `match_keys.kinds`.
   final String id;
 
   /// Whether this kind is a consonant skeleton.

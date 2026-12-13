@@ -7,9 +7,9 @@
   "osmanlica_index": 55452
  },
  "entries_no_turkish_meaning": 59268,
- "run_at": "2026-12-05T19:05:44.858010+00:00",
- "size_bytes": 21848064,
- "schema_version": 2,
+ "run_at": "2026-12-13T15:56:57.725120+00:00",
+ "size_bytes": 16121856,
+ "schema_version": 3,
  "integrity_check": "ok",
  "foreign_key_violations": 0,
  "table_rows": {
@@ -21,7 +21,7 @@
   "sources": 8,
   "provenance": 85550,
   "key_kinds": 11,
-  "match_keys": 724595,
+  "match_keys": 411482,
   "en_index": 15289,
   "corpus_forms": 4769
  },
@@ -39,12 +39,12 @@
   "latin_voicing": 63059
  },
  "counts": {
-  "match_key_rows": 724595,
+  "match_key_rows": 411482,
   "corpus_form_rows": 4769,
   "entries_without_any_key": 2
  },
  "query_plan": [
-  "SEARCH m USING PRIMARY KEY (kind=? AND key=?)",
+  "SEARCH m USING PRIMARY KEY (key=?)",
   "SCALAR SUBQUERY 1",
   "SEARCH key_kinds USING COVERING INDEX sqlite_autoindex_key_kinds_1 (name=?)",
   "SEARCH e USING INTEGER PRIMARY KEY (rowid=?)"
@@ -54,7 +54,7 @@
    "kind": "latin_skel_lean",
    "key": "klm",
    "hits": 46,
-   "avg_ms": 0.0288,
+   "avg_ms": 0.0241,
    "first_hits": [
     [
      "اقليم",
@@ -102,7 +102,7 @@
    "kind": "latin_skel_full",
    "key": "klm",
    "hits": 27,
-   "avg_ms": 0.018,
+   "avg_ms": 0.0154,
    "first_hits": [
     [
      "اقليم",
@@ -150,7 +150,7 @@
    "kind": "latin_voicing",
    "key": "kalem",
    "hits": 1,
-   "avg_ms": 0.0039,
+   "avg_ms": 0.0032,
    "first_hits": [
     [
      "قلم",
@@ -163,7 +163,7 @@
    "kind": "latin_accent",
    "key": "kitab",
    "hits": 2,
-   "avg_ms": 0.004,
+   "avg_ms": 0.0048,
    "first_hits": [
     [
      "کتاب",
@@ -181,7 +181,7 @@
    "kind": "arabic_root",
    "key": "قلم",
    "hits": 1,
-   "avg_ms": 0.0035,
+   "avg_ms": 0.004,
    "first_hits": [
     [
      "قلم",
@@ -194,7 +194,7 @@
    "kind": "arabic_skel_lean",
    "key": "قلم",
    "hits": 24,
-   "avg_ms": 0.0142,
+   "avg_ms": 0.0135,
    "first_hits": [
     [
      "اقليم",
@@ -242,7 +242,7 @@
    "kind": "latin_skel_lean",
    "key": "t",
    "hits": 945,
-   "avg_ms": 0.4726,
+   "avg_ms": 0.4298,
    "first_hits": [
     [
      "دو",

@@ -16,7 +16,8 @@ class SqliteDictionaryIndex implements DictionaryIndex {
   /// Maximum number of entries whose facts are kept between queries.
   final int cacheSize;
 
-  final Map<String, int> _kinds;
+  /// The bit of each key kind in `match_keys.kinds`.
+  final Map<String, int> _kindBits;
   final CommonPreparedStatement _lookup;
   final CommonPreparedStatement _entry;
   final CommonPreparedStatement _exists;
@@ -33,28 +34,28 @@ class SqliteDictionaryIndex implements DictionaryIndex {
   /// Prepares statements on [db]; keeps the facts of at most [cacheSize]
   /// entries.
   SqliteDictionaryIndex(this.db, {this.cacheSize = 4096})
-      : _kinds = {
+      : _kindBits = {
           for (final r in db.select('SELECT id, name FROM key_kinds'))
-            r['name'] as String: r['id'] as int,
+            r['name'] as String: 1 << (r['id'] as int),
         },
         _lookup = db.prepare('SELECT $_facts FROM match_keys m '
             'JOIN entries e ON e.id = m.entry_id '
-            'WHERE m.kind = ? AND m.key = ?'),
+            'WHERE m.key = ? AND m.kinds & ? ORDER BY m.entry_id'),
         _entry = db.prepare('SELECT $_facts FROM entries e WHERE e.id = ?'),
         _exists = db.prepare(
-            'SELECT 1 FROM match_keys WHERE kind = ? AND key = ? LIMIT 1');
+            'SELECT 1 FROM match_keys WHERE key = ? AND kinds & ? LIMIT 1');
 
   /// Returns every distinct key of [kind], e.g. a stripper's root set.
   Set<String> keys(KeyKind kind) => {
         for (final r in db.select(
-            'SELECT DISTINCT key FROM match_keys WHERE kind = ?',
-            [_kinds[kind.id]]))
+            'SELECT DISTINCT key FROM match_keys WHERE kinds & ?',
+            [_kindBits[kind.id]]))
           r['key'] as String,
       };
 
   /// Whether [key] of [kind] is in the DB.
   bool contains(KeyKind kind, String key) =>
-      _exists.select([_kinds[kind.id], key]).isNotEmpty;
+      _exists.select([key, _kindBits[kind.id]]).isNotEmpty;
 
   /// Creates a [DictionarySearch] whose strippers validate roots against
   /// this DB's [KeyKind.latinVoicing], [KeyKind.arabicRoot] and
@@ -74,7 +75,8 @@ class SqliteDictionaryIndex implements DictionaryIndex {
   /// facts from the same query.
   @override
   Iterable<int> lookup(KeyKind kind, String key) => [
-        for (final r in _lookup.select([_kinds[kind.id], key])) _remember(r).id,
+        for (final r in _lookup.select([key, _kindBits[kind.id]]))
+          _remember(r).id,
       ];
 
   @override

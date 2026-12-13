@@ -1,1284 +1,779 @@
 [SUMMARY]
 
-**Optimization health: good core, heavy delivery.** On desktop AOT a warm search takes 0.2–0.6 ms, even a cold first query only 1.0–2.9 ms, and the SQLite lookups are indexed (`PRIMARY KEY (kind, key, entry_id)`). The waste is in what ships: a fat APK, an uncompressed 20.8 MiB DB on the web, 12.6 MB of renderer files the browser never loads, and fonts downloaded before the first frame. Plus one real CPU hot spot: Çeviri.
-
-Measured on this machine (desktop x86_64, AOT unless noted). The phone (SM-N950F) was not profiled. Every patch in [CODE] was applied in a scratch git worktree, and `lugat_core` (312 tests), the app (119) and `lugat_helper` (9) analyze clean with all tests passing.
+**Optimization health: good. The search core is fast; the remaining waste is in stored data, shipped files and one slow path.** This is the second pass. It leaves out what the 2026-12-07 audit already fixed or rejected (that version is in git, `d3fc3e2`). Measured on 2026-12-13, desktop x86_64, AOT. Nothing was measured on a phone or in a browser.
 
 **Top 3 improvements**
-1. **Release APK without x86_64** (phone): 62.9 MiB → 43.8 MiB (−30%). This applies to every GitHub download and every update the in-app check points to.
-2. **Web/extension DB shipped as gzip, fetched in parallel with `sqlite3.wasm`** (web, browser ext): 20.8 MiB → 7.9 MiB (−62%) per first visit. Pruning unused files halves the deploy, from 65 MB to 31.5 MiB.
-3. **Per-query memo in the Çeviri transliterator** (phone, web, browser ext, GNOME): a live re-run of a 63-word sentence drops from 18.9 ms to 1.5 ms (−92%), with identical output.
+1. F1: store each match key once. Bundled DB 21.8 → 14.1 MB, gzip 8.3 → 5.7 MB, on every platform.
+2. F2: limit the GNOME input. One 10,000-letter word holds the helper for 3.3 s.
+3. F3: skip completions that cannot match. "Not found" p99 15.4 → 4.6 ms.
 
-**Biggest risk if ignored:** the web DB is one 20.8 MiB file against Cloudflare Pages' 25 MiB per-file limit (`MAX_FILE_BYTES` in `tools/build_site_app.py`). About 4 MiB more data (−19% headroom) and the site deploy breaks. The extension stores have the same per-file limit.
+**Biggest risk if ignored:** F2. The helper answers one request at a time, so a single long paste stops the popup's search and Çeviri for seconds.
 
 [FINDINGS]
 
-### F1. Fat release APK ships x86_64 libraries
-- **Platform:** phone
-- **Category:** Cost / Network
-- **Severity:** High
-- **Impact:** every APK download and update
-- **Evidence:**
-  - `unzip -v app-release.apk`: 65,998,917 B (62.9 MiB).
-  - `lib/x86_64/{libapp,libflutter,libsqlite3}.so` are 20,027,504 B, *stored* (0% compression).
-  - The in-app update check sends users to `releases/latest/download/lugat.apk` (`lugatapp/lib/data/update_check.dart`).
-- **Why inefficient:** x86_64 is only for emulators and a few Chromebooks, yet every ARM phone downloads and installs it.
-- **Fix:** `tools/build_release_apk.py` builds with `--target-platform=android-arm,android-arm64`. `--arm64-only` is optional.
-- **Tradeoffs:**
-  - x86_64 Android devices can no longer install the GitHub APK; they would need the Play AAB.
-  - `--arm64-only` would also drop 32-bit-only phones.
-- **Expected impact:**
-  - Measured: 62.9 → 43.8 MiB (−30%), built from the patched worktree.
-  - `--arm64-only` is estimated at ~28 MiB (43.8 MiB minus the 16.5 MB armeabi-v7a libs; not built).
-- **Removal Safety:** Safe (build flag only).
-- **Reuse Scope:** the GitHub release; Play should get `flutter build appbundle`, which splits by ABI on its own.
+### F1. `match_keys` stores the same key once per kind
+- **Category:** Database · **Severity:** High · **Platforms:** all
+- **Impact:** download size, install size, web memory
+- **Evidence:** 724,595 rows hold 411,482 distinct (key, entry) pairs. The table is 13.3 of the DB's 21.8 MB. `05_bundle_db.py --slim` from the first pass was never run.
+- **Why inefficient:** accent, voicing and ASCII keys of a word are usually the same text, and the primary key repeats that text for each kind.
+- **Fix:** schema 3, `match_keys(key, entry_id, kinds)` with one bit per kind; bundle with `--slim`.
+- **Tradeoffs:** code and DB must change together. Very short skeleton keys scan more rows (`t`: 945 instead of one kind's share).
+- **Expected impact:** DB 21,848,064 → 14,102,528 bytes; gzip 8,312,135 → 5,665,555. `--slim` alone gives 19.8 MB. Search speed is unchanged (p50 0.17 ms, p99 2.3–2.4 ms).
+- **Removal Safety:** safe. A rebuild gave the same keys, entries, senses, sources and `en_index`, and 6,346 queries plus 88 sentences gave byte-identical results.
+- **Reuse Scope:** app, web, both extensions, helper, HF prototype (shared `lugat_db.py`, separate DB).
 
-### F2. Web DB downloaded uncompressed, after the wasm instead of alongside it
-- **Platform:** web, browser ext
-- **Category:** IO / Network / Cost
-- **Severity:** High
-- **Impact:** first load of `/app/` and the extension's install size. This file is what the splash waits for.
-- **Evidence:**
-  - `assets/assets/db/lugat.db` is 21,848,064 B. gzip -9 brings it to 8.37 MB, xz to 4.76 MB.
-  - `db_open_web.dart` awaits `WasmSqlite3.loadFromUrl` and only then `rootBundle.load` (sequential).
-  - Cloudflare compresses by content type, and `.db` is served as an octet-stream, so it likely goes over the wire raw. Verify with `curl -sI -H 'Accept-Encoding: br, gzip' https://lugathome.pages.dev/app/assets/assets/db/lugat.db` and look for no `content-encoding`. Claude's shell cannot reach pages.dev.
-- **Why inefficient:** about 62% of the bytes are redundant. The 744 KB wasm and the DB could download at the same time.
-- **Fix:**
-  - `build_common.copy_web_build` replaces the DB with `lugat.db.gz` (deterministic, `mtime=0`).
-  - `db_open_web.dart` fetches it, inflates it with the browser's `DecompressionStream`, and starts the wasm load in parallel (record `.wait`).
-  - With no `.gz` (debug `flutter run -d chrome`) it falls back to the plain asset, and gzip magic bytes are checked in case a server already decoded the file.
-- **Tradeoffs:**
-  - `DecompressionStream` needs Chrome 80+ / Firefox 113+ / Safari 16.4+.
-  - Decompressing costs a short CPU burst on the main thread (native code, streaming).
-  - xz would save another 3.6 MB but needs a JS/wasm decoder, which is a new dependency. Not proposed.
-- **Expected impact:**
-  - 20.8 → 7.9 MiB transferred (−62%), and 25 MiB-limit headroom grows from 4 to 17 MiB.
-  - Checked in headless Chromium against the patched build: the `.gz` path (`kitâblarımdan` → kitâb) and the fallback path (`قلم` → kalem) both search correctly.
-- **Removal Safety:** Safe. Only build output changes; the native/APK DB is untouched.
-- **Reuse Scope:** site `/app/` and the browser extension (both go through `copy_web_build`).
+### F2. GNOME inputs have no length limit
+- **Category:** Reliability · **Severity:** High · **Platforms:** GNOME
+- **Impact:** the popup stops answering
+- **Evidence:** a 10,000-letter word takes 3,322 ms, a 50,000-character Çeviri 1,996 ms. The phone app allows 100 and 500 characters.
+- **Why inefficient:** stripping grows faster than the word length, and the helper is serial.
+- **Fix:** the same limits in `ui.js`, checked again in the helper.
+- **Tradeoffs:** longer pastes are cut, as on the phone. An older `ui.js` with a newer helper shows an error text instead.
+- **Expected impact:** over-long text is refused in about 1 ms. The worst 100-letter word tried takes 12.6 ms (38.7 before F3).
+- **Removal Safety:** safe; the longest headword has 57 characters.
+- **Reuse Scope:** `HelperProtocol`.
 
-### F3. Çeviri re-searches every word of the sentence on every live pause
-- **Platform:** phone, web, browser ext, GNOME
-- **Category:** Algorithms / Caching
-- **Severity:** High
-- **Impact:** UI-thread time on every 300 ms typing pause in Çeviri
-- **Evidence:**
-  - `SentenceTransliterator._spellWord` calls `search.search(word)` for every word, plus its izafet, için, tenvin and word-pair forms (`sentence_transliteration.dart:591`), with no memo.
-  - Measured, 467 chars / 63 words: cold 26–27 ms. Re-run after appending one word: p50 18.9 ms (AOT), 23.4 ms (JIT).
-  - The 683 of 747 searches in one re-run were repeats.
-  - On the phone and in dart2js this is likely several frames (16 ms budget): measure with DevTools.
-- **Why inefficient:** only the last word changes while typing, yet all 63 words are searched again, on the UI isolate.
-- **Fix:**
-  - New `CachedDictionarySearch` in `lugat_core`: a bounded LRU of 1024 queries holding unmodifiable result lists.
-  - `SqliteDictionary` hands it to the transliterator only, so the search screen is unchanged.
-  - The GNOME helper gets it for free.
-- **Tradeoffs:** a few hundred KB of retained `SearchResult`s at most. The cache never goes stale, because the DB is read-only.
-- **Expected impact:**
-  - Re-run 18.9 → 1.5 ms (−92%) and cold 27 → 19 ms, with byte-identical output in both directions.
-  - New test `cached_search_test.dart` checks identical results, reuse and eviction.
-- **Removal Safety:** Safe.
-- **Reuse Scope:** every `SqliteDictionary` user (app, web, extension, helper).
+### F3. `completion()` fully analyses words that cannot match
+- **Category:** Algorithms · **Severity:** Medium · **Platforms:** all
+- **Impact:** UI thread time on each keystroke without results
+- **Evidence:** over 2,267 queries without results, `completion()` has p99 15.4 ms and max 24 ms; searching the same words has p99 2.8 ms.
+- **Why inefficient:** every possible suffix ending gets a full analysis, and almost all are then thrown away because their last suffix is too short.
+- **Fix:** first search only for roots whose last suffix is long enough; run the full analysis only if one exists.
+- **Tradeoffs:** words that do complete pay for one extra short search.
+- **Expected impact:** p95 6.4 → 1.9 ms, p99 15.4 → 4.6 ms, max 24 → 13 ms, total time −53%. Phones and browsers are slower, so they *likely* gain more; measure with a profile build.
+- **Removal Safety:** safe. Any result the full analysis could return is also found by the filter; output was byte-identical.
+- **Reuse Scope:** Latin and Arabic strippers.
 
-### F4. Unused files in the site and extension output
-- **Platform:** web, browser ext
-- **Category:** Cost / Dead Code
-- **Severity:** Medium
-- **Impact:** deploy size, file count, extension package size. Browsers never download these files.
-- **Evidence:**
-  - `build_site_app.py` skips only `*.map`, so 8.3 MB of `*.symbols` are uploaded.
-  - `_flutter.buildConfig` lists only `{"compileTarget":"dart2js","renderer":"canvaskit"}`, so `skwasm*.{js,wasm}` and `wimp.{js,wasm}` (12.6 MB) are never loaded.
-  - `lugat-site/app` is 65 MB / 61 files today. The extension is 57 MB / 59 files.
-- **Why inefficient:** dead weight in every deploy and install.
-- **Fix:** `build_common.unused_web_files` reads `buildConfig` and prunes the skwasm/wimp files only when no build uses skwasm or dart2wasm. It always drops `*.map` and `*.symbols`.
-- **Tradeoffs:** a future `--wasm` build keeps them automatically. `webparagraph/` is kept because the loader can pick it.
-- **Expected impact (with F2):**
-  - site 65 MB → 31.5 MiB (49 files)
-  - extension 57 MB → 31.6 MiB (54 files)
-- **Removal Safety:** Safe; the guard is tied to `buildConfig`.
-- **Reuse Scope:** `build_site_app.py`, `build_chrome_ext.py`.
+### F4. Commissioner ships three axes nobody uses
+- **Category:** Frontend · **Severity:** Medium · **Platforms:** web, Chrome extension, Android, site
+- **Impact:** bytes before the web's first frame
+- **Evidence:** axes `wght`, `slnt`, `FLAR`, `VOLM`; the app and the site set only the weight.
+- **Why inefficient:** the variation data of the unused axes is more than half of the file.
+- **Fix:** fix the three axes at their defaults in `tools/build_fonts.py`.
+- **Tradeoffs:** a slanted or flared style would need the original font again.
+- **Expected impact:** 728,952 → 333,036 bytes; gzip 360 → 139 KB.
+- **Removal Safety:** safe. 3,980 outlines at weights 400–700 differ by at most 0.31 of 2,000 units (rounding); advances and characters are equal.
+- **Reuse Scope:** app, site.
 
-### F5. Web downloads all 7 font families before the first frame
-- **Platform:** web, browser ext
-- **Category:** Frontend / Network
-- **Severity:** Medium
-- **Impact:** time to first frame
-- **Evidence:**
-  - Flutter 3.50.2 `initialization.dart` `_downloadAssetFonts()` → `loadAssetFonts(manifest)` fetches every `fonts:` family before startup completes.
-  - Amiri, Aref Ruqaa, Noto Nastaliq Urdu and Lugat Sülüs (1,419,724 B) are only drawn in the scripts dialog, or in the header when the user picked one.
-- **Why inefficient:** 53% of startup font bytes (2.70 → 1.28 MB) serve one dialog.
-- **Fix:**
-  - The 4 families move from `fonts:` to `assets:`.
-  - `LazyFonts` loads them with `FontLoader`: the saved `ottomanFont` at startup (not awaited) and all of them when the dialog opens.
-  - `RenderParagraph` relayouts by itself when a font arrives (`RelayoutWhenSystemFontsChangeMixin`).
-- **Tradeoffs:** for a moment the samples show in Noto Naskh until their font arrives (first dialog open per session on the web). On native the bytes stay in the APK either way.
-- **Expected impact:**
-  - −1.35 MiB before the first frame on the web.
-  - Checked in headless Chromium: the manifest has 3 families + MaterialIcons, and all four dialog samples render in their own scripts.
-  - Tests updated: `test/support/fonts.dart` preloads through `LazyFonts`.
-- **Removal Safety:** Likely safe; the phone needs a look at the dialog and at a saved non-default font.
-- **Reuse Scope:** app (all platforms).
+### F5. `canvaskit/webparagraph/` is shipped but never loaded
+- **Category:** Dead code · **Severity:** Medium · **Platforms:** site, Chrome extension
+- **Impact:** package and deploy size, not load time
+- **Evidence:** `flutter.js` picks it only with `preferWebParagraph`, which `web/flutter_bootstrap.js` does not set.
+- **Why inefficient:** 3.83 MB of renderer files with no caller.
+- **Fix:** leave it out unless the loader call asks for it.
+- **Tradeoffs:** none now; the check keeps the files if the option is set later.
+- **Expected impact:** −3.83 MB in each output.
+- **Removal Safety:** safe by the loader code; confirm in Chromium after the rebuild.
+- **Reuse Scope:** `build_common.py`, both web builds.
 
-### F6. The bundled DB carries data no app reads
-- **Platform:** phone, web, browser ext, GNOME
-- **Category:** Database / Cost
-- **Severity:** Medium
-- **Impact:** APK, web download, on-device copy (the APK asset plus the copy in app support), GNOME zip
-- **Evidence:**
-  - `dbstat`: `corpus_forms` 143 KB, never queried.
-  - `provenance.source_lines` holds 970 KB of text that is never selected; only `source`/`license` are shown.
-  - `entries.headword` holds 400 KB, never selected (grep of `packages/*/lib`, `lugatapp/lib`).
-  - `en_index` (856 KB) is also unread today, but it **stays** (user decision 2026-12-07): it is the hidden English search index of AGENTS.md.
-- **Why inefficient:** 9% of the file is never read and has no planned use.
-- **Fix:** `05_bundle_db.py --slim` drops it from the *bundled copy* only, then runs `VACUUM` and `integrity_check`. `data/build/lugat.db` keeps everything.
-- **Tradeoffs:** `source_lines` is provenance; it stays in `data/build` and staging.
-- **Expected impact:**
-  - 21,848,064 → 19,828,736 B (−9.2%); gzip 8.37 → 8.03 MB.
-  - Measured on a scratch copy, with `en_index` intact (15,289 rows).
-  - With every table dropped, 14 searches and a mixed sentence gave identical output on the full and slim DBs; keeping `en_index` cannot change that.
-- **Removal Safety:** Safe for the current code. It is opt-in (`--slim`), so the default bundle is unchanged.
-- **Reuse Scope:** all platforms (one bundled DB).
+### F6. Android backs up the copied dictionary
+- **Category:** IO/Network, Cost · **Severity:** Medium · **Platforms:** Android
+- **Impact:** the user's data, backup space and settings
+- **Evidence:** the merged release manifest has no backup rules, so auto-backup is on. The DB is in `filesDir`. Android's limit is 25 MB per app.
+- **Why inefficient:** the DB comes from the APK again on first start. Above the limit the backup stops, and the settings with it.
+- **Fix:** exclude `lugat.db*` in both rule formats.
+- **Tradeoffs:** none; `openBundledDb` copies a missing DB.
+- **Expected impact:** 21.8 MB less per backup. *Likely*; confirm with `adb shell bmgr`.
+- **Removal Safety:** safe.
+- **Reuse Scope:** Android only. iOS would need its own exclusion if it ships.
 
-### F7. GNOME helper respawns without backoff
-- **Platform:** GNOME
-- **Category:** Reliability
-- **Severity:** Medium
-- **Impact:** process churn on the Shell's host when the helper binary or DB is broken
-- **Evidence:** `HelperClient.request` starts a process whenever none runs. A helper that exits at once was spawned 100 times in 2 s (one per keystroke-rate request, `gjs -m` harness).
-- **Why inefficient:** one fork+exec per request in a crash loop.
-- **Fix:** an exit before `ready` sets a retry time of 0.5 s × 2ⁿ, at most 30 s. Requests inside that window answer `Sözlük kapandı` at once, and `ready` resets the backoff.
-- **Tradeoffs:** after a crash, a fix takes effect within ≤30 s instead of immediately.
-- **Expected impact:** 100 → 3 spawns in the same 2 s test. The normal path is unchanged (1 spawn, 24 requests answered).
-- **Removal Safety:** Safe.
-- **Reuse Scope:** GNOME extension.
+### F7. The GNOME prompt timer runs while the popup is closed
+- **Category:** Cost · **Severity:** Low · **Platforms:** GNOME
+- **Impact:** 12 wakeups a minute in `gnome-shell` for the whole session
+- **Evidence:** the constructor calls `_showPage('search')`, which starts a 5 s timer; nothing stops it when the popup closes.
+- **Why inefficient:** it animates text nobody can see.
+- **Fix:** start it when the popup is mapped, stop it when unmapped.
+- **Tradeoffs:** the current prompt stays until 5 s after reopening.
+- **Expected impact:** no timer while closed.
+- **Removal Safety:** syntax-checked only; needs a test in GNOME Shell.
+- **Reuse Scope:** `ui.js`.
 
-### F8. Web asks for a Roboto fallback that is not bundled
-- **Platform:** web, browser ext
-- **Category:** Reliability / Network
-- **Severity:** Low
-- **Impact:** one failed request and a console error on every start. Characters in none of the bundled fonts fall back to the same missing base URL.
-- **Evidence:**
-  - Chromium console on the extension: `Failed to load font Roboto at assets/fonts/fallback/roboto/v32/KFOmCnqEu92Fr1Me4GZLCzYlKw.woff2`.
-  - `flutter_bootstrap.js` points `fontFallbackBaseUrl` there, but no `fallback/` folder exists in `web/` or the build.
-- **Why inefficient:** a wasted request, and a latent tofu risk for uncovered glyphs.
-- **Fix:**
-  - `build_common` warns when the file is missing.
-  - The real fix is a user action: add Roboto (Apache-2.0) as `lugatapp/web/assets/fonts/fallback/roboto/v32/KFOmCnqEu92Fr1Me4GZLCzYlKw.woff2` and credit it on the licenses page. It is not downloaded here, under the offline/no-fetch rules.
-- **Tradeoffs:** about 15–20 KB more on the site, and one more attribution.
-- **Expected impact:** the 404 disappears once the file is added.
-- **Removal Safety:** Safe.
-- **Reuse Scope:** web, browser ext.
-
-### F9. Live search runs on every keystroke on the web
-- **Platform:** web, browser ext
-- **Category:** Frontend / Concurrency
-- **Severity:** Low (likely)
-- **Impact:** typing smoothness in dart2js, where search and layout share one JS thread with no isolates
-- **Evidence:**
-  - `main.dart` never passes `liveSearchDelay`, so it stays `Duration.zero` (`search_screen.dart:42,197`).
-  - Native search is cheap (0.2–3 ms), but one keystroke frame (search + build + layout of up to 49 tiles) measured 30–38 ms p50 in a debug widget test.
-  - dart2js plus wasm SQLite was not measured.
-- **Why inefficient:** fast typing renders result lists that are replaced right away.
-- **Fix:** a 120 ms debounce on the web only (`webLiveSearchDelay`). Native keeps instant search, and submit always searches at once.
-- **Tradeoffs:** web results appear 120 ms after typing pauses.
-- **Expected impact:** fewer wasted frames while typing on the web. Measure with the DevTools performance panel.
-- **Removal Safety:** Safe.
-- **Reuse Scope:** web, browser ext.
-
-### F10. Duplicated display and build logic
-- **Platform:** phone, GNOME, tooling
-- **Category:** Maintainability / Duplication
-- **Severity:** Low
-- **Impact:** drift risk between the app and the GNOME popup, and three copies of the build plumbing
-- **Evidence:**
-  - `_EntryBlock` (`search_screen.dart`) and `HelperProtocol._entry` (`lugat_helper.dart`) both build the Latin line, the etymology/POS meta line, the numbered senses and the pivot-note test.
-  - `_version()` appears in 3 build scripts, `_check()` in 2, and the DB-missing guard in 3.
-- **Why inefficient:** the same rule lives in 2 or 3 places.
-- **Fix:**
-  - `EntryView.latinLine/metaLine/senseLines/hasPivotMeaning` in `lugat_core`.
-  - `tools/build_common.py` (`app_version`, `require_db`, `check_sizes`, `copy_web_build`).
+### F8. A double click opens two extension windows
+- **Category:** Concurrency · **Severity:** Low · **Platforms:** Chrome extension
+- **Impact:** the app and its DB load twice
+- **Evidence:** with a mocked `chrome` API, two quick clicks made 2 windows.
+- **Why inefficient:** the second click checks before the first has saved its window id.
+- **Fix:** clicks during a running call share it.
 - **Tradeoffs:** none.
-- **Expected impact:** −40 lines in the build scripts, and a single source for entry text. The existing app and helper tests pass unchanged.
-- **Removal Safety:** Safe.
-- **Reuse Scope:** app, GNOME helper, all build scripts.
-
-### F11. Unused `--panel` mode in the Linux runner (done)
-- **Platform:** desktop Linux runner
-- **Category:** Dead Code
-- **Severity:** Low
-- **Impact:** maintenance only
-- **Evidence:**
-  - `my_application.cc` parsed `--panel` for the dropped Flutter-window GNOME approach.
-  - Nothing in the repo passed it; the GNOME extension uses St + `lugat_helper`.
-- **Why inefficient:** an unreachable branch and custom argv parsing.
-- **Fix:** **applied 2026-12-07 on the user's request.** The runner is reverted to the Flutter template, byte-identical to its state before `5587f6b`.
-- **Tradeoffs:** none; the Flutter-window approach stays dropped.
-- **Expected impact:** −21/+3 lines. `fvm flutter build linux --release` succeeds.
-- **Removal Safety:** Done.
-- **Reuse Scope:** Linux runner.
+- **Expected impact:** 1 window in the same test; a later click still focuses it.
+- **Removal Safety:** safe.
+- **Reuse Scope:** `background.js`.
 
 [QUICK WINS]
-1. F1: `tools/.venv/bin/python tools/build_release_apk.py` for the next GitHub release: −19.1 MiB per download, a build flag only.
-2. F4 + F2: `build_common.py` + `db_open_web.dart` + the two web build scripts, then `build_site_app.py` and deploy. The site goes from 65 MB to 31.5 MiB, and the DB download drops by 62%.
-3. F3: `CachedDictionarySearch`, 29 lines in `lugat_core`: Çeviri re-runs −92%.
-4. F7: helper backoff, 24 lines.
-5. F9: web-only debounce, 6 lines.
+
+1. F5, F8, F6: small edits with no data change.
+2. F2: two limits.
+3. F4: one font build.
+4. F1: the largest gain; needs a DB rebuild (about 3 s).
 
 [DEEPER]
-1. **Search and Çeviri off the UI thread.** Native: one long-lived background isolate that owns the `SqliteDictionary`, queried via `SendPort` with a generation id so stale answers are dropped. Web: a Web Worker running the same Dart compiled to JS, with the DB loaded in the worker. It removes the remaining jank risk on slow phones, but it is a real architecture change (async `Dictionary` API, test fakes). Do it only if DevTools shows frames over 16 ms after F3 and F9.
-2. **Offline web.** `/app/` has no service worker, so after the first visit it still needs the network, which goes against the spirit of the 100% offline rule. A small hand-written service worker (cache-first for `lugat.db.gz`, `canvaskit/`, `main.dart.js`, versioned by `lugat.db.version`) would make it installable and offline. It needs a privacy-page note ("files are cached in your browser").
-3. **Precomputed ranking facts** (`entries.sense_count`, `entries.form_or_alt_of` in `04_build_db.py`) would replace the correlated subqueries in `SqliteDictionaryIndex._facts`. Measured at 0.3 ms for 111 rows today, so only worth it alongside other schema work.
-4. **Play delivery:** `flutter build appbundle`, so Play serves per-ABI and per-density splits, about 25 MiB on arm64.
-5. **Stronger web DB compression:** xz/zstd gives 4.8 MB versus 7.9 MiB for gzip, but needs a wasm decoder (a new dependency, and an audit under AGENTS.md). Revisit if the DB keeps growing.
+
+- **Off the UI thread:** moving Çeviri to an isolate would remove up to about 50 ms of UI work for a cold 500-character sentence. Measure on a phone first.
+- **Versioned web file names:** hashed names would allow long cache times. Today's fixed names would risk mixing an old engine with new app code.
+- **Duplicate GNOME font:** `DejaVuSans-Bold.ttf` (706 KB) ships only in the helper archive. Check whether bold Ottoman text is still drawn before removing it.
 
 [VALIDATION]
-**Benchmarks (scratch package, `fvm dart build cli`, AOT, desktop x86_64):**
 
 | Metric | Before | After |
 |---|---|---|
-| Çeviri re-run, 63 words + 1 (p50) | 18.9 ms | 1.5 ms |
-| Çeviri cold, 467 chars | 27.0 ms | 18.9 ms |
-| Search cold, first query (`kalem`/`kl`/`kr`) | 1.4 / 2.9 / 1.0 ms | unchanged |
-| Search warm p50 (`kl`, `kr`, `klm`, `kalem`) | 0.19–0.58 ms | unchanged |
-| GNOME broken-helper spawns in 2 s | 100 | 3 |
+| Bundled DB | 21.8 MB | 14.1 MB |
+| DB, gzip | 8.3 MB | 5.7 MB |
+| Search p50 / p99 | 0.17 / 2.3 ms | 0.17 / 2.4 ms |
+| `completion()` p95 / p99 / max | 6.4 / 15.4 / 24 ms | 1.9 / 4.6 / 13 ms |
+| 10,000-letter GNOME search | 3,322 ms | refused, 0.3 ms |
+| Commissioner, gzip | 360 KB | 139 KB |
 
-**Sizes:**
+**Correctness, run on a scratch copy with the patch below:** `lugat_core` 334 tests and `lugat_helper` 10 tests pass, analyzer clean; 6,346 queries and 88 sentences byte-identical; the other rebuilt fonts are byte-identical.
 
-| Artifact | Before | After |
-|---|---|---|
-| Release APK | 62.9 MiB | 43.8 MiB |
-| Web DB download | 20.8 MiB | 7.9 MiB |
-| Site `/app/` | 65 MB, 61 files | 31.5 MiB, 49 files |
-| Extension | 57 MB, 59 files | 31.6 MiB, 54 files |
-| Web startup fonts | 2.70 MB | 1.28 MB |
-| Bundled DB `--slim` (`en_index` kept) | 21.8 MB | 19.8 MB |
+**Not tested yet:** the Flutter app, the Android build, a browser, GNOME Shell.
 
-**Measured and rejected** (no change proposed):
-- Replacing `SliverFillRemaining(hasScrollBody: false)` with a sliver layout to skip its intrinsic pass: keystroke-frame p50 was 30.5/37.9 ms before and 35.1/33.1 ms after (noise), because `TextPainter` caches the intrinsic layout.
-- `contains()` cache: at most 22 root checks per query.
-- Batched `EntryView` loading: warm full search minus core search is under 0.05 ms, cold 0.2–0.4 ms.
-- GNOME request coalescing: the helper answers in milliseconds and the client already drops superseded answers, so the helper saw 24 requests either way.
-- Helper idle-exit: 16 MB RSS.
-- `Uint8Buffer.addAll` is already a single `setRange` copy.
-- `RotatingPrompt`'s off-screen 5 s timer and `TranslateScreen` recognizer rebuilds: negligible.
+**Profiling strategy:** `fvm flutter run --profile` on a phone, typing a word that is not in the dictionary (F3); the browser's network panel on a cold `/app/` load (F1, F4, F5).
 
-**Profiling strategy:**
-- Phone: `cd lugatapp && fvm flutter run --profile` on the SM-N950F, DevTools → Performance. Type `kitâblarımdan` in search and a 60-word sentence in Çeviri, and compare UI-thread frame times before and after F3.
-- Web: Network panel with "Disable cache": total transfer and `lugat.db*` size, and the time to splash hide.
-- Live site: `curl -sI -H 'Accept-Encoding: br, gzip'` on `lugat.db` / `lugat.db.gz` (the user runs this; pages.dev is unreachable from Claude's shell).
-
-**Correctness:**
-- All green in the scratch worktree with the patch applied:
-  - `cd packages/lugat_core && fvm dart analyze && fvm dart test` → clean, 312 pass (3 new)
-  - `cd lugatapp && fvm flutter analyze && fvm flutter test` → clean, 119 pass (3 new)
-  - `cd packages/lugat_helper && fvm dart analyze && fvm dart test` → clean, 9 pass
-- Headless Chromium: search via the gzip DB, via the fallback, and the scripts dialog.
-- `gjs -m` harness for the helper client.
-- Not run here:
-  - the integration tests (the Linux `app_test` failure at `قلمدن` predates this work)
-  - the BOUN transliteration eval (memo output was byte-identical on the test sentences; rerun `tool/translit_eval.dart` and expect 69.4% / 64.1%)
-  - the phone check of F5
+**Measured and rejected**
+- Building GNOME source rows on first expand: saves only 9% of the actors.
+- Remembering `exists()` answers in `completion()`: about 15%; the filter in F3 gains far more.
 
 [CODE]
 
-One patch covers F1–F10. It applies cleanly to `50c1870` plus the F11 change already in the tree (`git apply --check`). Apply it from the repo root with `git apply`. New files are included. F11 is already applied, so it has no patch here.
+One patch for F1–F8, tested as above. Save it as `second_pass.patch`, then:
+
+```sh
+git apply second_pass.patch
+cp lugatapp/assets/fonts/commissioner/Commissioner-VariableFont.ttf data/raw/fonts/
+tools/.venv/bin/python tools/build_fonts.py
+tools/.venv/bin/python tools/pipeline/04_build_db.py
+tools/.venv/bin/python tools/pipeline/05_bundle_db.py --slim
+```
+
+The code and the DB must change together: the patched code cannot read a schema 2 DB.
 
 ```diff
-diff --git a/gnome_extension/lugat@lugatapp/helper.js b/gnome_extension/lugat@lugatapp/helper.js
-index eb1ef0b..c6be96f 100644
---- a/gnome_extension/lugat@lugatapp/helper.js
-+++ b/gnome_extension/lugat@lugatapp/helper.js
-@@ -1,10 +1,15 @@
- import Gio from 'gi://Gio';
- import GLib from 'gi://GLib';
+diff --git a/tools/pipeline/lugat_db.py b/tools/pipeline/lugat_db.py
+--- a/tools/pipeline/lugat_db.py
++++ b/tools/pipeline/lugat_db.py
+@@ -2,7 +2,7 @@
+ import json, collections, datetime, re, sqlite3, time
+ from pathlib import Path
  
-+const RETRY_MIN_MS = 500;
-+const RETRY_MAX_MS = 30000;
+-SCHEMA_VERSION = 2
++SCHEMA_VERSION = 3
+ 
+ ARABIC_CHAR = re.compile('[\u0600-\u06ff\u0750-\u077f\ufb50-\ufdff\ufe70-\ufeff]')
+ ARABIC_LETTER = re.compile(
+@@ -90,10 +90,10 @@
+ ) WITHOUT ROWID;
+ CREATE TABLE key_kinds (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE);
+ CREATE TABLE match_keys (
+-  kind INTEGER NOT NULL REFERENCES key_kinds(id),
+   key TEXT NOT NULL,
+   entry_id INTEGER NOT NULL REFERENCES entries(id),
+-  PRIMARY KEY (kind, key, entry_id)
++  kinds INTEGER NOT NULL,
++  PRIMARY KEY (key, entry_id)
+ ) WITHOUT ROWID;
+ CREATE TABLE en_index (
+   entry_id INTEGER NOT NULL REFERENCES entries(id),
+@@ -114,8 +114,10 @@
+ LOOKUP = """
+ SELECT e.id, e.headword, e.latin_display, e.pos
+ FROM match_keys m JOIN entries e ON e.id = m.entry_id
+-WHERE m.kind = (SELECT id FROM key_kinds WHERE name = ?) AND m.key = ?
++WHERE m.kinds & (SELECT 1 << id FROM key_kinds WHERE name = ?) AND m.key = ?
+ """
++"""`match_keys.kinds` is a bitmask: bit `key_kinds.id` is set for every kind
++under which the entry has the key."""
+ 
+ 
+ def dumps(x):
+@@ -175,9 +177,11 @@
+                 'INSERT INTO corpus_forms VALUES (?,?,?,?,?)',
+                 (i, o, f['form'], f['count'], 'churro'))
+             stats['corpus_form_rows'] += 1
+-        rows = {(kinds[kind], key, i)
+-                for t in k['texts'] for kind, key in t['keys'].items() if key}
+-        db.executemany('INSERT INTO match_keys VALUES (?,?,?)', sorted(rows))
++        rows = collections.Counter()
++        for kind, key in {(kind, key) for t in k['texts'] for kind, key in t['keys'].items() if key}:
++            rows[key] |= 1 << kinds[kind]
++        db.executemany('INSERT INTO match_keys VALUES (?,?,?)',
++                       [(key, i, mask) for key, mask in sorted(rows.items())])
+         stats['match_key_rows'] += len(rows)
+         if not rows:
+             stats['entries_without_any_key'] += 1
+@@ -203,7 +207,7 @@
+         'corpus_forms')}
+     per_kind = dict(db.execute(
+         'SELECT k.name, COUNT(DISTINCT m.key) FROM match_keys m '
+-        'JOIN key_kinds k ON k.id = m.kind GROUP BY k.name').fetchall())
++        'JOIN key_kinds k ON m.kinds & (1 << k.id) GROUP BY k.name').fetchall())
+     integrity = db.execute('PRAGMA integrity_check').fetchone()[0]
+     fk = db.execute('PRAGMA foreign_key_check').fetchall()
+     db.execute('VACUUM')
+diff --git a/packages/lugat_core/lib/sqlite_index.dart b/packages/lugat_core/lib/sqlite_index.dart
+--- a/packages/lugat_core/lib/sqlite_index.dart
++++ b/packages/lugat_core/lib/sqlite_index.dart
+@@ -16,7 +16,8 @@
+   /// Maximum number of entries whose facts are kept between queries.
+   final int cacheSize;
+ 
+-  final Map<String, int> _kinds;
++  /// The bit of each key kind in `match_keys.kinds`.
++  final Map<String, int> _kindBits;
+   final CommonPreparedStatement _lookup;
+   final CommonPreparedStatement _entry;
+   final CommonPreparedStatement _exists;
+@@ -33,28 +34,28 @@
+   /// Prepares statements on [db]; keeps the facts of at most [cacheSize]
+   /// entries.
+   SqliteDictionaryIndex(this.db, {this.cacheSize = 4096})
+-      : _kinds = {
++      : _kindBits = {
+           for (final r in db.select('SELECT id, name FROM key_kinds'))
+-            r['name'] as String: r['id'] as int,
++            r['name'] as String: 1 << (r['id'] as int),
+         },
+         _lookup = db.prepare('SELECT $_facts FROM match_keys m '
+             'JOIN entries e ON e.id = m.entry_id '
+-            'WHERE m.kind = ? AND m.key = ?'),
++            'WHERE m.key = ? AND m.kinds & ? ORDER BY m.entry_id'),
+         _entry = db.prepare('SELECT $_facts FROM entries e WHERE e.id = ?'),
+         _exists = db.prepare(
+-            'SELECT 1 FROM match_keys WHERE kind = ? AND key = ? LIMIT 1');
++            'SELECT 1 FROM match_keys WHERE key = ? AND kinds & ? LIMIT 1');
+ 
+   /// Returns every distinct key of [kind], e.g. a stripper's root set.
+   Set<String> keys(KeyKind kind) => {
+         for (final r in db.select(
+-            'SELECT DISTINCT key FROM match_keys WHERE kind = ?',
+-            [_kinds[kind.id]]))
++            'SELECT DISTINCT key FROM match_keys WHERE kinds & ?',
++            [_kindBits[kind.id]]))
+           r['key'] as String,
+       };
+ 
+   /// Whether [key] of [kind] is in the DB.
+   bool contains(KeyKind kind, String key) =>
+-      _exists.select([_kinds[kind.id], key]).isNotEmpty;
++      _exists.select([key, _kindBits[kind.id]]).isNotEmpty;
+ 
+   /// Creates a [DictionarySearch] whose strippers validate roots against
+   /// this DB's [KeyKind.latinVoicing], [KeyKind.arabicRoot] and
+@@ -74,7 +75,8 @@
+   /// facts from the same query.
+   @override
+   Iterable<int> lookup(KeyKind kind, String key) => [
+-        for (final r in _lookup.select([_kinds[kind.id], key])) _remember(r).id,
++        for (final r in _lookup.select([key, _kindBits[kind.id]]))
++          _remember(r).id,
+       ];
+ 
+   @override
+diff --git a/packages/lugat_core/lib/src/search_keys.dart b/packages/lugat_core/lib/src/search_keys.dart
+--- a/packages/lugat_core/lib/src/search_keys.dart
++++ b/packages/lugat_core/lib/src/search_keys.dart
+@@ -45,7 +45,8 @@
+ 
+   const KeyKind(this.id, {required this.skeleton});
+ 
+-  /// The id stored in the DB's `match_keys.kind` column.
++  /// The name in the DB's `key_kinds` table, whose id is this kind's bit in
++  /// `match_keys.kinds`.
+   final String id;
+ 
+   /// Whether this kind is a consonant skeleton.
+diff --git a/packages/lugat_core/test/acceptance_test.dart b/packages/lugat_core/test/acceptance_test.dart
+--- a/packages/lugat_core/test/acceptance_test.dart
++++ b/packages/lugat_core/test/acceptance_test.dart
+@@ -46,7 +46,7 @@
+       final rows = db.select(
+         'SELECT e.id, e.headword, e.latin_display FROM match_keys m '
+         'JOIN entries e ON e.id = m.entry_id '
+-        'JOIN key_kinds k ON k.id = m.kind '
++        'JOIN key_kinds k ON m.kinds & (1 << k.id) '
+         'WHERE k.name = ? AND m.key = ? ORDER BY e.id',
+         [l.kind.id, l.key],
+       );
+diff --git a/packages/lugat_core/lib/src/latin_suffix_stripper.dart b/packages/lugat_core/lib/src/latin_suffix_stripper.dart
+--- a/packages/lugat_core/lib/src/latin_suffix_stripper.dart
++++ b/packages/lugat_core/lib/src/latin_suffix_stripper.dart
+@@ -94,6 +94,7 @@
+         final completed = head + surface;
+         if (!tried.add(completed)) continue;
+         final added = surface.length - t;
++        if (!_mayStrip(completed, added + 1)) continue;
+         for (final c in analyze(completed)) {
+           if (c.suffixes.isNotEmpty && c.suffixes.last.length > added) {
+             return c;
+@@ -104,12 +105,24 @@
+     return null;
+   }
+ 
++  /// Whether [analyze] can give [word] a root with an outermost suffix of at
++  /// least [minOuter] letters. False is certain; true still needs [analyze].
++  /// [completion] asks this first, because almost every completed word of a
++  /// query without results has no such root.
++  bool _mayStrip(String word, int minOuter) {
++    final key = latinAccentKey(word);
++    final ctx = _Context(rootKey(key), _findBoundary(word, key));
++    if (latinPronounForm(key) != null) return true;
++    _search(ctx, _State.initial(key), minOuter: minOuter);
++    return ctx.best.isNotEmpty;
++  }
 +
- /**
-  * Talks to the bundled `lugat_helper` over JSON lines. The process starts on
-- * the first request and restarts after it exits. For each op only the newest
-- * request is answered; older answers are dropped.
-+ * the first request and restarts after it exits; after an exit before it was
-+ * ready, it waits 0.5 s, then twice as long after each further one, up to
-+ * 30 s. For each op only the newest request is answered; older answers are
-+ * dropped.
-  */
- export class HelperClient {
-     constructor(dir) {
-@@ -20,10 +25,16 @@ export class HelperClient {
-         this._nextId = 1;
-         this._latest = new Map();
-         this._callbacks = new Map();
-+        this._failures = 0;
-+        this._retryAt = 0;
-     }
+   late final List<String> _completions = {
+     for (final list in _surfaces.values) ...list,
+   }.where((s) => s.isNotEmpty).toList()
+     ..sort((a, b) => a.length.compareTo(b.length));
  
-     /** Sends `{op, ...params}` and calls `callback(answer)` unless outdated. */
-     request(op, params, callback) {
-+        if (!this._proc && GLib.get_monotonic_time() < this._retryAt) {
-+            callback({error: 'Sözlük kapandı'});
-+            return;
-+        }
-         const id = this._nextId++;
-         this._latest.set(op, id);
-         this._callbacks.set(id, {op, callback});
-@@ -54,6 +65,7 @@ export class HelperClient {
-                 Gio.SubprocessFlags.STDIN_PIPE | Gio.SubprocessFlags.STDOUT_PIPE);
-         } catch (e) {
-             this._proc = null;
-+            this._backOff();
-             this._fail(`Sözlük açılamadı: ${e.message}`);
-             return;
+-  void _search(_Context ctx, _State st) {
++  void _search(_Context ctx, _State st, {int minOuter = 0}) {
+     if (st.steps.length >= maxSuffixes) return;
+     final hyphenAt = ctx.boundary?.hyphen == true ? ctx.boundary!.at : null;
+     for (final suffix in latinSuffixes) {
+@@ -117,6 +130,7 @@
+       for (final step in _match(st.form, suffix)) {
+         final atHyphen = hyphenAt != null && step.stem.length == hyphenAt;
+         if (atHyphen != suffix.hyphenOnly) continue;
++        if (step.surface.length < minOuter) continue;
+         final next = st.after(step);
+         if (_canEmit(suffix)) _emit(ctx, next);
+         _search(ctx, next);
+diff --git a/packages/lugat_core/lib/src/arabic_suffix_stripper.dart b/packages/lugat_core/lib/src/arabic_suffix_stripper.dart
+--- a/packages/lugat_core/lib/src/arabic_suffix_stripper.dart
++++ b/packages/lugat_core/lib/src/arabic_suffix_stripper.dart
+@@ -76,6 +76,7 @@
+         final completed = head + surface;
+         if (!tried.add(completed)) continue;
+         final added = surface.length - t;
++        if (!_mayStrip(completed, added + 1)) continue;
+         for (final c in analyze(completed)) {
+           if (c.suffixes.isNotEmpty && c.suffixes.last.length > added) {
+             return c;
+@@ -86,17 +87,31 @@
+     return null;
+   }
+ 
++  /// Whether [analyze] can give [word] a root with an outermost suffix of at
++  /// least [minOuter] letters. False is certain; true still needs [analyze].
++  /// [completion] asks this first, because almost every completed word of a
++  /// query without results has no such root.
++  bool _mayStrip(String word, int minOuter) {
++    final key = arabicRootKey(word);
++    final best = <String, _Entry>{};
++    _search(key, best, _State.initial(key), minOuter: minOuter);
++    return best.isNotEmpty;
++  }
++
+   late final List<String> _completions = {
+     for (final list in _surfaces.values) ...list,
+   }.where((s) => s.isNotEmpty).toList()
+     ..sort((a, b) => a.length.compareTo(b.length));
+ 
+-  void _search(String input, Map<String, _Entry> best, _State st) {
++  void _search(String input, Map<String, _Entry> best, _State st,
++      {int minOuter = 0}) {
+     if (st.steps.length >= maxSuffixes) return;
+     for (final suffix in arabicSuffixes) {
+       if (!st.allows(suffix)) continue;
+       for (final surface in _surfaces[suffix]!) {
+-        if (st.form.length <= surface.length || !st.form.endsWith(surface)) {
++        if (surface.length < minOuter ||
++            st.form.length <= surface.length ||
++            !st.form.endsWith(surface)) {
+           continue;
          }
-@@ -67,12 +79,20 @@ export class HelperClient {
-         proc.wait_async(null, () => {
-             if (this._proc !== proc)
-                 return;
-+            if (!this._ready)
-+                this._backOff();
-             this._proc = null;
-             this._ready = false;
-             this._fail('Sözlük kapandı');
+         final stem = st.form.substring(0, st.form.length - surface.length);
+diff --git a/packages/lugat_helper/lib/lugat_helper.dart b/packages/lugat_helper/lib/lugat_helper.dart
+--- a/packages/lugat_helper/lib/lugat_helper.dart
++++ b/packages/lugat_helper/lib/lugat_helper.dart
+@@ -20,7 +20,15 @@
+   /// The line written once the dictionary is open.
+   static const Map<String, Object?> ready = {'ready': true};
+ 
+-  /// Answers one decoded [request].
++  /// Most characters of a search query, as in the phone app.
++  static const int maxQueryLength = 100;
++
++  /// Most characters of a Çeviri sentence, as in the phone app.
++  static const int maxSentenceLength = 500;
++
++  /// Answers one decoded [request]. Longer texts than [maxQueryLength] and
++  /// [maxSentenceLength] get an error: requests are answered one at a time,
++  /// and a very long word would hold up every later one for seconds.
+   ///
+   /// `{"op": "search", "q": …}` gives [search]; `{"op": "translate",
+   /// "text": …}` gives [translate].
+@@ -30,8 +38,8 @@
+     final id = request['id'];
+     try {
+       final result = switch (request['op']) {
+-        'search' => search(_string(request, 'q')),
+-        'translate' => translate(_string(request, 'text')),
++        'search' => search(_string(request, 'q', maxQueryLength)),
++        'translate' => translate(_string(request, 'text', maxSentenceLength)),
+         final op => throw FormatException('unknown op: $op'),
+       };
+       return {'id': id, ...result};
+@@ -114,9 +122,12 @@
+         'term': e.latin ?? e.arabic,
+       };
+ 
+-  static String _string(Map<Object?, Object?> request, String key) {
++  static String _string(Map<Object?, Object?> request, String key, int max) {
+     final value = request[key];
+-    if (value is String) return value;
+-    throw FormatException('"$key" must be a string');
++    if (value is! String) throw FormatException('"$key" must be a string');
++    if (value.trim().runes.length > max) {
++      throw FormatException('Metin çok uzun (en fazla $max karakter)');
++    }
++    return value;
+   }
+ }
+diff --git a/packages/lugat_helper/test/protocol_test.dart b/packages/lugat_helper/test/protocol_test.dart
+--- a/packages/lugat_helper/test/protocol_test.dart
++++ b/packages/lugat_helper/test/protocol_test.dart
+@@ -33,6 +33,22 @@
+             for (final e in r as List) e as Map<String, Object?>,
+         ];
+ 
++    test('a text over the limit gets an error, at the limit an answer', () {
++      for (final (op, key, max) in [
++        ('search', 'q', HelperProtocol.maxQueryLength),
++        ('translate', 'text', HelperProtocol.maxSentenceLength),
++      ]) {
++        final long = protocol.handle({'id': 7, 'op': op, key: 'a' * (max + 1)});
++        expect(long, {
++          'id': 7,
++          'error': 'Metin çok uzun (en fazla $max karakter)',
++        });
++        final full =
++            protocol.handle({'id': 8, 'op': op, key: ' ${'a' * max} '});
++        expect(full.containsKey('error'), isFalse, reason: op);
++      }
++    });
++
+     test('kalem heads with its Ottoman spelling', () {
+       final answer = protocol.handle({'id': 1, 'op': 'search', 'q': 'kalem'});
+       expect(answer['id'], 1);
+diff --git a/gnome_extension/lugat@querydialog42.github.io/ui.js b/gnome_extension/lugat@querydialog42.github.io/ui.js
+--- a/gnome_extension/lugat@querydialog42.github.io/ui.js
++++ b/gnome_extension/lugat@querydialog42.github.io/ui.js
+@@ -39,6 +39,8 @@
+ const PROMPT_FADE_MS = 500;
+ const LIVE_MIN_LENGTH = 2;
+ const TRANSLATE_DELAY_MS = 300;
++/** Most characters per page; the helper refuses longer texts. */
++const MAX_LENGTH = {search: 100, translate: 500};
+ const TOAST_MS = 2000;
+ const LONG_PRESS_MS = 500;
+ const SITE_URL = 'https://lugathome.pages.dev';
+@@ -173,13 +175,20 @@
+         this._applyFontClass();
+         this._showPage('search');
+         const removeInstallListener = installer.onChanged(state => this._onInstallChanged(state));
+-        this.actor.connect('notify::mapped', () => {
+-            if (this.actor.mapped && this._pendingToast) {
++        const mappedId = this.actor.connect('notify::mapped', () => {
++            if (!this.actor.mapped) {
++                this._stopPromptTimer();
++                return;
++            }
++            if (this._prompt.visible)
++                this._startPromptTimer();
++            if (this._pendingToast) {
+                 this._toastMessage(this._pendingToast);
+                 this._pendingToast = null;
+             }
+         });
+         this.actor.connect('destroy', () => {
++            this.actor.disconnect(mappedId);
+             this._clearTimers();
+             removeInstallListener();
+         });
+@@ -376,6 +385,7 @@
+         this._submitButton.accessible_name = page === 'search' ? 'Ara' : 'Çevir';
+         this._submitButton.child.icon_name = page === 'search' ? 'system-search-symbolic' : 'go-next-symbolic';
+         this._restoring = true;
++        this._entry.clutter_text.set_max_length(MAX_LENGTH[page]);
+         this._entry.set_text(this._texts[page]);
+         this._restoring = false;
+         if (page === 'search')
+@@ -459,13 +469,18 @@
+         this._prompt.visible = true;
+         if (this._prompts === prompts && this._promptTimer)
+             return;
++        this._stopPromptTimer();
+         this._prompts = prompts;
+         this._promptIndex = 0;
+-        this._prompt.remove_all_transitions();
+-        this._prompt.opacity = 255;
+         this._prompt.text = prompts[0];
++        if (this.actor.mapped)
++            this._startPromptTimer();
++    }
++
++    /** Changes the prompt in turn; runs only while the popup is open. */
++    _startPromptTimer() {
+         if (this._promptTimer)
+-            GLib.source_remove(this._promptTimer);
++            return;
+         this._promptTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, PROMPT_INTERVAL_MS, () => {
+             this._prompt.ease({
+                 opacity: 0,
+@@ -485,11 +500,16 @@
          });
      }
  
-+    _backOff() {
-+        const delay = Math.min(RETRY_MAX_MS, RETRY_MIN_MS * 2 ** this._failures);
-+        this._failures++;
-+        this._retryAt = GLib.get_monotonic_time() + delay * 1000;
+-    _hidePrompts() {
++    _stopPromptTimer() {
+         if (this._promptTimer)
+             GLib.source_remove(this._promptTimer);
+         this._promptTimer = 0;
+         this._prompt.remove_all_transitions();
++        this._prompt.opacity = 255;
 +    }
 +
-     _readLine(proc) {
-         this._stdout.read_line_async(GLib.PRIORITY_DEFAULT, this._cancellable, (stream, res) => {
-             let line;
-@@ -97,6 +117,8 @@ export class HelperClient {
-         }
-         if (answer.ready) {
-             this._ready = true;
-+            this._failures = 0;
-+            this._retryAt = 0;
-             for (const queued of this._queue)
-                 this._write(queued);
-             this._queue = [];
-diff --git a/lugatapp/lib/data/db_open_web.dart b/lugatapp/lib/data/db_open_web.dart
-index 9a93aa6..9ee42e4 100644
---- a/lugatapp/lib/data/db_open_web.dart
-+++ b/lugatapp/lib/data/db_open_web.dart
-@@ -1,22 +1,54 @@
- import 'dart:io';
-+import 'dart:js_interop';
-+import 'dart:ui_web' as ui_web;
++    _hidePrompts() {
++        this._stopPromptTimer();
+         this._prompt.visible = false;
+         this._scroll.visible = true;
+     }
+diff --git a/tools/build_fonts.py b/tools/build_fonts.py
+--- a/tools/build_fonts.py
++++ b/tools/build_fonts.py
+@@ -1,5 +1,5 @@
+-"""Builds the bundled fonts the app patches: Lugat Sulus, Aref Ruqaa and Noto
+-Nastaliq Urdu.
++"""Builds the bundled fonts the app patches: Lugat Sulus, Aref Ruqaa, Noto
++Nastaliq Urdu and Commissioner.
  
- import 'package:flutter/services.dart';
- import 'package:sqlite3/wasm.dart';
- import 'package:typed_data/typed_buffers.dart';
-+import 'package:web/web.dart' as web;
+ Neither Lugat Sulus nor Aref Ruqaa has U+06AD ARABIC LETTER NG (kâf-ı nûnî,
+ ڭ). By the user's choice, Aref Ruqaa maps it to its own kaf glyph, the one
+@@ -32,6 +32,12 @@
+ `NotoNastaliqUrdu-VariableFont_wght.ttf` and `FONTLOG.txt` to
+ `lugatapp/assets/fonts/noto_nastaliq_urdu/`; its `OFL.txt` is kept.
  
- const _dbAsset = 'assets/db/lugat.db';
- const _dbPath = '/lugat.db';
++Commissioner 1.012 (SIL OFL 1.1, no Reserved Font Name) is only made smaller:
++its slant, flare and volume axes are fixed at their defaults, because the app
++and the site vary only the weight. Version `1.012-lugat1`. Writes
++`Commissioner-VariableFont.ttf` and `FONTLOG.txt` to
++`lugatapp/assets/fonts/commissioner/`; its `OFL.txt` is kept.
++
+ Inputs, in `data/raw/fonts/` (gitignored):
+ - `layla-thuluth.zip`, from
+   https://fontlibrary.org/assets/downloads/layla-thuluth/51787362b708714d8a4b97fc9eff3c1d/layla-thuluth.zip
+@@ -40,6 +46,8 @@
+ - `NotoNastaliqUrdu-VariableFont_wght.ttf`, the unmodified font first
+   committed to `lugatapp/assets/fonts/noto_nastaliq_urdu/` (google/fonts,
+   `ofl/notonastaliqurdu/`)
++- `Commissioner-VariableFont.ttf`, the unmodified font first committed to
++  `lugatapp/assets/fonts/commissioner/` (google/fonts, `ofl/commissioner/`)
  
-+/// The gzip copy that `tools/build_common.py` puts in place of [_dbAsset] in
-+/// the site and extension builds.
-+const _gzipAsset = '$_dbAsset.gz';
-+
- /// Loads SQLite from the bundled `sqlite3.wasm` and opens the bundled DB
--/// read-only from memory. [dir] is ignored on the web.
-+/// read-only from memory, fetching both at the same time. [dir] is ignored
-+/// on the web.
- Future<CommonDatabase> openBundledDb([Directory? dir]) async {
--  final sqlite = await WasmSqlite3.loadFromUrl(
--    Uri.base.resolve('sqlite3.wasm'),
--  );
--  final data = await rootBundle.load(_dbAsset);
-+  final (sqlite, bytes) = await (
-+    WasmSqlite3.loadFromUrl(Uri.base.resolve('sqlite3.wasm')),
-+    _loadDb(),
-+  ).wait;
-   final fs = InMemoryFileSystem();
--  fs.fileData[_dbPath] = Uint8Buffer()
--    ..addAll(data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes));
-+  fs.fileData[_dbPath] = Uint8Buffer()..addAll(bytes);
-   sqlite.registerVirtualFileSystem(fs, makeDefault: true);
-   return sqlite.open(_dbPath, mode: OpenMode.readOnly);
- }
-+
-+/// The DB bytes: [_gzipAsset] decompressed with the browser's
-+/// `DecompressionStream`, or [_dbAsset] when there is no gzip copy (debug
-+/// builds).
-+Future<Uint8List> _loadDb() async {
-+  final url = ui_web.assetManager.getAssetUrl(_gzipAsset);
-+  final response = await web.window.fetch(url.toJS).toDart;
-+  if (!response.ok) {
-+    final data = await rootBundle.load(_dbAsset);
-+    return data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
-+  }
-+  final packed = (await response.arrayBuffer().toDart).toDart.asUint8List();
-+  if (packed.length < 2 || packed[0] != 0x1f || packed[1] != 0x8b) {
-+    return packed;
-+  }
-+  final gunzip = web.DecompressionStream('gzip');
-+  final plain = web.Response(packed.toJS).body!.pipeThrough(
-+    web.ReadableWritablePair(
-+      readable: gunzip.readable,
-+      writable: gunzip.writable,
-+    ),
-+  );
-+  return (await web.Response(plain).arrayBuffer().toDart).toDart
-+      .asUint8List();
-+}
-diff --git a/lugatapp/lib/main.dart b/lugatapp/lib/main.dart
-index 89804a2..2a33c68 100644
---- a/lugatapp/lib/main.dart
-+++ b/lugatapp/lib/main.dart
-@@ -6,6 +6,7 @@ import 'data/settings.dart';
- import 'data/update_check.dart';
- import 'splash.dart';
- import 'ui/debug_mode.dart';
-+import 'ui/lazy_fonts.dart';
- import 'ui/search_screen.dart';
- import 'ui/theme/app_theme.dart';
- import 'ui/settings_scope.dart';
-@@ -14,9 +15,16 @@ Future<void> main() async {
-   WidgetsFlutterBinding.ensureInitialized();
-   final dictionary = openSqliteDictionary()..ignore();
-   dictionary.whenComplete(hideSplash).ignore();
--  runApp(LugatApp(settings: await AppSettings.load(), dictionary: dictionary));
-+  final settings = await AppSettings.load();
-+  LazyFonts.ensure(settings.ottomanFont).ignore();
-+  runApp(LugatApp(settings: settings, dictionary: dictionary));
- }
+ The output is reproducible.
  
-+/// How long typing must pause before a live search runs on the web, where
-+/// search runs in dart2js over the wasm SQLite build; native platforms
-+/// search on every change.
-+const Duration webLiveSearchDelay = Duration(milliseconds: 120);
-+
- /// The app root: shows the search screen at once while the dictionary
- /// opens.
- class LugatApp extends StatefulWidget {
-@@ -68,6 +76,7 @@ class _LugatAppState extends State<LugatApp> {
-       home: SearchScreen(
-         dictionary: _dictionary,
-         translator: _dictionary,
-+        liveSearchDelay: kIsWeb ? webLiveSearchDelay : Duration.zero,
-         checkForUpdate:
-             !kIsWeb && defaultTargetPlatform == TargetPlatform.android
-             ? UpdateCheck.isUpdateAvailable
-diff --git a/lugatapp/lib/ui/components/ottoman_scripts_dialog.dart b/lugatapp/lib/ui/components/ottoman_scripts_dialog.dart
-index 76b9967..36939ae 100644
---- a/lugatapp/lib/ui/components/ottoman_scripts_dialog.dart
-+++ b/lugatapp/lib/ui/components/ottoman_scripts_dialog.dart
-@@ -1,6 +1,7 @@
- import 'package:material_ui/material_ui.dart';
+@@ -64,6 +72,7 @@
+     GlyphComponent,
+     GlyphCoordinates,
+ )
++from fontTools.varLib import instancer
  
- import '../debug_mode.dart';
-+import '../lazy_fonts.dart';
- import '../settings_scope.dart';
- import '../theme/tokens.dart';
- 
-@@ -28,11 +29,16 @@ class ScriptSample {
- }
- 
- /// Shows [text] in [OttomanScriptsDialog].
--Future<void> showOttomanScriptsDialog(BuildContext context, String text) =>
--    showDialog<void>(
--      context: context,
--      builder: (_) => OttomanScriptsDialog(text: text),
--    );
-+///
-+/// The sample fonts start loading as the dialog opens; each sample is drawn
-+/// in [LugatFonts.ottoman] until its font arrives.
-+Future<void> showOttomanScriptsDialog(BuildContext context, String text) {
-+  LazyFonts.ensureAll().ignore();
-+  return showDialog<void>(
-+    context: context,
-+    builder: (_) => OttomanScriptsDialog(text: text),
-+  );
-+}
- 
- /// An Ottoman spelling shown large in every [samples] font except the one
- /// the entry header uses.
-diff --git a/lugatapp/lib/ui/lazy_fonts.dart b/lugatapp/lib/ui/lazy_fonts.dart
-new file mode 100644
-index 0000000..5764e1c
---- /dev/null
-+++ b/lugatapp/lib/ui/lazy_fonts.dart
-@@ -0,0 +1,33 @@
-+import 'package:flutter/services.dart';
+ ROOT = Path(__file__).resolve().parent.parent
+ RAW = ROOT / "data/raw/fonts"
+@@ -148,6 +157,27 @@
+   ARABIC LETTER NG, so it is drawn as the kaf with three dots on top in
+   every position; no outline was changed
+ """
++COMMISSIONER_SOURCE = RAW / "Commissioner-VariableFont.ttf"
++COMMISSIONER_SHA256 = "866b403dd8ab4168858e1e8fca6485eea5c3ea7b99f7342039d083f28d561912"
++COMMISSIONER_OUT = ASSETS / "commissioner"
++COMMISSIONER_VERSION = "1.012-lugat1"
++COMMISSIONER_FIXED_AXES = {"slnt": 0, "FLAR": 0, "VOLM": 0}
++COMMISSIONER_FONTLOG = """\
++FONTLOG for the Commissioner font bundled with the LÜGÂT app
 +
-+import 'theme/tokens.dart';
++This is a Modified Version of Commissioner Version 1.012 by The Commissioner
++Project Authors (https://github.com/kosbarts/Commissioner), taken from
++https://github.com/google/fonts/tree/main/ofl/commissioner
++It is licensed under the SIL Open Font License, Version 1.1 (OFL.txt).
 +
-+/// The scripts dialog's sample fonts. They are bundled as plain assets, not
-+/// under `fonts:` in pubspec.yaml, because the web engine downloads every
-+/// `fonts:` family before the first frame; these load on first use instead.
-+/// Text laid out before a font arrives is laid out again when it does.
-+abstract final class LazyFonts {
-+  /// Asset path of each lazily loaded font family.
-+  static const Map<String, String> assets = {
-+    LugatFonts.naskhSample: 'assets/fonts/amiri/Amiri-Regular.ttf',
-+    LugatFonts.ruqaaSample: 'assets/fonts/aref_ruqaa/ArefRuqaa-Regular.ttf',
-+    LugatFonts.nastaliqSample:
-+        'assets/fonts/noto_nastaliq_urdu/NotoNastaliqUrdu-VariableFont_wght.ttf',
-+    LugatFonts.thuluthSample: 'assets/fonts/lugat_sulus/LugatSulus-Regular.ttf',
-+  };
++ChangeLog
 +
-+  static final Map<String, Future<void>> _loads = {};
-+
-+  /// Loads [family] once if it is one of [assets]; other families, and null,
-+  /// complete at once.
-+  static Future<void> ensure(String? family) {
-+    final asset = assets[family];
-+    if (family == null || asset == null) return Future.value();
-+    return _loads[family] ??= (FontLoader(
-+      family,
-+    )..addFont(rootBundle.load(asset))).load();
-+  }
-+
-+  /// Loads every family of [assets].
-+  static Future<void> ensureAll() => Future.wait(assets.keys.map(ensure));
-+}
-diff --git a/lugatapp/lib/ui/search_screen.dart b/lugatapp/lib/ui/search_screen.dart
-index 5b9ed9c..5850bdd 100644
---- a/lugatapp/lib/ui/search_screen.dart
-+++ b/lugatapp/lib/ui/search_screen.dart
-@@ -395,7 +395,6 @@ class _EntryBlock extends StatelessWidget {
-   @override
-   Widget build(BuildContext context) {
-     final e = entry;
--    final etymology = e.etymology.isEmpty ? missing : e.etymology.join(', ');
-     final arabicStyle = ottomanTextStyle(
-       context,
-       const TextStyle(fontSize: 24),
-@@ -414,11 +413,10 @@ class _EntryBlock extends StatelessWidget {
-         ),
-         for (final v in e.arabicVocalized)
-           Text(v, textDirection: TextDirection.rtl, style: vocalizedStyle),
--        Text(e.latin ?? '$missing (çevrilemedi)'),
--        Text('$etymology • ${posLabel(e.pos)}'),
--        for (final (i, s) in e.senses.indexed) Text('${i + 1}. ${s.text}'),
--        if (e.senses.any((s) => s.isPivotMeaning))
--          const Text(EntryHeaderData.pivotNote),
-+        Text(e.latinLine),
-+        Text(e.metaLine),
-+        for (final line in e.senseLines) Text(line),
-+        if (e.hasPivotMeaning) const Text(EntryHeaderData.pivotNote),
-         if (e.sources.isNotEmpty)
-           DebugTag(name: 'Entry.sources', child: _Sources(e.sources)),
-       ],
-diff --git a/lugatapp/pubspec.yaml b/lugatapp/pubspec.yaml
-index 753c1b6..3e3dec6 100644
---- a/lugatapp/pubspec.yaml
-+++ b/lugatapp/pubspec.yaml
-@@ -40,6 +40,10 @@ flutter:
-     - assets/fonts/noto_nastaliq_urdu/OFL.txt
-     - assets/fonts/lugat_sulus/OFL.txt
-     - assets/fonts/lugat_sulus/FONTLOG.txt
-+    - assets/fonts/amiri/Amiri-Regular.ttf
-+    - assets/fonts/aref_ruqaa/ArefRuqaa-Regular.ttf
-+    - assets/fonts/noto_nastaliq_urdu/NotoNastaliqUrdu-VariableFont_wght.ttf
-+    - assets/fonts/lugat_sulus/LugatSulus-Regular.ttf
-   fonts:
-     - family: NotoNaskhArabic
-       fonts:
-@@ -50,15 +54,3 @@ flutter:
-     - family: Commissioner
-       fonts:
-         - asset: assets/fonts/commissioner/Commissioner-VariableFont.ttf
--    - family: Amiri
--      fonts:
--        - asset: assets/fonts/amiri/Amiri-Regular.ttf
--    - family: ArefRuqaa
--      fonts:
--        - asset: assets/fonts/aref_ruqaa/ArefRuqaa-Regular.ttf
--    - family: NotoNastaliqUrdu
--      fonts:
--        - asset: assets/fonts/noto_nastaliq_urdu/NotoNastaliqUrdu-VariableFont_wght.ttf
--    - family: LugatSulus
--      fonts:
--        - asset: assets/fonts/lugat_sulus/LugatSulus-Regular.ttf
-diff --git a/lugatapp/test/lazy_fonts_test.dart b/lugatapp/test/lazy_fonts_test.dart
-new file mode 100644
-index 0000000..e9ef85a
---- /dev/null
-+++ b/lugatapp/test/lazy_fonts_test.dart
-@@ -0,0 +1,22 @@
-+import 'package:flutter_test/flutter_test.dart';
-+import 'package:lugatapp/ui/lazy_fonts.dart';
-+import 'package:lugatapp/ui/theme/tokens.dart';
-+
-+void main() {
-+  TestWidgetsFlutterBinding.ensureInitialized();
-+
-+  test('loads each sample font once', () async {
-+    final first = LazyFonts.ensure(LugatFonts.naskhSample);
-+    expect(identical(LazyFonts.ensure(LugatFonts.naskhSample), first), isTrue);
-+    await first;
-+  });
-+
-+  test('ignores fonts that are not lazy', () async {
-+    await LazyFonts.ensure(null);
-+    await LazyFonts.ensure(LugatFonts.ottoman);
-+  });
-+
-+  test('every lazy font is a bundled asset', () async {
-+    await LazyFonts.ensureAll();
-+  });
-+}
-diff --git a/lugatapp/test/support/fonts.dart b/lugatapp/test/support/fonts.dart
-index 86ca0e1..a0a8852 100644
---- a/lugatapp/test/support/fonts.dart
-+++ b/lugatapp/test/support/fonts.dart
-@@ -1,10 +1,11 @@
- import 'dart:io';
- 
- import 'package:flutter/services.dart';
-+import 'package:lugatapp/ui/lazy_fonts.dart';
- 
- Future<void>? _loaded;
- 
--/// Loads the bundled app fonts once per test file so tests lay text out with
-+/// Loads the bundled app fonts, the [LazyFonts] included, once per test file so tests lay text out with
- /// real metrics.
- ///
- /// Call it from `setUpAll`: loading a font schedules a frame callback that
-@@ -17,10 +18,6 @@ Future<void> _load() async {
-     'CrimsonPro': 'assets/fonts/crimson_pro/CrimsonPro-VariableFont_wght.ttf',
-     'NotoNaskhArabic':
-         'assets/fonts/noto_naskh_arabic/NotoNaskhArabic-VariableFont_wght.ttf',
--    'Amiri': 'assets/fonts/amiri/Amiri-Regular.ttf',
--    'ArefRuqaa': 'assets/fonts/aref_ruqaa/ArefRuqaa-Regular.ttf',
--    'NotoNastaliqUrdu': 'assets/fonts/noto_nastaliq_urdu/NotoNastaliqUrdu-VariableFont_wght.ttf',
--    'LugatSulus': 'assets/fonts/lugat_sulus/LugatSulus-Regular.ttf',
-   };
-   for (final MapEntry(key: family, value: path) in fonts.entries) {
-     final bytes = File(path).readAsBytesSync();
-@@ -28,4 +25,5 @@ Future<void> _load() async {
-       family,
-     )..addFont(Future.value(ByteData.sublistView(bytes)))).load();
-   }
-+  await LazyFonts.ensureAll();
- }
-diff --git a/packages/lugat_core/lib/src/dictionary_search.dart b/packages/lugat_core/lib/src/dictionary_search.dart
-index 49dcfff..9349670 100644
---- a/packages/lugat_core/lib/src/dictionary_search.dart
-+++ b/packages/lugat_core/lib/src/dictionary_search.dart
-@@ -1,3 +1,5 @@
-+import 'dart:collection';
-+
- import 'arabic_normalizer.dart';
- import 'latin_form.dart';
- import 'latin_normalizer.dart';
-@@ -394,3 +396,30 @@ class _Hit {
-   _Hit(this.facts, this.group, this.strippedOrder,
-       [this.candidate, this.skeletonRoot = false]);
- }
-+
-+/// A [DictionarySearch] that remembers the results of its last [cacheSize]
-+/// queries.
-+///
-+/// [SentenceTransliterator] searches every word of a sentence, and its
-+/// izafet, için, tenvin and word-pair forms, again on every live re-run; with
-+/// this cache only the words that changed are searched.
-+class CachedDictionarySearch extends DictionarySearch {
-+  /// Maximum number of queries whose results are kept.
-+  final int cacheSize;
-+
-+  final LinkedHashMap<String, List<SearchResult>> _results = LinkedHashMap();
-+
-+  /// Wraps [search], sharing its index, planner and [maxResults].
-+  CachedDictionarySearch(DictionarySearch search, {this.cacheSize = 1024})
-+      : super(search.index, search.planner, maxResults: search.maxResults);
-+
-+  @override
-+  List<SearchResult> search(String query) {
-+    final cached = _results.remove(query);
-+    if (cached != null) return _results[query] = cached;
-+    final results = List<SearchResult>.unmodifiable(super.search(query));
-+    _results[query] = results;
-+    if (_results.length > cacheSize) _results.remove(_results.keys.first);
-+    return results;
-+  }
-+}
-diff --git a/packages/lugat_core/lib/src/dictionary_views.dart b/packages/lugat_core/lib/src/dictionary_views.dart
-index 997b28e..9903da4 100644
---- a/packages/lugat_core/lib/src/dictionary_views.dart
-+++ b/packages/lugat_core/lib/src/dictionary_views.dart
-@@ -5,6 +5,8 @@ import 'package:sqlite3/common.dart';
- 
- import '../lugat_core.dart';
- import '../sqlite_index.dart';
-+import 'entry_header_data.dart';
-+import 'labels.dart';
- 
- /// One sense of an entry, as displayed.
- class SenseView {
-@@ -86,6 +88,25 @@ class EntryView {
-     required this.senses,
-     required this.sources,
-   });
-+
-+  /// The displayed Latin spelling, or [missing] with a note when the source
-+  /// gives none.
-+  String get latinLine =>
-+      latin ?? '$missing (${EntryHeaderData.notTransliterated})';
-+
-+  /// Etymology and word class, e.g. `Arapça • İsim`.
-+  String get metaLine {
-+    final origin = etymology.isEmpty ? missing : etymology.join(', ');
-+    return '$origin • ${posLabel(pos)}';
-+  }
-+
-+  /// The numbered sense texts, e.g. `1. kalem`.
-+  List<String> get senseLines =>
-+      [for (final (i, s) in senses.indexed) '${i + 1}. ${s.text}'];
-+
-+  /// Whether a sense was mapped through the translation tables and still
-+  /// needs [EntryHeaderData.pivotNote].
-+  bool get hasPivotMeaning => senses.any((s) => s.isPivotMeaning);
- }
- 
- /// One ranked result: merged entries and how they matched.
-@@ -227,7 +248,7 @@ class SqliteDictionary implements Dictionary, SentenceTranslator {
-   bool awaitsSuffix(String query) => _search.awaitsSuffix(query);
- 
-   late final SentenceTransliterator _transliterator = SentenceTransliterator(
--    _search,
-+    CachedDictionarySearch(_search),
-   );
- 
-   @override
-diff --git a/packages/lugat_core/test/cached_search_test.dart b/packages/lugat_core/test/cached_search_test.dart
-new file mode 100644
-index 0000000..0c459a1
---- /dev/null
-+++ b/packages/lugat_core/test/cached_search_test.dart
-@@ -0,0 +1,68 @@
-+import 'dart:io';
-+
-+import 'package:lugat_core/lugat_core.dart';
-+import 'package:lugat_core/sqlite_index.dart';
-+import 'package:sqlite3/sqlite3.dart';
-+import 'package:test/test.dart';
-+
-+const _dbPath = '../../data/build/lugat.db';
-+
-+String _render(SentenceTransliteration t) => [
-+      for (final w in t.tokens)
-+        '${w.source}=${w.options.join('|')}/${w.readings.join('|')}',
-+    ].join(' ');
-+
-+void main() {
-+  final skip = File(_dbPath).existsSync() ? null : 'no $_dbPath';
-+
-+  group('CachedDictionarySearch on the real DB', () {
-+    late Database db;
-+    late DictionarySearch plain;
-+
-+    setUpAll(() {
-+      db = sqlite3.open(_dbPath, mode: OpenMode.readOnly);
-+      plain = SqliteDictionaryIndex(db).search();
-+    });
-+
-+    tearDownAll(() => db.close());
-+
-+    test('returns the same results and reuses them', () {
-+      final cached = CachedDictionarySearch(plain);
-+      for (final q in ['kalem', 'klm', 'kitâblarımdan', 'كتابلرمدن']) {
-+        final first = cached.search(q);
-+        expect(identical(cached.search(q), first), isTrue);
-+        expect([for (final r in first) r.primary.id],
-+            [for (final r in plain.search(q)) r.primary.id]);
-+      }
-+    });
-+
-+    test('evicts the oldest query beyond cacheSize', () {
-+      final cached = CachedDictionarySearch(plain, cacheSize: 1);
-+      final kalem = cached.search('kalem');
-+      cached.search('klm');
-+      expect(identical(cached.search('kalem'), kalem), isFalse);
-+    });
-+
-+    test('leaves transliteration unchanged', () {
-+      const sentences = [
-+        'Kitâbı buraya bırakmıştım ama sonra kalemlerimi de aldım.',
-+        "Sâhibü'l-hayrât ve'l-hasenât olan zât câmi'i yaptırdı.",
-+        'Nâme-i hümâyûn okundu; edebiyât-ı cedîde hakkında konuştu.',
-+        'Ertesi gün yardım etmek için erkenden kalktım.',
-+      ];
-+      final a = SentenceTransliterator(plain);
-+      final b = SentenceTransliterator(CachedDictionarySearch(plain));
-+      for (final s in sentences) {
-+        final latin = a.transliterate(s);
-+        expect(_render(b.transliterate(s)), _render(latin));
-+        expect(_render(b.transliterate(s)), _render(latin));
-+        final ottoman = [
-+          for (final w in latin.tokens)
-+            w.options.isEmpty ? w.source : w.options.first,
-+        ].join();
-+        expect(_render(b.transliterate(ottoman)),
-+            _render(a.transliterate(ottoman)));
-+      }
-+    });
-+  }, skip: skip);
-+}
-diff --git a/packages/lugat_helper/lib/lugat_helper.dart b/packages/lugat_helper/lib/lugat_helper.dart
-index ad52d6a..9fe3b51 100644
---- a/packages/lugat_helper/lib/lugat_helper.dart
-+++ b/packages/lugat_helper/lib/lugat_helper.dart
-@@ -102,24 +102,17 @@ class HelperProtocol {
-         ],
-       };
- 
--  static Map<String, Object?> _entry(EntryView e) {
--    final etymology = e.etymology.isEmpty ? missing : e.etymology.join(', ');
--    return {
--      'id': e.id,
--      'arabic': e.arabic ?? missing,
--      'vocalized': e.arabicVocalized,
--      'latin': e.latin ?? '$missing (${EntryHeaderData.notTransliterated})',
--      'meta': '$etymology • ${posLabel(e.pos)}',
--      'senses': [
--        for (final (i, s) in e.senses.indexed) '${i + 1}. ${s.text}',
--      ],
--      'pivotNote': e.senses.any((s) => s.isPivotMeaning)
--          ? EntryHeaderData.pivotNote
--          : null,
--      'sources': [for (final s in e.sources) '${s.source} · ${s.license}'],
--      'term': e.latin ?? e.arabic,
--    };
--  }
-+  static Map<String, Object?> _entry(EntryView e) => {
-+        'id': e.id,
-+        'arabic': e.arabic ?? missing,
-+        'vocalized': e.arabicVocalized,
-+        'latin': e.latinLine,
-+        'meta': e.metaLine,
-+        'senses': e.senseLines,
-+        'pivotNote': e.hasPivotMeaning ? EntryHeaderData.pivotNote : null,
-+        'sources': [for (final s in e.sources) '${s.source} · ${s.license}'],
-+        'term': e.latin ?? e.arabic,
-+      };
- 
-   static String _string(Map<Object?, Object?> request, String key) {
-     final value = request[key];
-diff --git a/tools/build_chrome_ext.py b/tools/build_chrome_ext.py
-index 5401b45..4dd9ede 100644
---- a/tools/build_chrome_ext.py
-+++ b/tools/build_chrome_ext.py
-@@ -7,7 +7,9 @@ Only that copy is adapted to the extension rules:
- 
- - the inline theme script of index.html moves to theme.js (MV3 forbids inline
-   scripts), and the PWA manifest link is dropped;
--- the PWA manifest.json, the service worker and source maps are left out;
-+- the PWA manifest.json, the service worker, source maps, wasm symbols and the
-+  renderer files the build never loads are left out, and the DB is shipped as
-+  lugat.db.gz (see build_common.py);
- - an extension manifest.json and background.js are added, and every icon
-   (toolbar, favicon, icons/Icon-*.png) is drawn from the Lügât logo
-   (web/splash/logo.png) instead of Flutter's default.
-@@ -33,20 +35,17 @@ import re
- import shutil
- import subprocess
- import sys
--from pathlib import Path
- 
- from PIL import Image
- 
--ROOT = Path(__file__).resolve().parent.parent
--APP = ROOT / "lugatapp"
-+from build_common import APP, ROOT, app_version, check_sizes, copy_web_build, require_db
-+
- BUILD = APP / "build/chrome_web"
- OUT = APP / "build/chrome_extension"
--DB = APP / "assets/db/lugat.db"
- BACKGROUND = ROOT / "chrome_extension/background.js"
- ICON_SOURCE = APP / "web/splash/logo.png"
- ICON_SIZES = (16, 32, 48, 128)
--MAX_FILE_BYTES = 25 * 1024 * 1024
--SKIPPED = ("*.map", "*.symbols", "flutter_service_worker.js", "manifest.json")
-+SKIPPED = ("flutter_service_worker.js", "manifest.json")
- 
- INLINE_SCRIPT = re.compile(r"<script>(.*?)</script>", re.S)
- MANIFEST_LINK = re.compile(r'[ \t]*<link rel="manifest"[^>]*>\n?')
-@@ -63,13 +62,6 @@ def _build():
-     subprocess.run(command, cwd=APP, check=True)
- 
- 
--def _version():
--    for line in (APP / "pubspec.yaml").read_text(encoding="utf-8").splitlines():
--        if line.startswith("version:"):
--            return line.split(":", 1)[1].strip().split("+")[0]
--    sys.exit("error: no version in lugatapp/pubspec.yaml")
--
--
- def _rewrite_index():
-     index = OUT / "index.html"
-     html = index.read_text(encoding="utf-8")
-@@ -104,7 +96,7 @@ def _write_manifest():
-         "manifest_version": 3,
-         "name": "Lügât",
-         "description": "Osmanlıca–Türkçe sözlük",
--        "version": _version(),
-+        "version": app_version(),
-         "icons": icons,
-         "permissions": ["storage"],
-         "action": {"default_title": "Lügât", "default_icon": icons},
-@@ -120,34 +112,21 @@ def _write_manifest():
-     shutil.copy(BACKGROUND, OUT / "background.js")
- 
- 
--def _check():
--    files = [p for p in OUT.rglob("*") if p.is_file()]
--    too_big = [p for p in files if p.stat().st_size > MAX_FILE_BYTES]
--    total = sum(p.stat().st_size for p in files)
--    print(f"wrote {OUT}: {len(files)} files, {total / 1024 / 1024:.1f} MiB")
--    for path in too_big:
--        print(f"error: {path} is {path.stat().st_size / 1024 / 1024:.1f} MiB, over 25 MiB", file=sys.stderr)
--    return not too_big
--
--
- def main():
-     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-     parser.add_argument("--skip-build", action="store_true", help="reuse the existing lugatapp/build/chrome_web")
-     parser.add_argument("--zip", action="store_true", help="also write lugatapp/build/chrome_extension.zip")
-     args = parser.parse_args()
- 
--    if not DB.is_file():
--        sys.exit(f"error: {DB} is missing; build the DB first")
-+    require_db()
-     if not args.skip_build:
-         _build()
-     if '<base href="/">' not in (BUILD / "index.html").read_text(encoding="utf-8"):
-         sys.exit(f"error: {BUILD} was not built with --base-href /")
--    if OUT.exists():
--        shutil.rmtree(OUT)
--    shutil.copytree(BUILD, OUT, ignore=shutil.ignore_patterns(*SKIPPED))
-+    copy_web_build(BUILD, OUT, SKIPPED)
-     _rewrite_index()
-     _write_manifest()
--    if not _check():
-+    if not check_sizes(OUT):
-         sys.exit(1)
-     if args.zip:
-         archive = shutil.make_archive(str(OUT), "zip", OUT)
-diff --git a/tools/build_common.py b/tools/build_common.py
-new file mode 100644
-index 0000000..e55e16f
---- /dev/null
-+++ b/tools/build_common.py
-@@ -0,0 +1,94 @@
-+"""Shared steps of the build scripts (build_site_app, build_chrome_ext, build_gnome_ext)."""
-+
-+import gzip
-+import json
-+import re
-+import shutil
-+import sys
-+from pathlib import Path
-+
-+ROOT = Path(__file__).resolve().parent.parent
-+APP = ROOT / "lugatapp"
-+DB = APP / "assets/db/lugat.db"
-+MAX_FILE_BYTES = 25 * 1024 * 1024
-+
-+WEB_DB = Path("assets/assets/db/lugat.db")
-+"""Where `flutter build web` puts the bundled DB, relative to the build folder."""
-+
-+DEBUG_FILES = ("*.map", "*.symbols")
-+"""Source maps and wasm symbol files: never fetched by the app."""
-+
-+SKWASM_FILES = ("skwasm*", "wimp*")
-+"""Renderer files that only a dart2wasm (skwasm) build loads."""
-+
-+ROBOTO_FALLBACK = Path("assets/fonts/fallback/roboto/v32/KFOmCnqEu92Fr1Me4GZLCzYlKw.woff2")
-+"""The default font the web engine fetches from `fontFallbackBaseUrl`
-+(web/flutter_bootstrap.js) when no `fonts:` family is named Roboto. Files put
-+under lugatapp/web/ are copied to the build folder as they are."""
-+
-+BUILD_CONFIG = re.compile(r"_flutter\.buildConfig = (\{.*?\});\n")
-+
-+
-+def app_version():
-+    """The app version from lugatapp/pubspec.yaml, without the build number."""
-+    for line in (APP / "pubspec.yaml").read_text(encoding="utf-8").splitlines():
-+        if line.startswith("version:"):
-+            return line.split(":", 1)[1].strip().split("+")[0]
-+    sys.exit("error: no version in lugatapp/pubspec.yaml")
-+
-+
-+def require_db():
-+    if not DB.is_file():
-+        sys.exit(f"error: {DB} is missing; build the DB first")
-+
-+
-+def unused_web_files(build):
-+    """Patterns of files in the web [build] that the browser never loads.
-+
-+    The skwasm/wimp renderer files are listed only when no build in
-+    `_flutter.buildConfig` uses the skwasm renderer.
-+    """
-+    text = (build / "flutter_bootstrap.js").read_text(encoding="utf-8")
-+    match = BUILD_CONFIG.search(text)
-+    if not match:
-+        sys.exit(f"error: no _flutter.buildConfig in {build}/flutter_bootstrap.js")
-+    builds = json.loads(match.group(1))["builds"]
-+    if any(b.get("renderer") == "skwasm" or b.get("compileTarget") == "dart2wasm" for b in builds):
-+        return DEBUG_FILES
-+    return DEBUG_FILES + SKWASM_FILES
-+
-+
-+def copy_web_build(build, target, extra_skipped=()):
-+    """Copies the web [build] to [target] without unused files, then replaces
-+    the DB with `lugat.db.gz`, which `db_open_web.dart` decompresses in the
-+    browser."""
-+    if target.exists():
-+        shutil.rmtree(target)
-+    skipped = unused_web_files(build) + tuple(extra_skipped)
-+    shutil.copytree(build, target, ignore=shutil.ignore_patterns(*skipped))
-+    compress_db(target)
-+    if not (target / ROBOTO_FALLBACK).is_file():
-+        print(f"warning: {ROBOTO_FALLBACK} is missing; the web engine's request for it fails on every start "
-+              f"(add Roboto, Apache-2.0, as lugatapp/web/{ROBOTO_FALLBACK})", file=sys.stderr)
-+
-+
-+def compress_db(target):
-+    db = target / WEB_DB
-+    packed = db.with_name(db.name + ".gz")
-+    with db.open("rb") as source, packed.open("wb") as raw:
-+        with gzip.GzipFile(filename="", mode="wb", fileobj=raw, compresslevel=9, mtime=0) as out:
-+            shutil.copyfileobj(source, out, 1024 * 1024)
-+    print(f"compressed {db.name}: {db.stat().st_size / 1024 / 1024:.1f} MiB -> {packed.stat().st_size / 1024 / 1024:.1f} MiB")
-+    db.unlink()
-+
-+
-+def check_sizes(target):
-+    """Prints the size of [target]; false when a file is over the 25 MiB
-+    Cloudflare Pages / extension store limit."""
-+    files = [p for p in target.rglob("*") if p.is_file()]
-+    too_big = [p for p in files if p.stat().st_size > MAX_FILE_BYTES]
-+    total = sum(p.stat().st_size for p in files)
-+    print(f"wrote {target}: {len(files)} files, {total / 1024 / 1024:.1f} MiB")
-+    for path in too_big:
-+        print(f"error: {path} is {path.stat().st_size / 1024 / 1024:.1f} MiB, over 25 MiB", file=sys.stderr)
-+    return not too_big
-diff --git a/tools/build_gnome_ext.py b/tools/build_gnome_ext.py
-index 0db0739..5dd5227 100644
---- a/tools/build_gnome_ext.py
-+++ b/tools/build_gnome_ext.py
-@@ -43,9 +43,8 @@ from fontTools.pens.transformPen import TransformPen
- from fontTools.ttLib import TTFont
- from PIL import Image
- 
--ROOT = Path(__file__).resolve().parent.parent
--APP = ROOT / "lugatapp"
--DB = APP / "assets/db/lugat.db"
-+from build_common import APP, DB, ROOT, app_version, require_db
-+
- HELPER = ROOT / "packages/lugat_helper"
- BUNDLE = HELPER / "build/cli/linux_x64/bundle"
- SOURCE = ROOT / "gnome_extension/lugat@lugatapp"
-@@ -66,13 +65,6 @@ def _build():
-     subprocess.run(command, cwd=HELPER, check=True)
- 
- 
--def _version():
--    for line in (APP / "pubspec.yaml").read_text(encoding="utf-8").splitlines():
--        if line.startswith("version:"):
--            return line.split(":", 1)[1].strip().split("+")[0]
--    sys.exit("error: no version in lugatapp/pubspec.yaml")
--
--
- def _flutter_root():
-     result = subprocess.run(
-         ["fvm", "flutter", "--version", "--machine"],
-@@ -110,7 +102,7 @@ def _assemble():
-         shutil.rmtree(OUT)
-     shutil.copytree(SOURCE, OUT)
-     metadata = json.loads((OUT / "metadata.json").read_text(encoding="utf-8"))
--    metadata["version-name"] = _version()
-+    metadata["version-name"] = app_version()
-     (OUT / "metadata.json").write_text(
-         json.dumps(metadata, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
-     )
-@@ -136,8 +128,7 @@ def main():
-     parser.add_argument("--skip-build", action="store_true", help="reuse the existing helper bundle")
-     args = parser.parse_args()
- 
--    if not DB.is_file():
--        sys.exit(f"error: {DB} is missing; build the DB first")
-+    require_db()
-     if not args.skip_build:
-         _build()
-     if not (BUNDLE / "bin/lugat_helper").is_file():
-diff --git a/tools/build_release_apk.py b/tools/build_release_apk.py
-new file mode 100644
-index 0000000..6a89557
---- /dev/null
-+++ b/tools/build_release_apk.py
-@@ -0,0 +1,40 @@
-+"""Builds the release APK published as `lugat.apk` on GitHub releases.
-+
-+Only ARM phones are targeted: `flutter build apk` alone also packs the x86_64
-+libraries (about 20 MB, stored uncompressed), which only emulators and a few
-+Chromebooks use. Play gets an app bundle instead, which splits by ABI itself.
-+
-+The DB (lugatapp/assets/db/lugat.db) is gitignored and must be built first.
-+
-+Usage: tools/.venv/bin/python tools/build_release_apk.py [--arm64-only]
++13 December 2026 (LÜGÂT app) Commissioner Version 1.012-lugat1
++- Fixed the slant, flare and volume axes at their defaults to make the file
++  smaller; the weight axis and every character are kept, and the upright
++  shapes are unchanged
 +"""
 +
-+import argparse
-+import shutil
-+import subprocess
-+
-+from build_common import APP, require_db
-+
-+APK = APP / "build/app/outputs/flutter-apk/app-release.apk"
-+OUT = APP / "build/lugat.apk"
-+
-+
-+def main():
-+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-+    parser.add_argument("--arm64-only", action="store_true", help="drop 32-bit ARM phones too")
-+    args = parser.parse_args()
-+
-+    require_db()
-+    platforms = "android-arm64" if args.arm64_only else "android-arm,android-arm64"
-+    command = [
-+        "systemd-run", "--user", "--scope", "-p", "MemoryMax=3G",
-+        "fvm", "flutter", "build", "apk", "--release", f"--target-platform={platforms}",
-+    ]
-+    print(" ".join(command))
-+    subprocess.run(command, cwd=APP, check=True)
-+    shutil.copy(APK, OUT)
-+    print(f"wrote {OUT}: {OUT.stat().st_size / 1024 / 1024:.1f} MiB")
+ SHARET = "SharetKafNS"
+ KAF_I_NUNI_DOTS = {"ThreeDotsUpEnclNS", "ThreeDotsUpAboveNS"}
+ 
+@@ -503,10 +533,45 @@
+     _report(path, data)
+ 
+ 
++def _check_weight_only(before, after):
++    """Fails unless [after] has only the weight axis of [before], and the same
++    characters."""
++    axes = [a.axisTag for a in after["fvar"].axes]
++    if axes != ["wght"]:
++        sys.exit(f"unexpected axes {axes}")
++    if after.getBestCmap() != before.getBestCmap():
++        sys.exit("the characters of the font changed")
 +
 +
-+if __name__ == "__main__":
-+    main()
-diff --git a/tools/build_site_app.py b/tools/build_site_app.py
-index 21c56b0..0efa2ee 100644
---- a/tools/build_site_app.py
-+++ b/tools/build_site_app.py
-@@ -4,8 +4,9 @@ The app is served at /app/ (e.g. lugathome.pages.dev/app/), so it is built
- with --base-href /app/ and copied to <out>/app/. That folder is generated and
- gitignored; run this script before every deploy that should ship app changes.
- 
--Source maps are not copied. Every file is checked against the Cloudflare Pages
--limit of 25 MiB per file, because the dictionary DB is close to it.
-+Source maps, wasm symbols and the renderer files the build never loads are
-+not copied, and the DB is shipped as lugat.db.gz (see build_common.py). Every
-+file is checked against the Cloudflare Pages limit of 25 MiB per file.
- 
- The DB (lugatapp/assets/db/lugat.db) is gitignored and must be built first.
- 
-@@ -13,17 +14,14 @@ Usage: tools/.venv/bin/python tools/build_site_app.py [--out lugat-site] [--skip
- """
- 
- import argparse
--import shutil
- import subprocess
- import sys
- from pathlib import Path
- 
--ROOT = Path(__file__).resolve().parent.parent
--APP = ROOT / "lugatapp"
-+from build_common import APP, ROOT, check_sizes, copy_web_build, require_db
++def build_commissioner():
++    source = _read(COMMISSIONER_SOURCE, COMMISSIONER_SHA256)
++    font = instancer.instantiateVariableFont(
++        TTFont(io.BytesIO(source), recalcTimestamp=False), COMMISSIONER_FIXED_AXES
++    )
++    unique = font["name"].getDebugName(3)
++    if not unique.startswith("1.012;"):
++        sys.exit(f"unexpected unique ID {unique}")
++    _set_names(
++        font,
++        {
++            3: unique.replace("1.012;", f"{COMMISSIONER_VERSION};", 1),
++            5: f"Version {COMMISSIONER_VERSION}",
++        },
++    )
++    data = _save(font)
++    _check_weight_only(TTFont(io.BytesIO(source)), TTFont(io.BytesIO(data)))
 +
- BUILD = APP / "build/web"
--DB = APP / "assets/db/lugat.db"
- BASE_HREF = "/app/"
--MAX_FILE_BYTES = 25 * 1024 * 1024
- 
- 
- def _build():
-@@ -35,38 +33,21 @@ def _build():
-     subprocess.run(command, cwd=APP, check=True)
- 
- 
--def _copy(target):
--    if target.exists():
--        shutil.rmtree(target)
--    shutil.copytree(BUILD, target, ignore=shutil.ignore_patterns("*.map"))
--
--
--def _check(target):
--    files = [p for p in target.rglob("*") if p.is_file()]
--    too_big = [p for p in files if p.stat().st_size > MAX_FILE_BYTES]
--    total = sum(p.stat().st_size for p in files)
--    print(f"wrote {target}: {len(files)} files, {total / 1024 / 1024:.1f} MiB")
--    for path in too_big:
--        print(f"error: {path} is {path.stat().st_size / 1024 / 1024:.1f} MiB, over 25 MiB", file=sys.stderr)
--    return not too_big
--
--
++    path = COMMISSIONER_OUT / "Commissioner-VariableFont.ttf"
++    path.write_bytes(data)
++    (COMMISSIONER_OUT / "FONTLOG.txt").write_text(COMMISSIONER_FONTLOG, encoding="utf-8")
++    _report(path, data)
++
++
  def main():
-     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-     parser.add_argument("--out", type=Path, default=ROOT / "lugat-site")
-     parser.add_argument("--skip-build", action="store_true", help="copy the existing lugatapp/build/web")
-     args = parser.parse_args()
- 
--    if not DB.is_file():
--        sys.exit(f"error: {DB} is missing; build the DB first")
-+    require_db()
-     if not args.skip_build:
-         _build()
-     index = BUILD / "index.html"
-     if f'<base href="{BASE_HREF}">' not in index.read_text(encoding="utf-8"):
-         sys.exit(f"error: {index} was not built with --base-href {BASE_HREF}")
-     target = args.out.resolve() / "app"
--    _copy(target)
--    if not _check(target):
-+    copy_web_build(BUILD, target)
-+    if not check_sizes(target):
-         sys.exit(1)
+     build_sulus()
+     build_ruqaa()
+     build_nastaliq()
++    build_commissioner()
  
  
-diff --git a/tools/pipeline/05_bundle_db.py b/tools/pipeline/05_bundle_db.py
-index 5308a0c..7bf8d5d 100644
---- a/tools/pipeline/05_bundle_db.py
-+++ b/tools/pipeline/05_bundle_db.py
-@@ -1,17 +1,38 @@
--import json, shutil, sqlite3
-+import argparse, json, shutil, sqlite3
- from pathlib import Path
+ if __name__ == "__main__":
+diff --git a/tools/build_common.py b/tools/build_common.py
+--- a/tools/build_common.py
++++ b/tools/build_common.py
+@@ -21,6 +21,9 @@
+ SKWASM_FILES = ("skwasm*", "wimp*")
+ """Renderer files that only a dart2wasm (skwasm) build loads."""
  
- ROOT = Path(__file__).resolve().parents[2]
- SRC = ROOT / 'data/build/lugat.db'
- DEST = ROOT / 'lugatapp/assets/db'
- 
-+SLIM = [
-+    'DROP TABLE corpus_forms',
-+    'UPDATE provenance SET source_lines = NULL',
-+    'ALTER TABLE entries DROP COLUMN headword',
-+]
-+"""Data the apps never read; --slim leaves it in data/build/lugat.db only.
-+en_index stays: it is the hidden English search index (AGENTS.md)."""
++WEB_PARAGRAPH_FILES = ("webparagraph",)
++"""The CanvasKit variant that only a `preferWebParagraph` config loads."""
 +
-+parser = argparse.ArgumentParser()
-+parser.add_argument('--slim', action='store_true', help='drop the data the apps never read from the bundled copy')
-+args = parser.parse_args()
-+
- db = sqlite3.connect(f'file:{SRC}?mode=ro', uri=True)
- meta = dict(db.execute('SELECT key, value FROM meta').fetchall())
- db.close()
- assert 'prototype_only' not in meta, 'refusing to bundle a prototype DB'
+ ROBOTO_FALLBACK = Path("assets/fonts/fallback/roboto/v32/KFOmCnqEu92Fr1Me4GZLCzYlKw.woff2")
+ """The default font the web engine fetches from `fontFallbackBaseUrl`
+ (web/flutter_bootstrap.js) when no `fonts:` family is named Roboto. Files put
+@@ -46,7 +49,8 @@
+     """Patterns of files in the web [build] that the browser never loads.
  
- DEST.mkdir(parents=True, exist_ok=True)
--shutil.copyfile(SRC, DEST / 'lugat.db')
--version = f"{meta['schema_version']}:{meta['built_at']}:{SRC.stat().st_size}"
-+target = DEST / 'lugat.db'
-+shutil.copyfile(SRC, target)
-+if args.slim:
-+    db = sqlite3.connect(target)
-+    for statement in SLIM:
-+        db.execute(statement)
-+    db.commit()
-+    db.execute('VACUUM')
-+    assert db.execute('PRAGMA integrity_check').fetchone()[0] == 'ok'
-+    db.close()
-+version = f"{meta['schema_version']}:{meta['built_at']}:{target.stat().st_size}"
- (DEST / 'lugat.db.version').write_text(version + '\n', encoding='utf-8')
--print(json.dumps({'copied': str((DEST / 'lugat.db').relative_to(ROOT)), 'version': version}))
-+print(json.dumps({'copied': str(target.relative_to(ROOT)), 'version': version, 'slim': args.slim}))
+     The skwasm/wimp renderer files are listed only when no build in
+-    `_flutter.buildConfig` uses the skwasm renderer.
++    `_flutter.buildConfig` uses the skwasm renderer, and the webparagraph
++    CanvasKit only when the loader call after it does not ask for it.
+     """
+     text = (build / "flutter_bootstrap.js").read_text(encoding="utf-8")
+     match = BUILD_CONFIG.search(text)
+@@ -55,7 +59,10 @@
+     builds = json.loads(match.group(1))["builds"]
+     if any(b.get("renderer") == "skwasm" or b.get("compileTarget") == "dart2wasm" for b in builds):
+         return DEBUG_FILES
+-    return DEBUG_FILES + SKWASM_FILES
++    unused = DEBUG_FILES + SKWASM_FILES
++    if "preferWebParagraph" not in text[match.end():]:
++        unused += WEB_PARAGRAPH_FILES
++    return unused
+ 
+ 
+ def copy_web_build(build, target, extra_skipped=()):
+diff --git a/lugatapp/pubspec.yaml b/lugatapp/pubspec.yaml
+--- a/lugatapp/pubspec.yaml
++++ b/lugatapp/pubspec.yaml
+@@ -34,6 +34,7 @@
+     - assets/fonts/noto_naskh_arabic/OFL.txt
+     - assets/fonts/crimson_pro/OFL.txt
+     - assets/fonts/commissioner/OFL.txt
++    - assets/fonts/commissioner/FONTLOG.txt
+     - assets/fonts/amiri/OFL.txt
+     - assets/fonts/aref_ruqaa/OFL.txt
+     - assets/fonts/aref_ruqaa/FONTLOG.txt
+diff --git a/lugatapp/android/app/src/main/AndroidManifest.xml b/lugatapp/android/app/src/main/AndroidManifest.xml
+--- a/lugatapp/android/app/src/main/AndroidManifest.xml
++++ b/lugatapp/android/app/src/main/AndroidManifest.xml
+@@ -3,7 +3,9 @@
+     <application
+         android:label="Lügât"
+         android:name="${applicationName}"
+-        android:icon="@mipmap/ic_launcher">
++        android:icon="@mipmap/ic_launcher"
++        android:fullBackupContent="@xml/backup_rules"
++        android:dataExtractionRules="@xml/data_extraction_rules">
+         <activity
+             android:name=".MainActivity"
+             android:exported="true"
+diff --git a/lugatapp/android/app/src/main/res/xml/backup_rules.xml b/lugatapp/android/app/src/main/res/xml/backup_rules.xml
+new file mode 100644
+--- /dev/null
++++ b/lugatapp/android/app/src/main/res/xml/backup_rules.xml
+@@ -0,0 +1,8 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- The dictionary is copied from the APK on first start, so it is not backed up.
++     settings.json is. Android 11 and older. -->
++<full-backup-content>
++    <exclude domain="file" path="lugat.db"/>
++    <exclude domain="file" path="lugat.db.tmp"/>
++    <exclude domain="file" path="lugat.db.version"/>
++</full-backup-content>
+diff --git a/lugatapp/android/app/src/main/res/xml/data_extraction_rules.xml b/lugatapp/android/app/src/main/res/xml/data_extraction_rules.xml
+new file mode 100644
+--- /dev/null
++++ b/lugatapp/android/app/src/main/res/xml/data_extraction_rules.xml
+@@ -0,0 +1,15 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- The dictionary is copied from the APK on first start, so it is not backed up.
++     settings.json is. Android 12 and newer. -->
++<data-extraction-rules>
++    <cloud-backup>
++        <exclude domain="file" path="lugat.db"/>
++        <exclude domain="file" path="lugat.db.tmp"/>
++        <exclude domain="file" path="lugat.db.version"/>
++    </cloud-backup>
++    <device-transfer>
++        <exclude domain="file" path="lugat.db"/>
++        <exclude domain="file" path="lugat.db.tmp"/>
++        <exclude domain="file" path="lugat.db.version"/>
++    </device-transfer>
++</data-extraction-rules>
+diff --git a/chrome_extension/background.js b/chrome_extension/background.js
+--- a/chrome_extension/background.js
++++ b/chrome_extension/background.js
+@@ -10,7 +10,9 @@
+   await chrome.storage.session.set({ [WINDOW_KEY]: window.id });
+ }
+ 
+-async function showWindow() {
++let showing = null;
++
++async function focusOrOpen() {
+   const stored = await chrome.storage.session.get(WINDOW_KEY);
+   const id = stored[WINDOW_KEY];
+   if (id !== undefined) {
+@@ -24,6 +26,14 @@
+   await openWindow();
+ }
+ 
++/** Clicks during a running call share it, so a double click opens one window. */
++function showWindow() {
++  showing ??= focusOrOpen().finally(() => {
++    showing = null;
++  });
++  return showing;
++}
++
+ chrome.action.onClicked.addListener(() => {
+   showWindow();
+ });
 ```

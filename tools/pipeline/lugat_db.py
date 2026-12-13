@@ -2,7 +2,7 @@
 import json, collections, datetime, re, sqlite3, time
 from pathlib import Path
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 ARABIC_CHAR = re.compile('[\u0600-\u06ff\u0750-\u077f\ufb50-\ufdff\ufe70-\ufeff]')
 ARABIC_LETTER = re.compile(
@@ -90,10 +90,10 @@ CREATE TABLE provenance (
 ) WITHOUT ROWID;
 CREATE TABLE key_kinds (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE);
 CREATE TABLE match_keys (
-  kind INTEGER NOT NULL REFERENCES key_kinds(id),
   key TEXT NOT NULL,
   entry_id INTEGER NOT NULL REFERENCES entries(id),
-  PRIMARY KEY (kind, key, entry_id)
+  kinds INTEGER NOT NULL,
+  PRIMARY KEY (key, entry_id)
 ) WITHOUT ROWID;
 CREATE TABLE en_index (
   entry_id INTEGER NOT NULL REFERENCES entries(id),
@@ -114,8 +114,10 @@ CREATE TABLE corpus_forms (
 LOOKUP = """
 SELECT e.id, e.headword, e.latin_display, e.pos
 FROM match_keys m JOIN entries e ON e.id = m.entry_id
-WHERE m.kind = (SELECT id FROM key_kinds WHERE name = ?) AND m.key = ?
+WHERE m.kinds & (SELECT 1 << id FROM key_kinds WHERE name = ?) AND m.key = ?
 """
+"""`match_keys.kinds` is a bitmask: bit `key_kinds.id` is set for every kind
+under which the entry has the key."""
 
 
 def dumps(x):
@@ -175,9 +177,11 @@ def build(entries, keys, out, meta, sample_queries):
                 'INSERT INTO corpus_forms VALUES (?,?,?,?,?)',
                 (i, o, f['form'], f['count'], 'churro'))
             stats['corpus_form_rows'] += 1
-        rows = {(kinds[kind], key, i)
-                for t in k['texts'] for kind, key in t['keys'].items() if key}
-        db.executemany('INSERT INTO match_keys VALUES (?,?,?)', sorted(rows))
+        rows = collections.Counter()
+        for kind, key in {(kind, key) for t in k['texts'] for kind, key in t['keys'].items() if key}:
+            rows[key] |= 1 << kinds[kind]
+        db.executemany('INSERT INTO match_keys VALUES (?,?,?)',
+                       [(key, i, mask) for key, mask in sorted(rows.items())])
         stats['match_key_rows'] += len(rows)
         if not rows:
             stats['entries_without_any_key'] += 1
@@ -203,7 +207,7 @@ def build(entries, keys, out, meta, sample_queries):
         'corpus_forms')}
     per_kind = dict(db.execute(
         'SELECT k.name, COUNT(DISTINCT m.key) FROM match_keys m '
-        'JOIN key_kinds k ON k.id = m.kind GROUP BY k.name').fetchall())
+        'JOIN key_kinds k ON m.kinds & (1 << k.id) GROUP BY k.name').fetchall())
     integrity = db.execute('PRAGMA integrity_check').fetchone()[0]
     fk = db.execute('PRAGMA foreign_key_check').fetchall()
     db.execute('VACUUM')
