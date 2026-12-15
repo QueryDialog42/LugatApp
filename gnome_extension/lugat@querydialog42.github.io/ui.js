@@ -6,12 +6,10 @@ import GLib from 'gi://GLib';
 import Pango from 'gi://Pango';
 import St from 'gi://St';
 
-import {Spinner} from 'resource:///org/gnome/shell/ui/animation.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
 import {OTTOMAN_FONTS, OttomanFonts} from './fonts.js';
 import {HELPER_MISSING} from './helper.js';
-import {HELPER_ARCHIVE} from './installer.js';
 
 const SEARCH_PROMPTS = [
     'Kelime ara\n(kalem, klm, قلم)',
@@ -46,6 +44,9 @@ const LONG_PRESS_MS = 500;
 const SITE_URL = 'https://lugathome.pages.dev';
 const SITE_LABEL = 'lugathome.pages.dev';
 const RELEASES_URL = 'https://github.com/QueryDialog42/LugatApp/releases/latest';
+const HELPER_ARCHIVE = 'lugat-helper-linux-x64.tar.gz';
+const INSTALL_COMMAND =
+    `cd "$(mktemp -d)" && curl -fL ${RELEASES_URL}/download/${HELPER_ARCHIVE} | tar xz && sh lugat-helper/install.sh`;
 const FONT_SAMPLE = 'لغات';
 
 const PALETTE = {
@@ -143,13 +144,8 @@ function addPressHandlers(actor, onClick, onLongPress) {
  * font chosen on the license page.
  */
 export class LugatPanel {
-    constructor({helper, installer, fonts, path, version, dark, onDarkChanged, ottomanFont, onOttomanFontChanged, openUrl}) {
+    constructor({helper, fonts, path, version, dark, onDarkChanged, ottomanFont, onOttomanFontChanged, openUrl}) {
         this._helper = helper;
-        this._installer = installer;
-        this._installLabel = null;
-        this._installSpinner = null;
-        this._installButton = null;
-        this._pendingToast = null;
         this._fonts = fonts;
         this._ottomanFont = OttomanFonts.find(ottomanFont).id;
         this._onOttomanFontChanged = onOttomanFontChanged;
@@ -174,7 +170,6 @@ export class LugatPanel {
         this.setDark(dark);
         this._applyFontClass();
         this._showPage('search');
-        const removeInstallListener = installer.onChanged(state => this._onInstallChanged(state));
         const mappedId = this.actor.connect('notify::mapped', () => {
             if (!this.actor.mapped) {
                 this._stopPromptTimer();
@@ -182,15 +177,10 @@ export class LugatPanel {
             }
             if (this._prompt.visible)
                 this._startPromptTimer();
-            if (this._pendingToast) {
-                this._toastMessage(this._pendingToast);
-                this._pendingToast = null;
-            }
         });
         this.actor.connect('destroy', () => {
             this.actor.disconnect(mappedId);
             this._clearTimers();
-            removeInstallListener();
         });
     }
 
@@ -219,6 +209,20 @@ export class LugatPanel {
             this._renderSearch();
         else if (newlyRegistered && this._page === 'translate')
             this._renderTranslate();
+    }
+
+    /**
+     * Sends the search and Çeviri texts again if the helper was missing at
+     * the last answer, as it may have been installed since.
+     */
+    retryIfMissing() {
+        const text = page => (this._page === page ? this._entry.get_text() : this._texts[page]);
+        const query = text('search').trim();
+        if (this._searchAnswer?.error === HELPER_MISSING && query.length > 0)
+            this._search(query);
+        const sentence = text('translate');
+        if (this._translateAnswer?.error === HELPER_MISSING && sentence.trim().length > 0)
+            this._translate(sentence);
     }
 
     /** Puts the keyboard focus in the input of the current page. */
@@ -441,7 +445,7 @@ export class LugatPanel {
     }
 
     _search(query) {
-        this._helper.request('search', {q: query}, answer => {
+        this._helper.request('Search', query, answer => {
             this._searchAnswer = answer;
             if (this._page === 'search')
                 this._renderSearch();
@@ -449,7 +453,7 @@ export class LugatPanel {
     }
 
     _translate(text) {
-        this._helper.request('translate', {text}, answer => {
+        this._helper.request('Translate', text, answer => {
             this._translateAnswer = answer;
             this._chosen.clear();
             if (this._page === 'translate')
@@ -603,7 +607,7 @@ export class LugatPanel {
         box.add_child(label(h.meta, 'lugat-meta lugat-meta-line'));
         h.lines.forEach((line, i) => {
             const classes = line.isLabel ? 'lugat-meta' : 'lugat-sense';
-            const gap = i === 0 ? 'lugat-gap-md' : line.isLabel ? 'lugat-gap-md' : 'lugat-gap-sm';
+            const gap = i === 0 || line.isLabel ? 'lugat-gap-md' : 'lugat-gap-sm';
             box.add_child(label(line.text, `${classes} ${gap}`));
         });
         return box;
@@ -762,95 +766,22 @@ export class LugatPanel {
         this._sheet.destroy_all_children();
     }
 
-    _installText(state) {
-        switch (state.phase) {
-        case 'downloading':
-            return state.progress === null
-                ? 'İndiriliyor…'
-                : `İndiriliyor… %${Math.round(state.progress * 100)}`;
-        case 'installing':
-            return 'Kuruluyor…';
-        case 'failed':
-            return 'Tekrar dene';
-        default:
-            return 'İndir ve kur (yaklaşık 11 MB)';
-        }
-    }
-
-    _onInstallChanged(state) {
-        if (state.phase === 'done') {
-            this.refreshFonts();
-            this._retryQueries();
-            if (this.actor.mapped)
-                this._toastMessage('Sözlük kuruldu');
-            else
-                this._pendingToast = 'Sözlük kuruldu';
-            return;
-        }
-        if (state.phase === 'failed' && this._installLabel) {
-            if (this._page === 'search')
-                this._renderSearch();
-            else if (this._page === 'translate')
-                this._renderTranslate();
-            return;
-        }
-        if (this._installLabel)
-            this._showInstallState(state);
-    }
-
-    _showInstallState(state) {
-        this._installLabel.text = this._installText(state);
-        this._installButton.reactive = !this._installer.busy;
-        if (this._installer.busy)
-            this._installSpinner.play();
-        else
-            this._installSpinner.stop();
-    }
-
-    /** Sends the search and Çeviri queries again after the helper was installed. */
-    _retryQueries() {
-        const text = page => (this._page === page ? this._entry.get_text() : this._texts[page]) ?? '';
-        const query = text('search').trim();
-        if (query.length > 0)
-            this._search(query);
-        const sentence = text('translate');
-        if (sentence.trim().length > 0)
-            this._translate(sentence);
-    }
-
     _missingCard() {
-        const state = this._installer.state;
         const box = vbox('lugat-missing');
         box.add_child(label('Sözlük verisi kurulu değil', 'lugat-missing-title'));
         box.add_child(label(
-            `Eklenti, sözlüğü ayrı kurulan bir yardımcı programla açar. Aşağıdaki düğme ${HELPER_ARCHIVE} dosyasını GitHub'daki indirme sayfasından indirip kurar. Eklenti internete yalnızca bu düğmeye bastığınızda bağlanır.`,
+            'Eklenti, sözlüğü ayrı kurulan bir yardımcı programdan okur. Kurmak veya güncellemek için aşağıdaki komuta dokunup kopyalayın ve terminalde çalıştırın. Sonra bu menüyü yeniden açın.',
             'lugat-body'));
-        if (state.phase === 'failed')
-            box.add_child(label(`Kurulamadı: ${state.error}`, 'lugat-body lugat-install-error'));
-        const content = new St.BoxLayout({style_class: 'lugat-install-content'});
-        this._installSpinner = new Spinner(16, {hideOnStop: true});
-        this._installSpinner.y_align = Clutter.ActorAlign.CENTER;
-        content.add_child(this._installSpinner);
-        this._installLabel = new St.Label({style_class: 'lugat-install-text', y_align: Clutter.ActorAlign.CENTER});
-        content.add_child(this._installLabel);
-        const installButton = new St.Button({
-            style_class: 'lugat-install',
+        const command = new St.Button({
+            style_class: 'lugat-command',
             can_focus: true,
-            x_align: Clutter.ActorAlign.START,
-            child: content,
+            x_expand: true,
+            accessible_name: 'Kurulum komutunu kopyala',
+            child: label(INSTALL_COMMAND, 'lugat-command-text'),
         });
-        this._installButton = installButton;
-        installButton.connect('clicked', () => this._installer.start());
-        installButton.connect('destroy', () => {
-            if (this._installButton === installButton) {
-                this._installButton = null;
-                this._installLabel = null;
-                this._installSpinner = null;
-            }
-        });
-        box.add_child(installButton);
-        this._showInstallState(state);
-        box.add_child(label('Elle kurmak isterseniz dosyayı indirme sayfasından alıp içindeki README.txt\'yi izleyin.', 'lugat-meta'));
+        command.connect('clicked', () => this._copy(INSTALL_COMMAND, 'Komut kopyalandı'));
+        box.add_child(command);
+        box.add_child(label(`Komut, ${HELPER_ARCHIVE} dosyasını (yaklaşık 11 MB) GitHub'dan indirip kurar. Root yetkisi gerekmez.`, 'lugat-meta'));
         const link = new St.Button({
             style_class: 'lugat-link',
             can_focus: true,

@@ -679,3 +679,9 @@
 - Rejected after measuring: building the GNOME source rows on first expand (9% of the actors), remembering `exists()` answers in `completion()` (about 15%).
 - Checks: 6,346 queries and 88 sentences byte-identical to before; web screenshots pixel-identical; popup tested in an isolated headless GNOME Shell 51.2; lugat_core 334, helper 10, app 123 tests; analyze clean.
 - A clean APK build can hit the 3 GB cap (Gradle plus two AOT compiles). Running it again under the same cap worked.
+
+## GNOME extension: D-Bus instead of spawn (2026-12-15, EGO review)
+- `packages/lugat_helper`: `LugatService` (D-Bus object) over `HelperProtocol`; 60 s idle exit; `--check`. The JSON-lines protocol is gone.
+- Extension: `helper.js` 210 → about 70 lines, `installer.js` deleted, install card with a copyable command, queries re-sent when the popup opens again.
+- `build_gnome_ext.py`: one extension zip (no flag) and `--helper`; the zip check also rejects `Subprocess`, `spawn` and `Soup`.
+- Checks: helper 12 tests (3 on a private bus), analyze clean; install, activation, idle exit and restart in a scratch home; popup in an isolated headless GNOME Shell 51.2: card, copying, install, search, fast typing, Çeviri, fonts, too long text, disable/enable.

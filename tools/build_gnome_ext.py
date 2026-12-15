@@ -4,48 +4,45 @@ The extension (gnome_extension/lugat@querydialog42.github.io) puts the Lügât l
 panel. Clicking it opens a popup menu, like other panel menus: it stays in
 place, keeps its size and closes on a click outside. The menu holds the
 phone app's search, Çeviri and license pages and a dark mode switch, drawn
-with St. Searches go to the bundled helper (packages/lugat_helper), which
-answers from the dictionary DB with the same lugat_core code as the app, so
-everything works offline.
+with St. Searches go over D-Bus to the helper (packages/lugat_helper), a
+service of the session bus that answers from the dictionary DB with the same
+lugat_core code as the app, so everything works offline.
 
-The extension looks for the helper first in its own folder, then in
-~/.local/share/lugat/ (where install.sh puts it). While neither has it, the
-popup offers an "İndir ve kur" button that downloads --helper's archive from
-the GitHub releases/latest page and runs its install.sh. Every output goes to lugatapp/build/gnome/:
+The extension starts no programs and uses no network, as extensions.gnome.org
+asks: the user installs the helper package from a terminal, and the popup
+shows the command until then. Every output goes to lugatapp/build/gnome/:
 
-  (no flag)  A local full build: the extension's files, metadata.json (with
-             version-name from lugatapp/pubspec.yaml), icon.png (from
-             web/splash/logo.png), icons/translate-symbolic.svg (the phone
-             app's Icons.translate glyph, drawn from the Flutter SDK's
-             Material Icons font, with its license), LICENSE (GPL-3.0-or-later,
-             from gnome_extension/LICENSE), helper/ (the CLI bundle
-             compiled with `fvm dart build cli`), lugat.db and fonts/, zipped as
-             lugat@querydialog42.github.io.shell-extension.zip. It holds a
-             binary, so it is for local installs only:
+  (no flag)  The extension, for extensions.gnome.org and for local installs:
+             its files, metadata.json (with version-name from
+             lugatapp/pubspec.yaml), icon.png (from web/splash/logo.png),
+             icons/translate-symbolic.svg (the phone app's Icons.translate
+             glyph, drawn from the Flutter SDK's Material Icons font, with
+             its license) and LICENSE (GPL-3.0-or-later, from
+             gnome_extension/LICENSE), zipped as
+             lugat@querydialog42.github.io.shell-extension.zip. The zip is
+             checked for binaries, the DB, and code that starts programs or
+             uses the network. To install it locally:
                  gnome-extensions install --force lugatapp/build/gnome/lugat@querydialog42.github.io.shell-extension.zip
-  --ego      The same without helper/ and lugat.db, for extensions.gnome.org,
-             which accepts no binaries:
-             lugat@querydialog42.github.io.ego.shell-extension.zip.
-             The zip is checked for ELF files, helper/ and lugat.db.
-  --helper   The helper and the DB for users of the extensions.gnome.org
-             build: lugat-helper-linux-x64.tar.gz, one lugat-helper/ folder
-             with helper/, lugat.db, fonts/ (the Ottoman fonts of the
-             phone app's scripts dialog and DejaVu Sans, chosen on the
+  --helper   The helper package: lugat-helper-linux-x64.tar.gz, one
+             lugat-helper/ folder with helper/ (the CLI bundle compiled with
+             `fvm dart build cli`), lugat.db, fonts/ (the Ottoman fonts of
+             the phone app's scripts dialog and DejaVu Sans, chosen on the
              extension's Lisanslar page, each with its license file),
-             install.sh, VERSION,
-             README.txt and third_party_notices.txt (the licenses of the
-             Dart SDK and the helper's packages). Attach it to every
-             GitHub release under this exact name: the extension's
-             install button downloads releases/latest/download/<name>.
-             Users can also unpack it and run `sh lugat-helper/install.sh`.
+             install.sh (copies it all to ~/.local/share/lugat/ and registers
+             the D-Bus service), VERSION, README.txt and
+             third_party_notices.txt (the licenses of the Dart SDK and the
+             helper's packages). Attach it to every GitHub release under this
+             exact name: the command in the popup downloads
+             releases/latest/download/<name>. To install the local build:
+                 sh lugatapp/build/gnome/lugat-helper/install.sh
 
 On Wayland, log out and back in after installing so GNOME Shell loads the
 extension. Nothing is published by this script.
 
 The DB (lugatapp/assets/db/lugat.db) is gitignored and must be built first
-for the full build and --helper.
+for --helper.
 
-Usage: tools/.venv/bin/python tools/build_gnome_ext.py [--ego | --helper] [--skip-build]
+Usage: tools/.venv/bin/python tools/build_gnome_ext.py [--helper [--skip-build]]
 """
 
 import argparse
@@ -73,8 +70,6 @@ LICENSE = ROOT / "gnome_extension/LICENSE"
 BUILD = APP / "build/gnome"
 OUT = BUILD / UUID
 ZIP = BUILD / f"{UUID}.shell-extension.zip"
-EGO_OUT = BUILD / "ego" / UUID
-EGO_ZIP = BUILD / f"{UUID}.ego.shell-extension.zip"
 HELPER_NAME = "lugat-helper"
 HELPER_OUT = BUILD / HELPER_NAME
 HELPER_TAR = BUILD / f"{HELPER_NAME}-linux-x64.tar.gz"
@@ -86,6 +81,7 @@ ICON_SIZE = 64
 FONTS = APP / "assets/fonts"
 OTTOMAN_FONT_DIRS = ["dejavu_sans", "noto_naskh_arabic", "amiri", "aref_ruqaa", "noto_nastaliq_urdu", "lugat_sulus"]
 TRANSLATE_ICON = "translate"
+FORBIDDEN_CODE = re.compile(r"Subprocess|spawn|Soup")
 
 
 def _build():
@@ -174,15 +170,18 @@ def _zip(out, target):
     print(f"wrote {target}: {files} files, {target.stat().st_size / 1024 / 1024:.1f} MiB")
 
 
-def _check_ego_zip(target):
-    """Exits if [target] holds a binary, the helper or the DB."""
+def _check_zip(target):
+    """Exits if [target] holds a binary, the DB or code EGO would reject."""
     problems = []
     with zipfile.ZipFile(target) as archive:
         for name in archive.namelist():
-            if name.startswith("helper/") or name == "lugat.db" or name.endswith(".so"):
+            content = archive.read(name)
+            if name.endswith((".so", ".db")) or content[:4] == b"\x7fELF":
                 problems.append(name)
-            elif archive.read(name)[:4] == b"\x7fELF":
-                problems.append(name)
+            elif name.endswith(".js"):
+                found = FORBIDDEN_CODE.search(content.decode("utf-8"))
+                if found:
+                    problems.append(f"{name} ({found.group()})")
     if problems:
         sys.exit(f"error: {target} must not contain: {', '.join(problems)}")
 
@@ -224,6 +223,8 @@ def _write_notices(target):
     parts = [
         "Third-party licenses of the Lügât helper (packages/lugat_helper).",
         f"Dart SDK\n\n{(_flutter_root() / 'bin/cache/dart-sdk/LICENSE').read_text(encoding='utf-8').strip()}",
+        "dbus\n\nThe source code of the dbus package, which is under the Mozilla Public License 2.0 "
+        "(text below), is at https://pub.dev/packages/dbus",
         "SQLite\n\nThe SQLite library (lib/libsqlite3.so) is in the public domain: https://sqlite.org/copyright.html",
         "Fonts\n\nDejaVu Sans (fonts/dejavu_sans/) is under the Bitstream Vera and Arev fonts "
         "license, with the DejaVu changes in the public domain (fonts/dejavu_sans/LICENSE.txt). "
@@ -244,8 +245,12 @@ Kurulum (root yetkisi ve internet gerekmez):
 
     sh lugat-helper/install.sh
 
-Dosyalar ~/.local/share/lugat/ altına kopyalanır. Kaldırmak için o klasörü
-silmeniz yeterlidir.
+Dosyalar ~/.local/share/lugat/ altına kopyalanır ve yardımcı program bir
+D-Bus servisi olarak kaydedilir: eklenti arama yapınca kendiliğinden başlar,
+bir dakika kullanılmayınca kapanır. Kaldırmak için şu ikisini silin:
+
+    ~/.local/share/lugat/
+    ~/.local/share/dbus-1/services/io.github.querydialog42.Lugat.service
 
 fonts/ klasöründeki Osmanlıca fontlar eklentinin Lisanslar sayfasından
 seçilir. Yalnızca GNOME Shell içinde kullanılır, sisteme font olarak
@@ -292,24 +297,17 @@ def _require_helper(skip_build):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    mode = parser.add_mutually_exclusive_group()
-    mode.add_argument("--ego", action="store_true", help="build the extensions.gnome.org zip (no helper, no DB)")
-    mode.add_argument("--helper", action="store_true", help="build the helper and DB archive with install.sh")
-    parser.add_argument("--skip-build", action="store_true", help="reuse the existing helper bundle")
+    parser.add_argument("--helper", action="store_true", help="build the helper package with install.sh instead")
+    parser.add_argument("--skip-build", action="store_true", help="with --helper, reuse the existing helper bundle")
     args = parser.parse_args()
 
-    if args.ego:
-        _assemble_extension(EGO_OUT)
-        _zip(EGO_OUT, EGO_ZIP)
-        _check_ego_zip(EGO_ZIP)
-    elif args.helper:
+    if args.helper:
         _require_helper(args.skip_build)
         _build_helper_archive()
     else:
-        _require_helper(args.skip_build)
         _assemble_extension(OUT)
-        _add_helper(OUT)
         _zip(OUT, ZIP)
+        _check_zip(ZIP)
 
 
 if __name__ == "__main__":

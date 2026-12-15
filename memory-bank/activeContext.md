@@ -1,4 +1,12 @@
-# Active Context (2026-12-13)
+# Active Context (2026-12-15)
+
+## GNOME extension: D-Bus instead of spawn (2026-12-15, EGO review of 0.1.3, not committed)
+- The reviewer (JustPerfection, extensions.gnome.org/review/79560) asked to remove every spawn command and to talk to the app over D-Bus, and pointed to the AI rule (the developer must be able to explain the code; no unnecessary code).
+- User decisions: the user installs the helper from a terminal (the "İndir ve kur" button and `installer.js` are gone; supersedes 2026-12-09); no support for the old stdin/stdout protocol, because EGO never approved a version.
+- Done: helper as a D-Bus service, `helper.js` rewritten, `install.sh` registers the service, install card with a copyable command, one extension zip, docs. Details: techContext.md, progress.md.
+- Clean first-time install done in the user's session (2026-12-15): activation also works on dbus-broker.
+- The user confirmed the popup works after a logout. Version 0.1.6+6 (user request): files in `lugatapp/build/release-0.1.6/`: `github/` (APK, helper archive, Chrome zip, English notes, SHA256SUMS) and `gnome/` (extension zip, `review-reply.md`). Only the GNOME parts differ from 0.1.5. Checks: lugat_core 334, helper 12, app 123 tests; the card's command run on the new archive.
+- Left to the user: commit and push (on request), a walk through the JS files, the GitHub release v0.1.6, then the EGO upload. Site not rebuilt. The GitHub release with the new `lugat-helper-linux-x64.tar.gz` must come before the EGO upload, because the card's command downloads `releases/latest`.
 
 ## Second optimization pass (2026-12-13, user request, applied and pushed; site deployed as `e3a26950`)
 - Audit and patch: `OPTIMIZATIONS.md`. Details and numbers: progress.md, "Second optimization pass". A security audit of the pronoun diff came first and found nothing.

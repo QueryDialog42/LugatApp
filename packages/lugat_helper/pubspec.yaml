@@ -1,11 +1,12 @@
 name: lugat_helper
-description: JSON line dictionary helper for the Lügât GNOME Shell extension.
+description: D-Bus dictionary service for the Lügât GNOME Shell extension.
 publish_to: none
 
 environment:
   sdk: ^3.0.0
 
 dependencies:
+  dbus: ^0.8.1
   lugat_core:
     path: ../lugat_core
   sqlite3: ^3.9.2
