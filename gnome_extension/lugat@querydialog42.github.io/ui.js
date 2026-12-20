@@ -106,36 +106,24 @@ function escape(text) {
 }
 
 /**
- * Calls `onClick(stageX, stageY)` on a short press of [actor] and
- * `onLongPress()` when the press lasts [LONG_PRESS_MS].
+ * Calls `onClick(stageX, stageY)` on a short primary press of [actor] and
+ * `onLongPress()` when the press lasts [LONG_PRESS_MS], through Clutter
+ * gestures: a recognized long press cancels the click.
  */
 function addPressHandlers(actor, onClick, onLongPress) {
-    let timer = 0;
     actor.reactive = true;
-    actor.connect('button-press-event', () => {
-        if (timer)
-            GLib.source_remove(timer);
-        timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, LONG_PRESS_MS, () => {
-            timer = 0;
-            onLongPress();
-            return GLib.SOURCE_REMOVE;
-        });
-        return Clutter.EVENT_STOP;
+    const longPress = new Clutter.LongPressGesture({
+        required_button: Clutter.BUTTON_PRIMARY,
+        long_press_duration_ms: LONG_PRESS_MS,
     });
-    actor.connect('button-release-event', (_actor, event) => {
-        if (!timer)
-            return Clutter.EVENT_STOP;
-        GLib.source_remove(timer);
-        timer = 0;
-        const [x, y] = event.get_coords();
+    longPress.connect('recognize', () => onLongPress());
+    actor.add_action(longPress);
+    const click = new Clutter.ClickGesture({required_button: Clutter.BUTTON_PRIMARY});
+    click.connect('recognize', () => {
+        const {x, y} = click.get_coords_abs();
         onClick(x, y);
-        return Clutter.EVENT_STOP;
     });
-    actor.connect('destroy', () => {
-        if (timer)
-            GLib.source_remove(timer);
-        timer = 0;
-    });
+    actor.add_action(click);
 }
 
 /**

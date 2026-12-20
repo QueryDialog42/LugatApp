@@ -14,7 +14,9 @@ shows the command until then. Every output goes to lugatapp/build/gnome/:
 
   (no flag)  The extension, for extensions.gnome.org and for local installs:
              its files, metadata.json (with version-name from
-             lugatapp/pubspec.yaml), icon.png (from web/splash/logo.png),
+             lugatapp/pubspec.yaml, or from --version-name, which must
+             match the EGO rule: letters, digits, spaces and periods,
+             1-16 characters), icon.png (from web/splash/logo.png),
              icons/translate-symbolic.svg (the phone app's Icons.translate
              glyph, drawn from the Flutter SDK's Material Icons font, with
              its license) and LICENSE (GPL-3.0-or-later, from
@@ -42,7 +44,7 @@ extension. Nothing is published by this script.
 The DB (lugatapp/assets/db/lugat.db) is gitignored and must be built first
 for --helper.
 
-Usage: tools/.venv/bin/python tools/build_gnome_ext.py [--helper [--skip-build]]
+Usage: tools/.venv/bin/python tools/build_gnome_ext.py [--version-name NAME | --helper [--skip-build]]
 """
 
 import argparse
@@ -82,6 +84,7 @@ FONTS = APP / "assets/fonts"
 OTTOMAN_FONT_DIRS = ["dejavu_sans", "noto_naskh_arabic", "amiri", "aref_ruqaa", "noto_nastaliq_urdu", "lugat_sulus"]
 TRANSLATE_ICON = "translate"
 FORBIDDEN_CODE = re.compile(r"Subprocess|spawn|Soup")
+EGO_VERSION_NAME = re.compile(r"(?!^[. ]+$)[a-zA-Z0-9 .]{1,16}")
 
 
 def _build():
@@ -125,13 +128,13 @@ def _write_material_icon(name, target):
     shutil.copy(fonts / "MaterialIcons_LICENSE.txt", target.parent / "MaterialIcons_LICENSE.txt")
 
 
-def _assemble_extension(out):
+def _assemble_extension(out, version_name):
     if out.exists():
         shutil.rmtree(out)
     shutil.copytree(SOURCE, out)
     shutil.copy(LICENSE, out / "LICENSE")
     metadata = json.loads((out / "metadata.json").read_text(encoding="utf-8"))
-    metadata["version-name"] = app_version()
+    metadata["version-name"] = version_name
     (out / "metadata.json").write_text(
         json.dumps(metadata, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )
@@ -299,13 +302,17 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--helper", action="store_true", help="build the helper package with install.sh instead")
     parser.add_argument("--skip-build", action="store_true", help="with --helper, reuse the existing helper bundle")
+    parser.add_argument("--version-name", help="the extension's version-name instead of the app version")
     args = parser.parse_args()
+    version_name = args.version_name or app_version()
+    if not EGO_VERSION_NAME.fullmatch(version_name):
+        sys.exit(f"error: version-name {version_name!r} must be 1-16 letters, digits, spaces or periods")
 
     if args.helper:
         _require_helper(args.skip_build)
         _build_helper_archive()
     else:
-        _assemble_extension(OUT)
+        _assemble_extension(OUT, version_name)
         _zip(OUT, ZIP)
         _check_zip(ZIP)
 
